@@ -6,6 +6,29 @@ import {Vm} from "forge-std/Vm.sol";
 import {WorkRegistry} from "../contracts/WorkRegistry.sol";
 import {Types} from "../contracts/Types.sol";
 
+/// @dev Malicious claimant contract that tries to re-enter claimWork from the mint callback.
+contract ClaimReenterer {
+    WorkRegistry internal immutable workRegistry;
+    bool public reentrySucceeded;
+    uint256 public reentryAttempts;
+
+    constructor(WorkRegistry workRegistry_) {
+        workRegistry = workRegistry_;
+    }
+
+    function claim(bytes32 contentHash, string calldata uri) external {
+        workRegistry.claimWork(contentHash, uri);
+    }
+
+    function onERC721Received(address, address, uint256, bytes calldata) external returns (bytes4) {
+        reentryAttempts += 1;
+        try workRegistry.claimWork(keccak256("inner-claim"), "ipfs://inner") returns (uint256) {
+            reentrySucceeded = true;
+        } catch {}
+        return this.onERC721Received.selector;
+    }
+}
+
 contract WorkRegistryTest is RegistryTestBase {
     function test_claimsWorkAndIsNotLicensableUntilVerified() public {
         vm.expectEmit(true, true, false, true, address(workRegistry));
@@ -179,6 +202,26 @@ contract WorkRegistryTest is RegistryTestBase {
         workRegistry.updateMetadata(workId, "ipfs://voided");
 
         assertEq(workRegistry.getWork(workId).metadataURI, "ipfs://updated");
+    }
+
+    // ------------------------------------------------------------------
+    // S5: claimWork is nonReentrant; reentrant claimant cannot interleave logs
+    // ------------------------------------------------------------------
+
+    function test_claimWorkRejectsReentrantClaim() public {
+        ClaimReenterer reenterer = new ClaimReenterer(workRegistry);
+
+        vm.recordLogs();
+        reenterer.claim(keccak256("outer-claim"), "ipfs://outer");
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        assertFalse(reenterer.reentrySucceeded());
+        assertEq(reenterer.reentryAttempts(), 1);
+        assertEq(workRegistry.totalClaims(), 1);
+        // exactly one mint: Transfer then WorkClaimed, no interleaved inner logs
+        assertEq(logs.length, 2);
+        assertEq(logs[0].topics[0], keccak256("Transfer(address,address,uint256)"));
+        assertEq(logs[1].topics[0], keccak256("WorkClaimed(uint256,address,bytes32,string)"));
     }
 
     // ------------------------------------------------------------------

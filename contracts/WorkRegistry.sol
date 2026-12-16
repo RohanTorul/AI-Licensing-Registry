@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {Types} from "./Types.sol";
 import {Time} from "./libraries/Time.sol";
 
@@ -10,7 +11,7 @@ import {Time} from "./libraries/Time.sol";
 /// @notice Permissionless claims over creative works, gated to `Verified` by an
 ///         off-chain verifier attestation before any license can be issued.
 /// @dev    Work tokens are soulbound: a claim belongs to the claiming key.
-contract WorkRegistry is ERC721, AccessControl {
+contract WorkRegistry is ERC721, AccessControl, ReentrancyGuard {
     bytes32 public constant VERIFIER_ROLE = keccak256("VERIFIER_ROLE");
     bytes32 public constant ARBITER_ROLE = keccak256("ARBITER_ROLE");
 
@@ -59,7 +60,11 @@ contract WorkRegistry is ERC721, AccessControl {
 
     /// @notice Claim authorship of a work. Permissionless: anyone may file a claim,
     ///         but only a verifier attestation makes it licensable.
-    function claimWork(bytes32 contentHash, string calldata metadataURI) external returns (uint256 workId) {
+    function claimWork(bytes32 contentHash, string calldata metadataURI)
+        external
+        nonReentrant
+        returns (uint256 workId)
+    {
         if (contentHash == bytes32(0)) revert ZeroHash();
 
         workId = ++_nextId;
@@ -75,14 +80,14 @@ contract WorkRegistry is ERC721, AccessControl {
         });
 
         _safeMint(msg.sender, workId);
-        // Emitted after the ERC-721 Transfer log; all state is already final and a
-        // receiver hook can only create further claims, not corrupt this one.
+        // Emitted after the ERC-721 Transfer log; all state is already final and
+        // claimWork is nonReentrant so a receiver hook cannot re-enter and interleave logs.
         // forge-lint: disable-next-line(reentrancy-events)
         emit WorkClaimed(workId, msg.sender, contentHash, metadataURI);
     }
 
     /// @notice The claimant may update the metadata pointer while the claim is live.
-    function updateMetadata(uint256 workId, string calldata metadataURI) external {
+    function updateMetadata(uint256 workId, string calldata metadataURI) external nonReentrant {
         Types.Work storage w = _work(workId);
         if (msg.sender != w.claimant) revert NotClaimant(workId, msg.sender);
         // Metadata can only be edited while the claim is still unverified. Once a
@@ -101,7 +106,7 @@ contract WorkRegistry is ERC721, AccessControl {
     /// @notice Register a Merkle root of works as a collective licensing source.
     ///         Caller becomes the root owner; no collective grant can be issued
     ///         over the root until a verifier attests it.
-    function registerWorksRoot(bytes32 root, string calldata metadataURI) external {
+    function registerWorksRoot(bytes32 root, string calldata metadataURI) external nonReentrant {
         if (root == bytes32(0)) revert ZeroHash();
         if (_worksRoots[root].owner != address(0)) revert WorksRootAlreadyRegistered(root);
 
@@ -124,7 +129,7 @@ contract WorkRegistry is ERC721, AccessControl {
     /// @notice Attach a verifier attestation and mark the claim licensable.
     /// @dev    Only `Claimed` claims can be verified. A verifier cannot overturn a
     ///         `Disputed` claim — only the arbiter can resolve a dispute.
-    function verifyWork(uint256 workId, bytes32 attestationUid) external onlyRole(VERIFIER_ROLE) {
+    function verifyWork(uint256 workId, bytes32 attestationUid) external nonReentrant onlyRole(VERIFIER_ROLE) {
         Types.Work storage w = _work(workId);
         if (w.status != Types.WorkStatus.Claimed) {
             revert InvalidWorkStatus(workId, w.status);
@@ -142,7 +147,11 @@ contract WorkRegistry is ERC721, AccessControl {
 
     /// @notice Rotate or correct the verifier attestation UID of a `Verified` claim
     ///         without changing its status or verification timestamp.
-    function updateWorkAttestation(uint256 workId, bytes32 attestationUid) external onlyRole(VERIFIER_ROLE) {
+    function updateWorkAttestation(uint256 workId, bytes32 attestationUid)
+        external
+        nonReentrant
+        onlyRole(VERIFIER_ROLE)
+    {
         Types.Work storage w = _work(workId);
         if (w.status != Types.WorkStatus.Verified) {
             revert InvalidWorkStatus(workId, w.status);
@@ -154,7 +163,7 @@ contract WorkRegistry is ERC721, AccessControl {
     }
 
     /// @notice Flag a claim as contested (e.g. a rightsholder challenge was filed).
-    function disputeWork(uint256 workId) external onlyRole(VERIFIER_ROLE) {
+    function disputeWork(uint256 workId) external nonReentrant onlyRole(VERIFIER_ROLE) {
         Types.Work storage w = _work(workId);
         if (w.status != Types.WorkStatus.Claimed && w.status != Types.WorkStatus.Verified) {
             revert InvalidWorkStatus(workId, w.status);
@@ -170,7 +179,7 @@ contract WorkRegistry is ERC721, AccessControl {
     }
 
     /// @notice Resolve a dispute. Arbiter can void the claim or reinstate it.
-    function adjudicate(uint256 workId, bool voidWork) external onlyRole(ARBITER_ROLE) {
+    function adjudicate(uint256 workId, bool voidWork) external nonReentrant onlyRole(ARBITER_ROLE) {
         Types.Work storage w = _work(workId);
         if (w.status != Types.WorkStatus.Disputed) {
             revert InvalidWorkStatus(workId, w.status);
@@ -198,7 +207,7 @@ contract WorkRegistry is ERC721, AccessControl {
     // Verifier / arbiter actions: collective roots
     // ---------------------------------------------------------------------
 
-    function verifyWorksRoot(bytes32 root, bytes32 attestationUid) external onlyRole(VERIFIER_ROLE) {
+    function verifyWorksRoot(bytes32 root, bytes32 attestationUid) external nonReentrant onlyRole(VERIFIER_ROLE) {
         Types.WorksRootClaim storage r = _worksRoot(root);
         if (r.status != Types.WorkStatus.Claimed) {
             revert InvalidWorksRootStatus(root, r.status);
@@ -215,7 +224,11 @@ contract WorkRegistry is ERC721, AccessControl {
     }
 
     /// @notice Rotate or correct the attestation UID of a `Verified` collective root.
-    function updateWorksRootAttestation(bytes32 root, bytes32 attestationUid) external onlyRole(VERIFIER_ROLE) {
+    function updateWorksRootAttestation(bytes32 root, bytes32 attestationUid)
+        external
+        nonReentrant
+        onlyRole(VERIFIER_ROLE)
+    {
         Types.WorksRootClaim storage r = _worksRoot(root);
         if (r.status != Types.WorkStatus.Verified) {
             revert InvalidWorksRootStatus(root, r.status);
@@ -226,7 +239,7 @@ contract WorkRegistry is ERC721, AccessControl {
         emit WorksRootAttestationUpdated(root, attestationUid);
     }
 
-    function disputeWorksRoot(bytes32 root) external onlyRole(VERIFIER_ROLE) {
+    function disputeWorksRoot(bytes32 root) external nonReentrant onlyRole(VERIFIER_ROLE) {
         Types.WorksRootClaim storage r = _worksRoot(root);
         if (r.status != Types.WorkStatus.Claimed && r.status != Types.WorkStatus.Verified) {
             revert InvalidWorksRootStatus(root, r.status);
@@ -241,7 +254,7 @@ contract WorkRegistry is ERC721, AccessControl {
         emit WorksRootDisputed(root, msg.sender);
     }
 
-    function adjudicateWorksRoot(bytes32 root, bool voidRoot) external onlyRole(ARBITER_ROLE) {
+    function adjudicateWorksRoot(bytes32 root, bool voidRoot) external nonReentrant onlyRole(ARBITER_ROLE) {
         Types.WorksRootClaim storage r = _worksRoot(root);
         if (r.status != Types.WorkStatus.Disputed) {
             revert InvalidWorksRootStatus(root, r.status);
