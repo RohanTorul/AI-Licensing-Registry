@@ -1,0 +1,2 @@
+# Normalise line endings to LF across platforms (forge fmt / cargo fmt / CI).
+* text=auto eol=lf
