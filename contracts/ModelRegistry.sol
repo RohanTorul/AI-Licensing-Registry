@@ -20,6 +20,8 @@ contract ModelRegistry is AccessControl {
     error AlreadyDeclared(uint256 manifestId, uint256 licenseTokenId);
     error LicenseNotDeclared(uint256 manifestId, uint256 licenseTokenId);
     error DeclarationNotLive(uint256 manifestId, uint256 licenseTokenId);
+    error ManifestInactive(uint256 manifestId);
+    error NoLicensesDeclared(uint256 manifestId);
 
     event ManifestPublished(
         uint256 indexed manifestId,
@@ -84,6 +86,7 @@ contract ModelRegistry is AccessControl {
     {
         Manifest storage m = _manifest(manifestId);
         if (msg.sender != m.operator) revert NotOperator(manifestId, msg.sender);
+        if (!m.active) revert ManifestInactive(manifestId);
         if (manifestHash == bytes32(0)) revert ZeroHash();
 
         m.manifestHash = manifestHash;
@@ -98,6 +101,7 @@ contract ModelRegistry is AccessControl {
     function deactivate(uint256 manifestId) external {
         Manifest storage m = _manifest(manifestId);
         if (msg.sender != m.operator) revert NotOperator(manifestId, msg.sender);
+        if (!m.active) revert ManifestInactive(manifestId);
         m.active = false;
         emit ManifestDeactivated(manifestId);
     }
@@ -110,6 +114,7 @@ contract ModelRegistry is AccessControl {
     {
         Manifest storage m = _manifest(manifestId);
         if (msg.sender != m.operator) revert NotOperator(manifestId, msg.sender);
+        if (!m.active) revert ManifestInactive(manifestId);
 
         for (uint256 i = 0; i < licenseTokenIds.length; ++i) {
             uint256 tokenId = licenseTokenIds[i];
@@ -130,6 +135,7 @@ contract ModelRegistry is AccessControl {
     function unlinkLicense(uint256 manifestId, uint256 licenseTokenId) external {
         Manifest storage m = _manifest(manifestId);
         if (msg.sender != m.operator) revert NotOperator(manifestId, msg.sender);
+        if (!m.active) revert ManifestInactive(manifestId);
         if (!_isLinked[manifestId][licenseTokenId]) {
             revert LicenseNotDeclared(manifestId, licenseTokenId);
         }
@@ -160,12 +166,14 @@ contract ModelRegistry is AccessControl {
         onlyRole(AUDITOR_ROLE)
     {
         Manifest storage m = _manifest(manifestId);
+        if (!m.active) revert ManifestInactive(manifestId);
         if (attestationUid == bytes32(0)) revert ZeroHash();
-        // Coverage can only be attested while every declared license is live for the
-        // operator (in particular, a renter's declaration stops counting once the
-        // ERC-4907 rental expires).
+        // Coverage requires at least one declaration, and every declared license must be
+        // live for the operator (in particular, a renter's declaration stops counting
+        // once the ERC-4907 rental expires).
         uint256[] storage tokens = _linkedLicenses[manifestId];
         uint256 len = tokens.length;
+        if (len == 0) revert NoLicensesDeclared(manifestId);
         for (uint256 i = 0; i < len; ++i) {
             if (!licenseRegistry.isAuthorizedUser(tokens[i], m.operator)) {
                 revert DeclarationNotLive(manifestId, tokens[i]);
