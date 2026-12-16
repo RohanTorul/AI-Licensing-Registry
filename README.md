@@ -107,7 +107,7 @@ Copy [`.env.example`](.env.example) to `.env` (gitignored) for deploy/verify var
 
 ### CI, reports and source verification
 
-`.github/workflows/ci.yml` runs on every push/PR: `forge fmt --check`, `forge build --sizes`, `forge lint -D warnings`, `forge test -vv`, an `anvil` deploy-script smoke test, and for Rust: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (after `forge build` so the CLI ABI-drift test can check `out/`).
+`.github/workflows/ci.yml` runs on every push/PR: `forge fmt --check`, `forge build --sizes -D warnings`, `forge lint -D warnings`, `forge test -vv`, an `anvil` deploy-script smoke test plus a `verify_sources.py --dry-run` smoke test, and for Rust: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (after `forge build` so the CLI ABI-drift test can check `out/`).
 
 ```bash
 forge coverage --report summary     # coverage report

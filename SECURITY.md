@@ -20,6 +20,7 @@ Solidity (Foundry):
 - `forge lint -D warnings`
 - `forge test -vv` (unit, fuzz, invariants, reentrancy/constructor guards, end-to-end demo)
 - deploy script smoke test on `anvil` (with `ALLOW_MOCK_USDC=true`)
+- `verify_sources.py 31337 --dry-run` smoke test (checks the four `forge verify-contract` commands)
 
 Rust:
 - `forge build` (so the CLI ABI-drift test has artefacts)
