@@ -28,6 +28,7 @@ contract ModelRegistry is AccessControl {
     event ManifestUpdated(uint256 indexed manifestId, bytes32 manifestHash, string manifestURI);
     event ManifestDeactivated(uint256 indexed manifestId);
     event LicenseDeclared(uint256 indexed manifestId, uint256 indexed licenseTokenId);
+    event LicensesCleared(uint256 indexed manifestId);
     event CoverageAttested(uint256 indexed manifestId, bytes32 attestationUid);
 
     struct Manifest {
@@ -84,8 +85,10 @@ contract ModelRegistry is AccessControl {
 
         m.manifestHash = manifestHash;
         m.manifestURI = manifestURI;
-        // A material manifest change invalidates any previous coverage opinion.
+        // A material manifest change invalidates any previous coverage opinion AND
+        // the license declarations it covered; the operator must re-declare.
         m.coverageUid = bytes32(0);
+        _clearLicenses(manifestId);
         emit ManifestUpdated(manifestId, manifestHash, manifestURI);
     }
 
@@ -156,6 +159,19 @@ contract ModelRegistry is AccessControl {
 
     function totalManifests() external view returns (uint256) {
         return _nextId;
+    }
+
+    /// @dev Removes every declaration for a manifest and resets its dedupe flags.
+    function _clearLicenses(uint256 manifestId) private {
+        uint256[] storage tokens = _linkedLicenses[manifestId];
+        uint256 len = tokens.length;
+        for (uint256 i = 0; i < len; ++i) {
+            _isLinked[manifestId][tokens[i]] = false;
+        }
+        if (len > 0) {
+            delete _linkedLicenses[manifestId];
+            emit LicensesCleared(manifestId);
+        }
     }
 
     function _manifest(uint256 manifestId) private view returns (Manifest storage) {
