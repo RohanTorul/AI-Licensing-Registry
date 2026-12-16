@@ -509,6 +509,25 @@ contract LicenseRegistryTest is RegistryTestBase {
         assertFalse(licenseRegistry.isWorkCovered(tokenId, workId + 1, empty));
     }
 
+    // ------------------------------------------------------------------
+    // H3: exclusive grants cannot be rented out via ERC-4907
+    // ------------------------------------------------------------------
+
+    function test_exclusiveGrantCannotBeRented() public {
+        uint256 workId = _registerVerifiedWork();
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
+        p.exclusive = true;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 tokenId = licenseRegistry.totalGrants();
+
+        vm.prank(lab);
+        vm.expectRevert(LicenseRegistry.ExclusiveNotRentable.selector);
+        licenseRegistry.setUser(tokenId, renter, uint64(block.timestamp + 500));
+        assertEq(licenseRegistry.userOf(tokenId), address(0));
+    }
+
     function test_collectiveGrantCannotBeExclusive() public {
         _registerVerifiedRoot(ROOT_7_9);
         LicenseRegistry.GrantParams memory p = _grantParams();

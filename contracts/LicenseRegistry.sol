@@ -42,6 +42,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     error ExclusiveMustBeNonTransferable();
     error ExclusiveConflict(uint256 workId, uint256 existingTokenId);
     error ExclusiveRequiresWork();
+    error ExclusiveNotRentable();
     error InvalidExpiry();
     error NotDisputed(uint256 tokenId, Types.GrantStatus status);
     error UnknownOffer(uint256 offerId);
@@ -409,6 +410,8 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
             revert NotAuthorized(tokenId, msg.sender);
         }
         Types.Grant storage g = _grants[tokenId];
+        // Exclusive grants cannot be shared; renting one out would defeat exclusivity.
+        if (g.exclusive) revert ExclusiveNotRentable();
         if (g.status != Types.GrantStatus.Active || !_isActive(tokenId)) {
             revert InvalidStatus(tokenId, g.status);
         }
