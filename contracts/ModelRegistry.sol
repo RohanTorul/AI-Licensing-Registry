@@ -118,11 +118,6 @@ contract ModelRegistry is AccessControl {
         if (msg.sender != m.operator) revert NotOperator(manifestId, msg.sender);
         if (!m.active) revert ManifestInactive(manifestId);
 
-        uint256 newLength = _linkedLicenses[manifestId].length + licenseTokenIds.length;
-        if (newLength > MAX_DECLARED_LICENSES) {
-            revert TooManyDeclaredLicenses(newLength, MAX_DECLARED_LICENSES);
-        }
-
         for (uint256 i = 0; i < licenseTokenIds.length; ++i) {
             uint256 tokenId = licenseTokenIds[i];
             if (_isLinked[manifestId][tokenId]) {
@@ -136,6 +131,12 @@ contract ModelRegistry is AccessControl {
             if (!licenseRegistry.isAuthorizedUser(tokenId, msg.sender)) {
                 // forge-lint: disable-next-line(require-revert-in-loop)
                 revert LicenseNotHeld(tokenId, msg.sender);
+            }
+            // Cap is enforced per accepted new declaration (after duplicate/holder checks)
+            // so a duplicate at the cap reports AlreadyDeclared, not the cap error.
+            if (_linkedLicenses[manifestId].length >= MAX_DECLARED_LICENSES) {
+                // forge-lint: disable-next-line(require-revert-in-loop)
+                revert TooManyDeclaredLicenses(_linkedLicenses[manifestId].length + 1, MAX_DECLARED_LICENSES);
             }
             _isLinked[manifestId][tokenId] = true;
             _linkedLicenses[manifestId].push(tokenId);
