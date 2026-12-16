@@ -300,9 +300,11 @@ contract RoyaltyVaultTest is RegistryTestBase {
         assertEq(feeToken.balanceOf(address(feeVault)), 900);
         assertEq(feeToken.balanceOf(lab), 0);
 
+        // withdrawal is itself a fee-on-transfer, so the artist receives 90% of accrued
         vm.prank(artist);
         feeVault.withdraw();
-        assertEq(feeToken.balanceOf(artist), 900);
+        assertEq(feeToken.balanceOf(artist), 810);
+        assertEq(feeToken.balanceOf(address(feeVault)), 0);
     }
 
     function test_periodMustLieInsideGrantWindow() public {
