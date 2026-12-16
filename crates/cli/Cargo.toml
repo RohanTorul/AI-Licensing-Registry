@@ -11,7 +11,10 @@ path = "src/main.rs"
 
 [dependencies]
 ailr-encoding = { path = "../encoding" }
-alloy = "2"
+alloy-contract = "2"
+alloy-primitives = "1"
+alloy-provider = { version = "2", default-features = false, features = ["reqwest", "reqwest-rustls-tls"] }
+alloy-sol-types = "1"
 anyhow = "1"
 clap = { version = "4", features = ["derive", "env"] }
 serde = { version = "1", features = ["derive"] }
