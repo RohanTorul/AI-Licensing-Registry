@@ -261,6 +261,106 @@ contract RoyaltyVaultTest is RegistryTestBase {
     }
 
     // ------------------------------------------------------------------
+    // S2: periods straddling a termination are rejected
+    // ------------------------------------------------------------------
+
+    function test_rejectsPeriodsStraddlingGrantTermination() public {
+        _fundLab(5_000);
+
+        // revoked grant: straddle rejected, period ending exactly at revocation allowed
+        (, uint256 tokenId) = _issueSimpleGrant();
+        vm.warp(T0 + 10);
+        vm.prank(artist);
+        licenseRegistry.revoke(tokenId);
+        vm.warp(T0 + 30);
+        vm.prank(lab);
+        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.LicenseNotActive.selector, tokenId));
+        vault.payLicense(tokenId, 100, T0 + 5, T0 + 15, 10, keccak256("straddle"));
+        vm.prank(lab);
+        vault.payLicense(tokenId, 100, T0 + 5, T0 + 10, 10, keccak256("boundary"));
+        assertEq(vault.accrued(artist), 100);
+
+        // disputed grant straddle
+        uint256 workId2 = _registerVerifiedWork(artist, "work-s2-dispute");
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId2;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 disputedToken = licenseRegistry.totalGrants();
+        vm.warp(T0 + 40);
+        vm.prank(disputer);
+        licenseRegistry.dispute(disputedToken);
+        vm.warp(T0 + 60);
+        vm.prank(lab);
+        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.LicenseNotActive.selector, disputedToken));
+        vault.payLicense(disputedToken, 100, T0 + 35, T0 + 45, 10, keccak256("straddle-dispute"));
+
+        // superseded grant straddle
+        uint256 workId3 = _registerVerifiedWork(artist, "work-s2-supersede");
+        p = _grantParams();
+        p.workId = workId3;
+        p.deedHash = keccak256("old");
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 oldToken = licenseRegistry.totalGrants();
+        p.deedHash = keccak256("new");
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 newToken = licenseRegistry.totalGrants();
+        vm.warp(T0 + 70);
+        vm.prank(artist);
+        licenseRegistry.supersede(oldToken, newToken);
+        vm.warp(T0 + 90);
+        vm.prank(lab);
+        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.LicenseNotActive.selector, oldToken));
+        vault.payLicense(oldToken, 100, T0 + 65, T0 + 75, 10, keccak256("straddle-super"));
+    }
+
+    function test_rejectsPeriodsStraddlingSourceTermination() public {
+        _fundLab(5_000);
+
+        // work voided mid-period
+        uint256 workId = _registerVerifiedWork(artist, "work-s2-void");
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 workVoidToken = licenseRegistry.totalGrants();
+        vm.warp(T0 + 100);
+        vm.prank(verifier);
+        workRegistry.disputeWork(workId);
+        vm.prank(arbiter);
+        workRegistry.adjudicate(workId, true);
+        vm.warp(T0 + 120);
+        vm.prank(lab);
+        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.SourceNotVerifiedAtPeriod.selector, workVoidToken));
+        vault.payLicense(workVoidToken, 100, T0 + 95, T0 + 105, 10, keccak256("straddle-void"));
+        // period ending exactly at the void is allowed
+        vm.prank(lab);
+        vault.payLicense(workVoidToken, 100, T0 + 95, T0 + 100, 10, keccak256("boundary-void"));
+        assertEq(vault.accrued(artist), 100);
+
+        // collective root voided mid-period
+        bytes32 root = keccak256("root-s2");
+        _registerVerifiedRoot(root);
+        p = _grantParams();
+        p.workId = 0;
+        p.worksRoot = root;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 rootToken = licenseRegistry.totalGrants();
+        vm.warp(T0 + 130);
+        vm.prank(verifier);
+        workRegistry.disputeWorksRoot(root);
+        vm.prank(arbiter);
+        workRegistry.adjudicateWorksRoot(root, true);
+        vm.warp(T0 + 150);
+        vm.prank(lab);
+        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.SourceNotVerifiedAtPeriod.selector, rootToken));
+        vault.payLicense(rootToken, 100, T0 + 125, T0 + 135, 10, keccak256("straddle-root"));
+    }
+
+    // ------------------------------------------------------------------
     // R3: in-arrears settlement for expired / terminated grants
     // ------------------------------------------------------------------
 
