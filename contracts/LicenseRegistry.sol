@@ -278,7 +278,9 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         o.status = Types.OfferStatus.Accepted;
         o.acceptedBy = msg.sender;
 
-        if (o.price != 0) {
+        // Self-payment (acceptor == beneficiary) is a no-op transfer: skip it entirely so
+        // the zero balance delta does not trip the received-amount check below.
+        if (o.price != 0 && msg.sender != o.beneficiary) {
             IERC20 token = IERC20(o.token);
             // Measure the actual received amount: tokens with transfer fees are rejected
             // rather than silently under-paying the beneficiary.

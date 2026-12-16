@@ -68,6 +68,28 @@ contract LicenseOffersTest is RegistryTestBase {
         licenseRegistry.acceptOffer(offerId);
     }
 
+    function test_beneficiaryCanAcceptOwnPaidOffer() public {
+        uint256 workId = _registerVerifiedWork();
+        LicenseRegistry.OfferParams memory o = _offerParams();
+        o.workId = workId;
+        o.token = address(usdc);
+        o.price = 500e6;
+        o.beneficiary = lab; // the acceptor is also the upfront beneficiary
+        vm.prank(artist);
+        licenseRegistry.createOffer(o);
+        uint256 offerId = licenseRegistry.totalOffers();
+
+        // no balance/allowance needed: paying yourself is a no-op
+        vm.prank(lab);
+        licenseRegistry.acceptOffer(offerId);
+
+        assertEq(licenseRegistry.ownerOf(1), lab);
+        Types.Offer memory stored = licenseRegistry.offerOf(offerId);
+        assertEq(uint256(stored.status), uint256(Types.OfferStatus.Accepted));
+        assertEq(stored.acceptedBy, lab);
+        assertEq(stored.acceptedGrantTokenId, 1);
+    }
+
     function test_freeOfferNeedsNoPaymentAndDefaultsBeneficiaryToGrantor() public {
         uint256 workId = _registerVerifiedWork();
         LicenseRegistry.OfferParams memory o = _offerParams();
