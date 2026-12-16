@@ -74,7 +74,8 @@ contract DeployScript is Script {
             console2.log("Payment token: ", cfg.paymentToken);
         }
 
-        uint256 startBlock = block.number;
+        // First broadcast transaction lands in the next block.
+        uint256 startBlock = vm.getBlockNumber() + 1;
         Deployments memory d = _deployAndConfigure(pk, cfg);
         _writeDeployment(root, path, chainId, deployer, cfg, d, startBlock);
 
@@ -208,7 +209,7 @@ contract DeployScript is Script {
         vm.serializeAddress(obj, "paymentToken", d.paymentToken);
         vm.serializeBool(obj, "mockPaymentToken", cfg.mockPaymentToken);
         vm.serializeUint(obj, "startBlock", startBlock);
-        vm.serializeUint(obj, "deployedAt", block.timestamp);
+        vm.serializeUint(obj, "deployedAt", vm.getBlockTimestamp());
         vm.serializeAddress(obj, "workRegistry", address(d.workRegistry));
         vm.serializeAddress(obj, "licenseRegistry", address(d.licenseRegistry));
         vm.serializeAddress(obj, "modelRegistry", address(d.modelRegistry));
