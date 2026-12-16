@@ -15,8 +15,8 @@ jobs:
       - uses: foundry-rs/foundry-toolchain@v1
       - name: Format check
         run: forge fmt --check
-      - name: Build
-        run: forge build --sizes
+      - name: Build (solc warnings denied)
+        run: forge build --sizes -D warnings
       - name: Lint (deny warnings)
         run: forge lint -D warnings
       - name: Tests (unit, fuzz, invariants, demo)

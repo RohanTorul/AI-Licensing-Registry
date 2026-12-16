@@ -138,7 +138,7 @@ abstract contract RegistryTestBase is Test {
         });
     }
 
-    function _offerParams() internal view returns (LicenseRegistry.OfferParams memory p) {
+    function _offerParams() internal pure returns (LicenseRegistry.OfferParams memory p) {
         p = LicenseRegistry.OfferParams({
             token: address(0),
             workId: 0,

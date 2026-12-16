@@ -687,7 +687,7 @@ contract LicenseRegistryTest is RegistryTestBase {
     }
 
     function test_supersedeRejectsInvalidSuccessor() public {
-        (uint256 workId, uint256 tokenId) = _issueSimpleGrant();
+        (, uint256 tokenId) = _issueSimpleGrant();
 
         // zero and self successor
         vm.prank(artist);
