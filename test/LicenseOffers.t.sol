@@ -3,6 +3,7 @@ pragma solidity ^0.8.26;
 
 import {RegistryTestBase} from "./Base.t.sol";
 import {LicenseRegistry} from "../contracts/LicenseRegistry.sol";
+import {WorkRegistry} from "../contracts/WorkRegistry.sol";
 import {Types} from "../contracts/Types.sol";
 
 contract LicenseOffersTest is RegistryTestBase {
@@ -239,9 +240,11 @@ contract LicenseOffersTest is RegistryTestBase {
     }
 
     function test_supportsCollectiveMerkleRootOffers() public {
+        bytes32 root = keccak256("collective-root");
+        _registerVerifiedRoot(root);
         LicenseRegistry.OfferParams memory o = _offerParams();
         o.workId = 0;
-        o.worksRoot = keccak256("collective-root");
+        o.worksRoot = root;
         vm.prank(artist);
         licenseRegistry.createOffer(o);
         uint256 offerId = licenseRegistry.totalOffers();
@@ -250,8 +253,42 @@ contract LicenseOffersTest is RegistryTestBase {
         licenseRegistry.acceptOffer(offerId);
 
         Types.Grant memory g = licenseRegistry.grantOf(1);
-        assertEq(g.worksRoot, keccak256("collective-root"));
+        assertEq(g.worksRoot, root);
         assertEq(g.workId, 0);
+    }
+
+    function test_collectiveOfferRequiresVerifiedRootOwnedByCreator() public {
+        bytes32 root = keccak256("offer-root");
+        LicenseRegistry.OfferParams memory o = _offerParams();
+        o.workId = 0;
+        o.worksRoot = root;
+
+        // unregistered root
+        vm.prank(artist);
+        vm.expectRevert(abi.encodeWithSelector(WorkRegistry.UnknownWorksRoot.selector, root));
+        licenseRegistry.createOffer(o);
+
+        // registered but not yet verified
+        vm.prank(artist);
+        workRegistry.registerWorksRoot(root, "ipfs://offer-root");
+        vm.prank(artist);
+        vm.expectRevert(
+            abi.encodeWithSelector(LicenseRegistry.WorksRootNotLicensable.selector, root)
+        );
+        licenseRegistry.createOffer(o);
+
+        // verified, but someone else cannot create an offer over it
+        vm.prank(verifier);
+        workRegistry.verifyWorksRoot(root, keccak256("root-att"));
+        vm.prank(other);
+        vm.expectRevert(
+            abi.encodeWithSelector(LicenseRegistry.NotWorksRootOwner.selector, root, other)
+        );
+        licenseRegistry.createOffer(o);
+
+        vm.prank(artist);
+        licenseRegistry.createOffer(o);
+        assertEq(licenseRegistry.totalOffers(), 1);
     }
 
     function test_exclusiveOffersRespectSingleExclusiveRule() public {

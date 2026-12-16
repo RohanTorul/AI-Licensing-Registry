@@ -15,7 +15,11 @@ contract WorkRegistry is ERC721, AccessControl {
 
     error ZeroHash();
     error UnknownWork(uint256 workId);
+    error UnknownWorksRoot(bytes32 root);
     error InvalidWorkStatus(uint256 workId, Types.WorkStatus status);
+    error InvalidWorksRootStatus(bytes32 root, Types.WorkStatus status);
+    error WorksRootAlreadyRegistered(bytes32 root);
+    error CannotReinstateUnverifiedWorksRoot(bytes32 root);
     error WorkNotTransferable(uint256 tokenId);
     error NotClaimant(uint256 workId, address caller);
 
@@ -30,8 +34,14 @@ contract WorkRegistry is ERC721, AccessControl {
     event WorkDisputed(uint256 indexed workId, address indexed by);
     event WorkAdjudicated(uint256 indexed workId, bool voided, address indexed arbiter);
 
+    event WorksRootClaimed(bytes32 indexed root, address indexed owner, string metadataURI);
+    event WorksRootVerified(bytes32 indexed root, bytes32 attestationUid);
+    event WorksRootDisputed(bytes32 indexed root, address indexed by);
+    event WorksRootAdjudicated(bytes32 indexed root, bool voided, address indexed arbiter);
+
     uint256 private _nextId;
     mapping(uint256 => Types.Work) private _works;
+    mapping(bytes32 => Types.WorksRootClaim) private _worksRoots;
 
     constructor(address admin) ERC721("WorkClaim", "WORK") {
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
@@ -74,6 +84,27 @@ contract WorkRegistry is ERC721, AccessControl {
         }
         w.metadataURI = metadataURI;
         emit WorkMetadataUpdated(workId, metadataURI);
+    }
+
+    // ---------------------------------------------------------------------
+    // Artist actions: collective roots
+    // ---------------------------------------------------------------------
+
+    /// @notice Register a Merkle root of works as a collective licensing source.
+    ///         Caller becomes the root owner; no collective grant can be issued
+    ///         over the root until a verifier attests it.
+    function registerWorksRoot(bytes32 root, string calldata metadataURI) external {
+        if (root == bytes32(0)) revert ZeroHash();
+        if (_worksRoots[root].owner != address(0)) revert WorksRootAlreadyRegistered(root);
+
+        _worksRoots[root] = Types.WorksRootClaim({
+            owner: msg.sender,
+            attestationUid: bytes32(0),
+            metadataURI: metadataURI,
+            status: Types.WorkStatus.Claimed,
+            claimedAt: uint64(block.timestamp)
+        });
+        emit WorksRootClaimed(root, msg.sender, metadataURI);
     }
 
     // ---------------------------------------------------------------------
@@ -121,6 +152,56 @@ contract WorkRegistry is ERC721, AccessControl {
     }
 
     // ---------------------------------------------------------------------
+    // Verifier / arbiter actions: collective roots
+    // ---------------------------------------------------------------------
+
+    function verifyWorksRoot(bytes32 root, bytes32 attestationUid)
+        external
+        onlyRole(VERIFIER_ROLE)
+    {
+        Types.WorksRootClaim storage r = _worksRoot(root);
+        if (r.status != Types.WorkStatus.Claimed) {
+            revert InvalidWorksRootStatus(root, r.status);
+        }
+        if (attestationUid == bytes32(0)) revert ZeroHash();
+
+        r.attestationUid = attestationUid;
+        r.status = Types.WorkStatus.Verified;
+        emit WorksRootVerified(root, attestationUid);
+    }
+
+    function disputeWorksRoot(bytes32 root) external onlyRole(VERIFIER_ROLE) {
+        Types.WorksRootClaim storage r = _worksRoot(root);
+        if (
+            r.status != Types.WorkStatus.Claimed &&
+            r.status != Types.WorkStatus.Verified
+        ) revert InvalidWorksRootStatus(root, r.status);
+
+        r.status = Types.WorkStatus.Disputed;
+        emit WorksRootDisputed(root, msg.sender);
+    }
+
+    function adjudicateWorksRoot(bytes32 root, bool voidRoot)
+        external
+        onlyRole(ARBITER_ROLE)
+    {
+        Types.WorksRootClaim storage r = _worksRoot(root);
+        if (r.status != Types.WorkStatus.Disputed) {
+            revert InvalidWorksRootStatus(root, r.status);
+        }
+
+        if (voidRoot) {
+            r.status = Types.WorkStatus.Voided;
+        } else {
+            if (r.attestationUid == bytes32(0)) {
+                revert CannotReinstateUnverifiedWorksRoot(root);
+            }
+            r.status = Types.WorkStatus.Verified;
+        }
+        emit WorksRootAdjudicated(root, voidRoot, msg.sender);
+    }
+
+    // ---------------------------------------------------------------------
     // Views
     // ---------------------------------------------------------------------
 
@@ -146,6 +227,23 @@ contract WorkRegistry is ERC721, AccessControl {
         return _nextId;
     }
 
+    function getWorksRoot(bytes32 root)
+        external
+        view
+        returns (Types.WorksRootClaim memory)
+    {
+        return _worksRoot(root);
+    }
+
+    function worksRootOwner(bytes32 root) external view returns (address) {
+        return _worksRoot(root).owner;
+    }
+
+    /// @notice Only verifier-attested roots may back collective grants. Reverts for unknown roots.
+    function isWorksRootLicensable(bytes32 root) external view returns (bool) {
+        return _worksRoot(root).status == Types.WorkStatus.Verified;
+    }
+
     // ---------------------------------------------------------------------
     // Internals
     // ---------------------------------------------------------------------
@@ -153,6 +251,12 @@ contract WorkRegistry is ERC721, AccessControl {
     function _work(uint256 workId) private view returns (Types.Work storage) {
         if (workId == 0 || workId > _nextId) revert UnknownWork(workId);
         return _works[workId];
+    }
+
+    function _worksRoot(bytes32 root) private view returns (Types.WorksRootClaim storage) {
+        Types.WorksRootClaim storage r = _worksRoots[root];
+        if (r.owner == address(0)) revert UnknownWorksRoot(root);
+        return r;
     }
 
     /// @dev Soulbound: transfers between non-zero addresses are rejected.

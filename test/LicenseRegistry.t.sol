@@ -3,6 +3,7 @@ pragma solidity ^0.8.26;
 
 import {RegistryTestBase} from "./Base.t.sol";
 import {LicenseRegistry} from "../contracts/LicenseRegistry.sol";
+import {WorkRegistry} from "../contracts/WorkRegistry.sol";
 import {Types} from "../contracts/Types.sol";
 
 contract LicenseRegistryTest is RegistryTestBase {
@@ -411,6 +412,7 @@ contract LicenseRegistryTest is RegistryTestBase {
     }
 
     function test_merkleCoversWorkByProof() public {
+        _registerVerifiedRoot(ROOT_7_9);
         LicenseRegistry.GrantParams memory p = _grantParams();
         p.worksRoot = ROOT_7_9;
         vm.prank(artist);
@@ -430,6 +432,7 @@ contract LicenseRegistryTest is RegistryTestBase {
 
     function test_merkleOddTreePromotesLastNode() public {
         // [1, 2, 3] — the odd node (3) is promoted unchanged at level 1.
+        _registerVerifiedRoot(ROOT_1_2_3);
         LicenseRegistry.GrantParams memory p = _grantParams();
         p.worksRoot = ROOT_1_2_3;
         vm.prank(artist);
@@ -455,11 +458,53 @@ contract LicenseRegistryTest is RegistryTestBase {
     }
 
     function test_collectiveGrantCannotBeExclusive() public {
+        _registerVerifiedRoot(ROOT_7_9);
         LicenseRegistry.GrantParams memory p = _grantParams();
         p.worksRoot = ROOT_7_9;
         p.exclusive = true;
         vm.prank(artist);
         vm.expectRevert(LicenseRegistry.ExclusiveRequiresWork.selector);
         licenseRegistry.grant(p);
+    }
+
+    // ------------------------------------------------------------------
+    // C1: collective roots must be registered and verifier-attested
+    // ------------------------------------------------------------------
+
+    function test_collectiveGrantRejectsUnregisteredOrUnverifiedRoot() public {
+        bytes32 root = keccak256("attacker-root");
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.worksRoot = root;
+
+        // unregistered root: WorkRegistry reverts UnknownWorksRoot
+        vm.prank(other);
+        vm.expectRevert(abi.encodeWithSelector(WorkRegistry.UnknownWorksRoot.selector, root));
+        licenseRegistry.grant(p);
+
+        // attacker registers their own root: still not licensable until a verifier attests it
+        vm.prank(other);
+        workRegistry.registerWorksRoot(root, "ipfs://attacker-root");
+        vm.prank(other);
+        vm.expectRevert(
+            abi.encodeWithSelector(LicenseRegistry.WorksRootNotLicensable.selector, root)
+        );
+        licenseRegistry.grant(p);
+    }
+
+    function test_verifiedRootCanOnlyBeUsedByItsOwner() public {
+        bytes32 root = keccak256("artist-root");
+        _registerVerifiedRoot(root, artist);
+
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.worksRoot = root;
+        vm.prank(other);
+        vm.expectRevert(
+            abi.encodeWithSelector(LicenseRegistry.NotWorksRootOwner.selector, root, other)
+        );
+        licenseRegistry.grant(p);
+
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        assertEq(licenseRegistry.totalGrants(), 1);
     }
 }

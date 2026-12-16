@@ -31,6 +31,8 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     error UnknownGrant(uint256 tokenId);
     error InvalidWorkReference();
     error WorkNotLicensable(uint256 workId);
+    error WorksRootNotLicensable(bytes32 root);
+    error NotWorksRootOwner(bytes32 root, address caller);
     error NotClaimant(uint256 workId, address caller);
     error InvalidWindow();
     error InvalidStatus(uint256 tokenId, Types.GrantStatus status);
@@ -148,9 +150,16 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
                     revert ExclusiveConflict(p.workId, existing);
                 }
             }
-        } else if (p.exclusive) {
-            // Exclusivity conflicts are only tracked for single-work grants.
-            revert ExclusiveRequiresWork();
+        } else {
+            // Collective grants require a registered, verifier-attested root owned by
+            // the grantor.
+            if (workRegistry.worksRootOwner(p.worksRoot) != grantor) {
+                revert NotWorksRootOwner(p.worksRoot, grantor);
+            }
+            if (!workRegistry.isWorksRootLicensable(p.worksRoot)) {
+                revert WorksRootNotLicensable(p.worksRoot);
+            }
+            if (p.exclusive) revert ExclusiveRequiresWork();
         }
 
         tokenId = ++_nextId;
@@ -207,6 +216,13 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
             }
             if (!workRegistry.isLicensable(p.workId)) {
                 revert WorkNotLicensable(p.workId);
+            }
+        } else {
+            if (workRegistry.worksRootOwner(p.worksRoot) != msg.sender) {
+                revert NotWorksRootOwner(p.worksRoot, msg.sender);
+            }
+            if (!workRegistry.isWorksRootLicensable(p.worksRoot)) {
+                revert WorksRootNotLicensable(p.worksRoot);
             }
         }
 
