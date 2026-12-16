@@ -510,6 +510,111 @@ contract LicenseRegistryTest is RegistryTestBase {
     }
 
     // ------------------------------------------------------------------
+    // H4: exclusive tracking is immune to future windows and marker drift
+    // ------------------------------------------------------------------
+
+    function test_futureDatedExclusiveBlocksAnotherExclusive() public {
+        uint256 workId = _registerVerifiedWork();
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
+        p.validFrom = uint64(T0 + 1_000);
+        p.validTo = uint64(T0 + 2_000);
+        p.exclusive = true;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 first = licenseRegistry.totalGrants();
+
+        vm.prank(artist);
+        vm.expectRevert(
+            abi.encodeWithSelector(LicenseRegistry.ExclusiveConflict.selector, workId, first)
+        );
+        licenseRegistry.grant(p);
+
+        // revoking the future exclusive frees the slot
+        vm.prank(artist);
+        licenseRegistry.revoke(first);
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        assertEq(licenseRegistry.totalGrants(), 2);
+    }
+
+    function test_expiredExclusiveDoesNotBlockAndMarkerFollowsNewExclusive() public {
+        uint256 workId = _registerVerifiedWork();
+        uint64 nowTs = uint64(block.timestamp);
+
+        LicenseRegistry.GrantParams memory first = _grantParams();
+        first.workId = workId;
+        first.validTo = nowTs + 100;
+        first.exclusive = true;
+        vm.prank(artist);
+        licenseRegistry.grant(first);
+
+        LicenseRegistry.GrantParams memory second = _grantParams();
+        second.workId = workId;
+        second.exclusive = true;
+        second.deedHash = keccak256("deed-2");
+
+        // still live -> conflict
+        vm.prank(artist);
+        vm.expectRevert(
+            abi.encodeWithSelector(LicenseRegistry.ExclusiveConflict.selector, workId, 1)
+        );
+        licenseRegistry.grant(second);
+
+        // after expiry a new exclusive is allowed (the old marker is replaced)
+        vm.warp(nowTs + 200);
+        vm.prank(artist);
+        licenseRegistry.grant(second);
+        assertEq(licenseRegistry.totalGrants(), 2);
+
+        // revoking the old, expired grant must not clear the marker for token #2
+        vm.prank(artist);
+        licenseRegistry.revoke(1);
+        vm.prank(artist);
+        vm.expectRevert(
+            abi.encodeWithSelector(LicenseRegistry.ExclusiveConflict.selector, workId, 2)
+        );
+        licenseRegistry.grant(second);
+    }
+
+    function test_reinstatingExclusiveConflictsWithNewLiveExclusive() public {
+        uint256 workId = _registerVerifiedWork();
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
+        p.exclusive = true;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 first = licenseRegistry.totalGrants();
+
+        // dispute makes the first non-live; a second exclusive can be issued
+        vm.prank(verifier);
+        licenseRegistry.dispute(first);
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 second = licenseRegistry.totalGrants();
+
+        // reinstating the first while the second is live must revert
+        vm.prank(arbiter);
+        vm.expectRevert(
+            abi.encodeWithSelector(LicenseRegistry.ExclusiveConflict.selector, workId, second)
+        );
+        licenseRegistry.adjudicate(first, false);
+
+        // once the second is revoked, reinstatement succeeds and re-arms the marker
+        vm.prank(artist);
+        licenseRegistry.revoke(second);
+        vm.prank(arbiter);
+        licenseRegistry.adjudicate(first, false);
+        assertTrue(licenseRegistry.isActive(first));
+
+        vm.prank(artist);
+        vm.expectRevert(
+            abi.encodeWithSelector(LicenseRegistry.ExclusiveConflict.selector, workId, first)
+        );
+        licenseRegistry.grant(p);
+    }
+
+    // ------------------------------------------------------------------
     // H3: exclusive grants cannot be rented out via ERC-4907
     // ------------------------------------------------------------------
 

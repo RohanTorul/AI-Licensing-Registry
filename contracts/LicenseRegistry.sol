@@ -147,7 +147,8 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
             }
             if (p.exclusive) {
                 uint256 existing = _exclusiveGrant[p.workId];
-                if (existing != 0 && _isActive(existing)) {
+                // Block on any live exclusive, including one that starts in the future.
+                if (existing != 0 && _isLive(existing)) {
                     revert ExclusiveConflict(p.workId, existing);
                 }
             }
@@ -378,6 +379,14 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
             _clearExclusive(tokenId, g.workId);
             _clearUser(tokenId);
         } else {
+            // Reinstating an exclusive must not create a second live exclusive.
+            if (g.exclusive && g.workId != 0) {
+                uint256 existing = _exclusiveGrant[g.workId];
+                if (existing != 0 && existing != tokenId && _isLive(existing)) {
+                    revert ExclusiveConflict(g.workId, existing);
+                }
+                _exclusiveGrant[g.workId] = tokenId;
+            }
             g.status = Types.GrantStatus.Active;
             g.revokedAt = 0;
         }
@@ -534,6 +543,16 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
             _clearUser(tokenId);
             emit GrantTransferred(tokenId, from, to);
         }
+    }
+
+    /// @dev Currently live: Active status and not past its validTo (ignores
+    ///      validFrom so future-dated exclusives still conflict).
+    function _isLive(uint256 tokenId) private view returns (bool) {
+        Types.Grant storage g = _grants[tokenId];
+        if (g.status != Types.GrantStatus.Active) return false;
+        if (_ownerOf(tokenId) == address(0)) return false;
+        if (g.validTo != 0 && uint64(block.timestamp) > g.validTo) return false;
+        return true;
     }
 
     function _isActive(uint256 tokenId) private view returns (bool) {
