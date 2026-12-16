@@ -3,6 +3,7 @@ pragma solidity ^0.8.26;
 
 import {RegistryTestBase} from "./Base.t.sol";
 import {LicenseRegistry} from "../contracts/LicenseRegistry.sol";
+import {ModelRegistry} from "../contracts/ModelRegistry.sol";
 import {WorkRegistry} from "../contracts/WorkRegistry.sol";
 import {Types} from "../contracts/Types.sol";
 
@@ -489,6 +490,66 @@ contract LicenseRegistryTest is RegistryTestBase {
             abi.encodeWithSelector(LicenseRegistry.WorksRootNotLicensable.selector, root)
         );
         licenseRegistry.grant(p);
+    }
+
+    // ------------------------------------------------------------------
+    // C3: a grant dies when its underlying work or root is disputed/voided
+    // ------------------------------------------------------------------
+
+    function test_workVoidAfterGrantInvalidatesGrant() public {
+        (uint256 workId, uint256 tokenId) = _issueSimpleGrant();
+        assertTrue(licenseRegistry.isActive(tokenId));
+        assertTrue(licenseRegistry.isAuthorizedUser(tokenId, lab));
+
+        // Suspended while disputed
+        vm.prank(verifier);
+        workRegistry.disputeWork(workId);
+        assertFalse(licenseRegistry.isActive(tokenId));
+        assertFalse(licenseRegistry.isAuthorizedUser(tokenId, lab));
+
+        // Reinstatement restores it
+        vm.prank(arbiter);
+        workRegistry.adjudicate(workId, false);
+        assertTrue(licenseRegistry.isActive(tokenId));
+
+        // Permanent void kills it for good
+        vm.prank(verifier);
+        workRegistry.disputeWork(workId);
+        vm.prank(arbiter);
+        workRegistry.adjudicate(workId, true);
+        assertFalse(licenseRegistry.isActive(tokenId));
+        assertFalse(licenseRegistry.isAuthorizedUser(tokenId, lab));
+
+        // A manifest can no longer declare the dead grant
+        vm.prank(lab);
+        modelRegistry.publish(keccak256("manifest-void"), "ipfs://m");
+        uint256 manifestId = modelRegistry.totalManifests();
+        uint256[] memory ids = new uint256[](1);
+        ids[0] = tokenId;
+        vm.prank(lab);
+        vm.expectRevert(
+            abi.encodeWithSelector(ModelRegistry.LicenseNotHeld.selector, tokenId, lab)
+        );
+        modelRegistry.declareLicenses(manifestId, ids);
+    }
+
+    function test_collectiveRootVoidAfterGrantInvalidatesGrant() public {
+        bytes32 root = ROOT_7_9;
+        _registerVerifiedRoot(root);
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.worksRoot = root;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 tokenId = licenseRegistry.totalGrants();
+        assertTrue(licenseRegistry.isActive(tokenId));
+
+        vm.prank(verifier);
+        workRegistry.disputeWorksRoot(root);
+        assertFalse(licenseRegistry.isActive(tokenId));
+
+        vm.prank(arbiter);
+        workRegistry.adjudicateWorksRoot(root, true);
+        assertFalse(licenseRegistry.isActive(tokenId));
     }
 
     function test_verifiedRootCanOnlyBeUsedByItsOwner() public {
