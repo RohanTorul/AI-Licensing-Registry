@@ -675,8 +675,13 @@ mod tests {
     fn sol_structs_match_compiled_artifacts() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out");
         if !root.exists() {
-            eprintln!("skipping ABI drift check: out/ not found (run `forge build` first)");
-            return;
+            if std::env::var_os("SKIP_ABI_DRIFT_CHECK").is_some() {
+                eprintln!("skipping ABI drift check (SKIP_ABI_DRIFT_CHECK is set)");
+                return;
+            }
+            panic!(
+                "out/ not found: run `forge build` before `cargo test` (or set SKIP_ABI_DRIFT_CHECK=1 to skip)"
+            );
         }
 
         let cases: [(&str, &str, &str, String); 4] = [
