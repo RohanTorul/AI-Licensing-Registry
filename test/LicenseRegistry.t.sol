@@ -502,6 +502,61 @@ contract LicenseRegistryTest is RegistryTestBase {
         assertFalse(licenseRegistry.isWorkCovered(tokenId, 2, proof1));
     }
 
+    // ------------------------------------------------------------------
+    // M1: coverage queries reflect live status and validity windows
+    // ------------------------------------------------------------------
+
+    function test_isWorkCoveredRespectsInactiveAndWindow() public {
+        bytes32[] memory empty = new bytes32[](0);
+        uint64 nowTs = uint64(block.timestamp);
+
+        // revoked grant stops covering
+        (uint256 workId, uint256 tokenId) = _issueSimpleGrant();
+        assertTrue(licenseRegistry.isWorkCovered(tokenId, workId, empty));
+        vm.prank(artist);
+        licenseRegistry.revoke(tokenId);
+        assertFalse(licenseRegistry.isWorkCovered(tokenId, workId, empty));
+
+        // future-dated grant does not cover yet
+        uint256 workId2 = _registerVerifiedWork(artist, "work-m1-future");
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId2;
+        p.validFrom = nowTs + 100;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 futureToken = licenseRegistry.totalGrants();
+        assertFalse(licenseRegistry.isWorkCovered(futureToken, workId2, empty));
+        vm.warp(nowTs + 100);
+        assertTrue(licenseRegistry.isWorkCovered(futureToken, workId2, empty));
+
+        // expired grant stops covering
+        uint256 workId3 = _registerVerifiedWork(artist, "work-m1-expiring");
+        p = _grantParams();
+        p.workId = workId3;
+        p.validFrom = uint64(T0 + 100);
+        p.validTo = uint64(T0 + 150);
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 expiringToken = licenseRegistry.totalGrants();
+        assertTrue(licenseRegistry.isWorkCovered(expiringToken, workId3, empty));
+        vm.warp(T0 + 151);
+        assertFalse(licenseRegistry.isWorkCovered(expiringToken, workId3, empty));
+
+        // revoked collective grant stops covering too
+        _registerVerifiedRoot(ROOT_7_9);
+        p = _grantParams();
+        p.worksRoot = ROOT_7_9;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 collectiveToken = licenseRegistry.totalGrants();
+        bytes32[] memory proofFor7 = new bytes32[](1);
+        proofFor7[0] = LEAF_9;
+        assertTrue(licenseRegistry.isWorkCovered(collectiveToken, 7, proofFor7));
+        vm.prank(artist);
+        licenseRegistry.revoke(collectiveToken);
+        assertFalse(licenseRegistry.isWorkCovered(collectiveToken, 7, proofFor7));
+    }
+
     function test_singleWorkGrantCoversOnlyThatWork() public {
         (uint256 workId, uint256 tokenId) = _issueSimpleGrant();
         bytes32[] memory empty = new bytes32[](0);
