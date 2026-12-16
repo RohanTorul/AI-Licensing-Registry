@@ -14,6 +14,7 @@ contract WorkRegistry is ERC721, AccessControl {
     bytes32 public constant ARBITER_ROLE = keccak256("ARBITER_ROLE");
 
     error ZeroHash();
+    error ZeroAddress();
     error UnknownWork(uint256 workId);
     error UnknownWorksRoot(bytes32 root);
     error InvalidWorkStatus(uint256 workId, Types.WorkStatus status);
@@ -45,6 +46,7 @@ contract WorkRegistry is ERC721, AccessControl {
     mapping(bytes32 => Types.WorksRootClaim) private _worksRoots;
 
     constructor(address admin) ERC721("WorkClaim", "WORK") {
+        if (admin == address(0)) revert ZeroAddress();
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
         _grantRole(VERIFIER_ROLE, admin);
         _grantRole(ARBITER_ROLE, admin);
