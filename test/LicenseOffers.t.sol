@@ -328,6 +328,20 @@ contract LicenseOffersTest is RegistryTestBase {
         assertEq(licenseRegistry.totalOffers(), 1);
     }
 
+    function test_collectiveExclusiveOfferRejectedAtCreation() public {
+        bytes32 root = keccak256("exclusive-collective-root");
+        _registerVerifiedRoot(root);
+        LicenseRegistry.OfferParams memory o = _offerParams();
+        o.workId = 0;
+        o.worksRoot = root;
+        o.exclusive = true;
+
+        vm.prank(artist);
+        vm.expectRevert(LicenseRegistry.ExclusiveRequiresWork.selector);
+        licenseRegistry.createOffer(o);
+        assertEq(licenseRegistry.totalOffers(), 0);
+    }
+
     function test_exclusiveOffersRespectSingleExclusiveRule() public {
         uint256 workId = _registerVerifiedWork();
         LicenseRegistry.OfferParams memory o = _offerParams();
