@@ -261,6 +261,43 @@ contract RoyaltyVaultTest is RegistryTestBase {
     }
 
     // ------------------------------------------------------------------
+    // S8: ownership history governs settlement rights after transfers
+    // ------------------------------------------------------------------
+
+    function test_historicalOwnerAuthorization() public {
+        uint256 workId = _registerVerifiedWork();
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
+        p.transferable = true;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 tokenId = licenseRegistry.totalGrants();
+        _fundLab(1_000);
+
+        vm.warp(T0 + 20);
+        vm.prank(lab);
+        licenseRegistry.transferFrom(lab, other, tokenId);
+        vm.warp(T0 + 40);
+
+        usdc.mint(other, 1_000);
+        _approveUsdc(other, address(vault), 1_000);
+
+        // new holder is NOT authorized for a period before acquisition
+        vm.prank(other);
+        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.NotAuthorizedPayer.selector, tokenId, other));
+        vault.payLicense(tokenId, 100, T0 + 5, T0 + 15, 10, keccak256("pre-acq"));
+
+        // new holder can settle a period after acquisition
+        vm.prank(other);
+        vault.payLicense(tokenId, 100, T0 + 25, T0 + 35, 10, keccak256("post-acq"));
+
+        // former holder can still settle usage from before the transfer
+        vm.prank(lab);
+        vault.payLicense(tokenId, 100, T0 + 5, T0 + 15, 10, keccak256("former"));
+        assertEq(vault.accrued(artist), 200);
+    }
+
+    // ------------------------------------------------------------------
     // S3: rental history survives revoke/dispute/work-void/transfer/re-rent
     // ------------------------------------------------------------------
 

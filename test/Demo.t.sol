@@ -21,8 +21,6 @@ contract DemoTest is RegistryTestBase {
         _stepDeploy();
         uint256 workId = _step1Claim();
         _step2Verify(workId);
-        // advance one month so the demo can settle a full metered period in arrears
-        vm.warp(_nowTs() + 30 days);
         uint256 offerId = _step3Offer(workId);
         uint256 tokenId = _step4Accept(offerId);
         uint256 manifestId = _step5Manifest(tokenId);
@@ -71,7 +69,7 @@ contract DemoTest is RegistryTestBase {
         o.workId = workId;
         o.deedHash = deedHash;
         o.scopeHash = scopeHash;
-        o.licenseValidFrom = demoNow - 30 days; // covers the first metered period
+        o.licenseValidFrom = demoNow;
         o.licenseValidTo = demoNow + 365 days;
         o.offerExpiresAt = demoNow + 30 days;
         o.price = UPFRONT;
@@ -136,9 +134,12 @@ contract DemoTest is RegistryTestBase {
     function _step7Pay(uint256 tokenId) internal {
         usdc.mint(lab, USAGE);
         _approveUsdc(lab, address(vault), USAGE);
+        // advance one month: the holder settles usage for the first month in arrears
+        uint64 payEnd = demoNow + 30 days;
+        vm.warp(payEnd);
         bytes32 reportHash = keccak256("report:acme-voice-3:2,000,000 characters:800 USDC");
         vm.prank(lab);
-        vault.payLicense(tokenId, USAGE, demoNow - 30 days, demoNow, 2_000_000, reportHash);
+        vault.payLicense(tokenId, USAGE, demoNow, payEnd, 2_000_000, reportHash);
 
         console2.log("");
         console2.log("[7] lab pays metered usage: 2,000,000 characters -> 800 USDC");
