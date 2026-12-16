@@ -19,6 +19,7 @@ contract ModelRegistry is AccessControl {
     error LicenseNotHeld(uint256 licenseTokenId, address caller);
     error AlreadyDeclared(uint256 manifestId, uint256 licenseTokenId);
     error LicenseNotDeclared(uint256 manifestId, uint256 licenseTokenId);
+    error DeclarationNotLive(uint256 manifestId, uint256 licenseTokenId);
 
     event ManifestPublished(
         uint256 indexed manifestId,
@@ -160,6 +161,16 @@ contract ModelRegistry is AccessControl {
     {
         Manifest storage m = _manifest(manifestId);
         if (attestationUid == bytes32(0)) revert ZeroHash();
+        // Coverage can only be attested while every declared license is live for the
+        // operator (in particular, a renter's declaration stops counting once the
+        // ERC-4907 rental expires).
+        uint256[] storage tokens = _linkedLicenses[manifestId];
+        uint256 len = tokens.length;
+        for (uint256 i = 0; i < len; ++i) {
+            if (!licenseRegistry.isAuthorizedUser(tokens[i], m.operator)) {
+                revert DeclarationNotLive(manifestId, tokens[i]);
+            }
+        }
         m.coverageUid = attestationUid;
         emit CoverageAttested(manifestId, attestationUid);
     }

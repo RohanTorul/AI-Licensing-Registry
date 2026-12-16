@@ -92,6 +92,45 @@ contract ModelRegistryTest is RegistryTestBase {
     event LicenseUndeclared(uint256 indexed manifestId, uint256 indexed licenseTokenId);
 
     // ------------------------------------------------------------------
+    // M5: renter declarations are only live while the rental is active
+    // ------------------------------------------------------------------
+
+    function test_renterDeclarationStopsCountingAfterRentalExpiry() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        vm.prank(lab);
+        licenseRegistry.setUser(tokenId, renter, uint64(block.timestamp + 100));
+
+        // the renter publishes its own manifest declaring the rented license
+        vm.prank(renter);
+        modelRegistry.publish(keccak256("renter-model"), "ipfs://renter");
+        uint256 manifestId = modelRegistry.totalManifests();
+        vm.prank(renter);
+        modelRegistry.declareLicenses(manifestId, _one(tokenId));
+        assertTrue(modelRegistry.isDeclarationLive(manifestId, tokenId));
+
+        vm.prank(auditor);
+        modelRegistry.attestCoverage(manifestId, keccak256("cov"));
+        assertTrue(modelRegistry.isCoverageValid(manifestId));
+
+        // rental expires
+        vm.warp(T0 + 200);
+        assertFalse(modelRegistry.isDeclarationLive(manifestId, tokenId));
+        assertFalse(modelRegistry.isCoverageValid(manifestId));
+
+        // no new coverage opinion can be anchored on the stale declaration
+        vm.prank(auditor);
+        vm.expectRevert(
+            abi.encodeWithSelector(ModelRegistry.DeclarationNotLive.selector, manifestId, tokenId)
+        );
+        modelRegistry.attestCoverage(manifestId, keccak256("cov-2"));
+
+        // the renter can clean up the stale declaration
+        vm.prank(renter);
+        modelRegistry.unlinkLicense(manifestId, tokenId);
+        assertEq(modelRegistry.linkedLicenses(manifestId).length, 0);
+    }
+
+    // ------------------------------------------------------------------
     // H7: declarations can be unlinked and are dynamically revalidated
     // ------------------------------------------------------------------
 
