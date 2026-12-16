@@ -171,6 +171,27 @@ contract ModelRegistryTest is RegistryTestBase {
         modelRegistry.attestCoverage(manifestId, keccak256("cov"));
     }
 
+    // ------------------------------------------------------------------
+    // R10: declared licences are capped so loops are bounded
+    // ------------------------------------------------------------------
+
+    function test_declareEnforcesDeclarationCap() public {
+        uint256 manifestId = _publishByLab();
+        uint256[] memory tooMany = new uint256[](65);
+        for (uint256 i = 0; i < 65; ++i) {
+            tooMany[i] = i + 1;
+        }
+
+        vm.prank(lab);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                ModelRegistry.TooManyDeclaredLicenses.selector, uint256(65), modelRegistry.MAX_DECLARED_LICENSES()
+            )
+        );
+        modelRegistry.declareLicenses(manifestId, tooMany);
+        assertEq(modelRegistry.linkedLicenses(manifestId).length, 0);
+    }
+
     function test_attestCoverageRejectsEmptyManifest() public {
         uint256 manifestId = _publishByLab();
         vm.prank(auditor);
