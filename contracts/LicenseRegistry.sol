@@ -104,6 +104,8 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     // Append-only rental history per token and renter (kept for arrears settlement
     // even after the active rental is replaced or cleared by revoke/dispute/void/transfer).
     mapping(uint256 => mapping(address => Types.TimeInterval[])) private _rentalIntervals;
+    // Append-only ownership history per token and owner (for historical payer attribution).
+    mapping(uint256 => mapping(address => Types.TimeInterval[])) private _ownerIntervals;
     mapping(uint256 => uint256) private _exclusiveGrant; // workId => exclusive tokenId
     uint256 private _nextOfferId;
     mapping(uint256 => Types.Offer) private _offers;
@@ -515,23 +517,19 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     }
 
     /// @notice True if `who` may settle usage for the period [periodStart, periodEnd):
-    ///         the current holder, or any recorded renter whose rental interval covered
-    ///         the entire period (history is retained after expiry/revocation/re-renting).
+    ///         an owner or renter whose recorded ownership/rental interval covered the
+    ///         entire period (history survives transfer, expiry, revocation and re-renting;
+    ///         a current holder is not blanket-authorized for periods before acquisition).
     function wasAuthorizedUserFor(uint256 tokenId, address who, uint64 periodStart, uint64 periodEnd)
         public
         view
         returns (bool)
     {
         if (who == address(0)) return false;
-        if (_ownerOf(tokenId) == who) return true;
-        Types.TimeInterval[] storage list = _rentalIntervals[tokenId][who];
-        for (uint256 i = list.length; i > 0; --i) {
-            Types.TimeInterval storage iv = list[i - 1];
-            if (iv.start <= periodStart) {
-                return iv.end >= periodEnd;
-            }
+        if (_coversHistory(_ownerIntervals[tokenId][who], periodStart, periodEnd)) {
+            return true;
         }
-        return false;
+        return _coversHistory(_rentalIntervals[tokenId][who], periodStart, periodEnd);
     }
 
     /// @notice True if the grant's underlying work or collective root was Verified at `ts`.
@@ -651,7 +649,10 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     /// @dev Checks transferability after applying the transfer; revert unwinds it.
     function _update(address to, uint256 tokenId, address auth) internal override returns (address from) {
         from = super._update(to, tokenId, auth);
-        if (from != address(0) && to != address(0)) {
+        uint64 nowTs = Time.nowTs();
+        if (from == address(0) && to != address(0)) {
+            _ownerIntervals[tokenId][to].push(Types.TimeInterval({start: nowTs, end: 0}));
+        } else if (from != address(0) && to != address(0)) {
             Types.Grant storage g = _grants[tokenId];
             if (!g.transferable) revert TokenNotTransferable(tokenId);
             // Transfers are only allowed while the grant is fully live (active status,
@@ -659,6 +660,8 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
             if (g.status != Types.GrantStatus.Active || !_isActive(tokenId)) {
                 revert InvalidStatus(tokenId, g.status);
             }
+            _closeOwnerInterval(tokenId, from, nowTs);
+            _ownerIntervals[tokenId][to].push(Types.TimeInterval({start: nowTs, end: 0}));
             _clearUser(tokenId);
             emit GrantTransferred(tokenId, from, to);
         }
@@ -695,6 +698,26 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         if (workId != 0 && _exclusiveGrant[workId] == tokenId) {
             delete _exclusiveGrant[workId];
         }
+    }
+
+    function _closeOwnerInterval(uint256 tokenId, address user, uint64 ts) private {
+        Types.TimeInterval[] storage list = _ownerIntervals[tokenId][user];
+        uint256 len = list.length;
+        if (len != 0) {
+            list[len - 1].end = ts;
+        }
+    }
+
+    /// @dev True if one recorded interval for `who` covers the whole [start, end) range.
+    function _coversHistory(Types.TimeInterval[] storage list, uint64 start, uint64 end) private view returns (bool) {
+        if (end <= start) return false;
+        for (uint256 i = list.length; i > 0; --i) {
+            Types.TimeInterval storage iv = list[i - 1];
+            if (iv.start <= start) {
+                return iv.end == 0 || iv.end >= end;
+            }
+        }
+        return false;
     }
 
     /// @dev Closes the active rental's history interval at `ts` (never extends it past
