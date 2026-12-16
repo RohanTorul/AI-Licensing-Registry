@@ -216,6 +216,7 @@ contract ModelRegistry is AccessControl {
     ///         is currently authorized on it (holder or active renter, live grant).
     function isDeclarationLive(uint256 manifestId, uint256 licenseTokenId) external view returns (bool) {
         Manifest storage m = _manifest(manifestId);
+        if (!m.active) return false;
         if (!_isLinked[manifestId][licenseTokenId]) return false;
         return licenseRegistry.isAuthorizedUser(licenseTokenId, m.operator);
     }
