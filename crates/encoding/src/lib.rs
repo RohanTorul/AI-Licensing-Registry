@@ -11,24 +11,66 @@
 //! | `reportHash`    | `keccak256(canonical_json(usage report object))`                |
 //! | Merkle leaf     | `keccak256(keccak256(abi.encode(uint256 workId)))`              |
 //!
-//! Canonical JSON sorts object keys and removes whitespace. Use integers or
-//! strings for decimal numbers (e.g. `"0.0004"`) so every language encodes
-//! them identically.
+//! Each hash is domain-separated with a versioned prefix (`ailr:v1:<type>:`), so a
+//! digest produced for one role cannot be reinterpreted as another. Canonical JSON
+//! sorts object keys, removes whitespace, and rejects non-integer numbers (use
+//! integers or strings such as `"0.0004"` for decimals). Merkle trees sort work ids
+//! ascending and reject duplicates.
 
 use alloy_primitives::{keccak256, B256, U256};
 use serde::Serialize;
 use serde_json::Value;
 use thiserror::Error;
 
-#[derive(Debug, Error, PartialEq, Eq)]
+#[derive(Debug, Error)]
 pub enum Error {
     #[error("workIds must not be empty")]
     EmptyTree,
-    #[error("not a valid bytes32 hex value: {0}")]
-    InvalidHex(String),
+    #[error("duplicate work id {0}")]
+    DuplicateWorkId(U256),
+    #[error("non-integer JSON number; use integers or strings for decimals (e.g. \"0.0004\")")]
+    NonIntegerNumber,
+    #[error("json error: {0}")]
+    Json(#[from] serde_json::Error),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
+
+/// Domain-separation prefixes for the four digest types. This prevents a payload
+/// hashed for one role (e.g. a deed) from being reinterpreted as another (e.g. a manifest).
+const DOMAIN_DEED: &str = "ailr:v1:deed:";
+const DOMAIN_SCOPE: &str = "ailr:v1:scope:";
+const DOMAIN_MANIFEST: &str = "ailr:v1:manifest:";
+const DOMAIN_REPORT: &str = "ailr:v1:report:";
+
+fn hash_prefixed(domain: &str, payload: &str) -> B256 {
+    let mut buf = Vec::with_capacity(domain.len() + payload.len());
+    buf.extend_from_slice(domain.as_bytes());
+    buf.extend_from_slice(payload.as_bytes());
+    keccak256(buf)
+}
+
+fn validate_integers(value: &Value) -> Result<()> {
+    match value {
+        Value::Number(n) => {
+            if !(n.is_i64() || n.is_u64()) {
+                return Err(Error::NonIntegerNumber);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                validate_integers(item)?;
+            }
+        }
+        Value::Object(map) => {
+            for item in map.values() {
+                validate_integers(item)?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
 
 /// Deterministic JSON: object keys sorted, no whitespace.
 ///
@@ -62,9 +104,11 @@ pub fn canonical_value(value: &Value) -> String {
     }
 }
 
-/// Canonical JSON of any serializable value.
-pub fn canonical_json<T: Serialize>(value: &T) -> std::result::Result<String, serde_json::Error> {
+/// Canonical JSON of any serializable value. Non-integer JSON numbers (floats)
+/// are rejected so every language encodes the same payload identically.
+pub fn canonical_json<T: Serialize>(value: &T) -> Result<String> {
     let v = serde_json::to_value(value)?;
+    validate_integers(&v)?;
     Ok(canonical_value(&v))
 }
 
@@ -73,24 +117,24 @@ pub fn hash_utf8(text: &str) -> B256 {
     keccak256(text.as_bytes())
 }
 
-/// `keccak256` of the exact license text bytes stored off-chain.
+/// Domain-separated `keccak256` of the exact license text bytes stored off-chain.
 pub fn deed_hash(deed_text: &str) -> B256 {
-    hash_utf8(deed_text)
+    hash_prefixed(DOMAIN_DEED, deed_text)
 }
 
-/// `keccak256` of the canonical JSON of the machine-readable scope object.
-pub fn scope_hash<T: Serialize>(scope: &T) -> std::result::Result<B256, serde_json::Error> {
-    Ok(hash_utf8(&canonical_json(scope)?))
+/// Domain-separated `keccak256` of the canonical JSON of the machine-readable scope object.
+pub fn scope_hash<T: Serialize>(scope: &T) -> Result<B256> {
+    Ok(hash_prefixed(DOMAIN_SCOPE, &canonical_json(scope)?))
 }
 
-/// `keccak256` of the canonical JSON of a model manifest object.
-pub fn manifest_hash<T: Serialize>(manifest: &T) -> std::result::Result<B256, serde_json::Error> {
-    Ok(hash_utf8(&canonical_json(manifest)?))
+/// Domain-separated `keccak256` of the canonical JSON of a model manifest object.
+pub fn manifest_hash<T: Serialize>(manifest: &T) -> Result<B256> {
+    Ok(hash_prefixed(DOMAIN_MANIFEST, &canonical_json(manifest)?))
 }
 
-/// `keccak256` of the canonical JSON of a usage report object.
-pub fn report_hash<T: Serialize>(report: &T) -> std::result::Result<B256, serde_json::Error> {
-    Ok(hash_utf8(&canonical_json(report)?))
+/// Domain-separated `keccak256` of the canonical JSON of a usage report object.
+pub fn report_hash<T: Serialize>(report: &T) -> Result<B256> {
+    Ok(hash_prefixed(DOMAIN_REPORT, &canonical_json(report)?))
 }
 
 /// Merkle leaf for a work id. Must match `LicenseRegistry.leafFor`.
@@ -135,9 +179,17 @@ pub fn build_merkle_tree(work_ids: &[U256]) -> Result<MerkleTree> {
     if work_ids.is_empty() {
         return Err(Error::EmptyTree);
     }
+    // Canonical ordering: ascending work id, duplicates rejected.
+    let mut ids = work_ids.to_vec();
+    ids.sort();
+    for pair in ids.windows(2) {
+        if pair[0] == pair[1] {
+            return Err(Error::DuplicateWorkId(pair[0]));
+        }
+    }
 
-    let mut proofs: Vec<Vec<B256>> = vec![Vec::new(); work_ids.len()];
-    let mut layer: Vec<(B256, Vec<usize>)> = work_ids
+    let mut proofs: Vec<Vec<B256>> = vec![Vec::new(); ids.len()];
+    let mut layer: Vec<(B256, Vec<usize>)> = ids
         .iter()
         .enumerate()
         .map(|(i, id)| (work_leaf(*id), vec![i]))
@@ -170,7 +222,7 @@ pub fn build_merkle_tree(work_ids: &[U256]) -> Result<MerkleTree> {
     }
 
     let root = layer[0].0;
-    let leaves = work_ids
+    let leaves = ids
         .iter()
         .enumerate()
         .map(|(i, id)| MerkleLeaf {
@@ -184,8 +236,13 @@ pub fn build_merkle_tree(work_ids: &[U256]) -> Result<MerkleTree> {
 }
 
 /// Recompute the root from a leaf and proof (sorted commutative pairs).
-pub fn verify_proof(leaf: B256, proof: &[B256]) -> B256 {
+pub fn proof_root(leaf: B256, proof: &[B256]) -> B256 {
     proof.iter().fold(leaf, |acc, sibling| hash_pair(acc, *sibling))
+}
+
+/// Check a Merkle proof against an expected root.
+pub fn verify_proof(leaf: B256, proof: &[B256], expected_root: B256) -> bool {
+    proof_root(leaf, proof) == expected_root
 }
 
 #[cfg(test)]
@@ -200,12 +257,12 @@ mod tests {
 
     // Golden vectors captured from the original JavaScript implementation.
     // They pin byte-for-byte parity between languages.
-    const G_DEED: &str = "0xf8fb5936ffb8424429a649bb1c2f902d741cb7448561690a7e6a1f173eb559d4";
-    const G_DEED_SIMPLE: &str = "0x18703a601ee392e8a1a8bb2a94ed82efed4f78edae33548abd4637e19f64dff3";
-    const G_SCOPE: &str = "0xadce731cb459ba094a38d926d8adce193038db782d4125d30b042ad4402aa52c";
-    const G_SCOPE_SIMPLE: &str = "0xb8ffb64722137f4b100665a52e3c943f8066e8ab8ba3b427e6f4b404defd82b0";
-    const G_MANIFEST: &str = "0xd275e97c10aa348fb769af9e92e99c92db684edd20004ec80a34d421a7733037";
-    const G_REPORT: &str = "0xb9bbaaf163fdcfc165e6440c66770cc27492fb9168a0694567dd7b7a07665a9c";
+    const G_DEED: &str = "0xd7a2957f4e5f48b486bbf24dd39f4a77f2af1b563d95d8ed253db03c9f5193b0";
+    const G_DEED_SIMPLE: &str = "0x79fb0f7d3d7c81adcbeacd78c1ee967dadc138740e5b7d449f32d9e56b150446";
+    const G_SCOPE: &str = "0x17332fdc9a82ce9e89baf36bca7476f18b1c30f4a6406e1439ca8c229316e942";
+    const G_SCOPE_SIMPLE: &str = "0xab86bd5c35d117a775b37c6ee09228beb1857bb39fad9a2e300280c9228b2601";
+    const G_MANIFEST: &str = "0xbc02930c1525b6bb60d58eda5985f2017d90c381a96fde663c71af55e8185e46";
+    const G_REPORT: &str = "0x21ef72778c8b0ff409ab8b5c34800981d2dc7750e4517962d5bc1979ff37413d";
     const G_LEAF_1: &str = "0xb5d9d894133a730aa651ef62d26b0ffa846233c74177a591a4a896adfda97d22";
     const G_LEAF_2: &str = "0x1ab0c6948a275349ae45a06aad66a8bd65ac18074615d53676c09b67809099e0";
     const G_LEAF_3: &str = "0x2584db4a68aa8b172f70bc04e2e74541617c003374de6eb4b295e823e5beab01";
@@ -301,7 +358,7 @@ mod tests {
         assert_eq!(tree.leaves[0].proof, vec![b(G_LEAF_9)]);
         assert_eq!(tree.leaves[1].proof, vec![b(G_LEAF_7)]);
         for leaf in &tree.leaves {
-            assert_eq!(verify_proof(leaf.leaf, &leaf.proof), tree.root);
+            assert!(verify_proof(leaf.leaf, &leaf.proof, tree.root));
         }
     }
 
@@ -315,7 +372,7 @@ mod tests {
         assert_eq!(tree.leaves[0].proof, vec![b(G_LEAF_2), b(G_LEAF_3)]);
         assert_eq!(tree.leaves[1].proof, vec![b(G_LEAF_1), b(G_LEAF_3)]);
         for leaf in &tree.leaves {
-            assert_eq!(verify_proof(leaf.leaf, &leaf.proof), tree.root);
+            assert!(verify_proof(leaf.leaf, &leaf.proof, tree.root));
         }
     }
 
@@ -327,7 +384,7 @@ mod tests {
         assert_eq!(tree.leaves[0].proof.len(), 3);
         assert_eq!(tree.leaves[4].proof.len(), 1);
         for leaf in &tree.leaves {
-            assert_eq!(verify_proof(leaf.leaf, &leaf.proof), tree.root);
+            assert!(verify_proof(leaf.leaf, &leaf.proof, tree.root));
         }
     }
 
@@ -336,11 +393,69 @@ mod tests {
         let tree = build_merkle_tree(&[U256::from(7)]).unwrap();
         assert_eq!(tree.root, b(G_LEAF_7));
         assert!(tree.leaves[0].proof.is_empty());
-        assert_eq!(verify_proof(tree.leaves[0].leaf, &[]), b(G_LEAF_7));
+        assert!(verify_proof(tree.leaves[0].leaf, &[], b(G_LEAF_7)));
     }
 
     #[test]
     fn empty_tree_is_rejected() {
-        assert_eq!(build_merkle_tree(&[]), Err(Error::EmptyTree));
+        assert!(matches!(build_merkle_tree(&[]), Err(Error::EmptyTree)));
+    }
+
+    #[test]
+    fn duplicate_work_ids_are_rejected() {
+        let ids = [U256::from(7), U256::from(7)];
+        assert!(matches!(
+            build_merkle_tree(&ids),
+            Err(Error::DuplicateWorkId(_))
+        ));
+    }
+
+    #[test]
+    fn tree_is_order_independent_and_leaves_are_sorted() {
+        let a = build_merkle_tree(&[U256::from(9), U256::from(7)]).unwrap();
+        let b_tree = build_merkle_tree(&[U256::from(7), U256::from(9)]).unwrap();
+        assert_eq!(a.root, b_tree.root);
+        assert_eq!(a.root, b(G_ROOT_79));
+        assert_eq!(a.leaves[0].work_id, U256::from(7));
+        assert_eq!(a.leaves[1].work_id, U256::from(9));
+        assert!(verify_proof(a.leaves[0].leaf, &a.leaves[0].proof, a.root));
+    }
+
+    #[test]
+    fn verifying_with_wrong_root_or_tampered_proof_fails() {
+        let tree = build_merkle_tree(&[U256::from(7), U256::from(9)]).unwrap();
+        let leaf = &tree.leaves[0];
+        assert!(verify_proof(leaf.leaf, &leaf.proof, tree.root));
+        assert!(!verify_proof(leaf.leaf, &leaf.proof, b(G_ROOT_123)));
+        let tampered = vec![b(G_LEAF_7)];
+        assert!(!verify_proof(leaf.leaf, &tampered, tree.root));
+    }
+
+    #[test]
+    fn float_numbers_are_rejected() {
+        assert!(matches!(
+            scope_hash(&json!({ "rate": 0.0004 })),
+            Err(Error::NonIntegerNumber)
+        ));
+        assert!(matches!(
+            scope_hash(&json!({ "nested": [1, 2.5] })),
+            Err(Error::NonIntegerNumber)
+        ));
+        // strings and integers are fine
+        assert!(scope_hash(&json!({ "rate": "0.0004", "count": 3 })).is_ok());
+    }
+
+    #[test]
+    fn hash_domains_are_separated() {
+        // same payload, different roles -> different digests (and neither is raw keccak)
+        let payload = "same-payload";
+        let deed = deed_hash(payload);
+        assert_ne!(deed, hash_utf8(payload));
+        let as_scope = scope_hash(&json!(payload)).unwrap();
+        let as_manifest = manifest_hash(&json!(payload)).unwrap();
+        let as_report = report_hash(&json!(payload)).unwrap();
+        assert_ne!(deed, as_scope);
+        assert_ne!(as_scope, as_manifest);
+        assert_ne!(as_manifest, as_report);
     }
 }
