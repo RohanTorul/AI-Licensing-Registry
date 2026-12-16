@@ -245,6 +245,57 @@ contract LicenseRegistryTest is RegistryTestBase {
         assertFalse(licenseRegistry.wasValidAt(tokenId, revokedTs + 10));
     }
 
+    // ------------------------------------------------------------------
+    // C6: wasValidAt for superseded / disputed / reinstated grants
+    // ------------------------------------------------------------------
+
+    function test_wasValidAtStopsAtSupersede() public {
+        (uint256 workId, uint256 tokenId) = _issueSimpleGrant();
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 successor = licenseRegistry.totalGrants();
+
+        uint64 nowTs = uint64(block.timestamp);
+        assertTrue(licenseRegistry.wasValidAt(tokenId, nowTs + 1e9));
+
+        vm.prank(artist);
+        licenseRegistry.supersede(tokenId);
+
+        assertFalse(licenseRegistry.wasValidAt(tokenId, nowTs + 1e9));
+        assertFalse(licenseRegistry.wasValidAt(tokenId, uint64(block.timestamp)));
+        assertEq(licenseRegistry.totalGrants(), successor);
+    }
+
+    function test_wasValidAtStopsAtDisputeAndResumesOnReinstatement() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        uint64 nowTs = uint64(block.timestamp);
+
+        vm.warp(nowTs + 10);
+        vm.prank(verifier);
+        licenseRegistry.dispute(tokenId);
+        uint64 disputedAt = uint64(block.timestamp);
+
+        // valid up to the dispute timestamp, invalid from then on (incl. far future)
+        assertTrue(licenseRegistry.wasValidAt(tokenId, disputedAt - 1));
+        assertFalse(licenseRegistry.wasValidAt(tokenId, disputedAt));
+        assertFalse(licenseRegistry.wasValidAt(tokenId, nowTs + 1e9));
+
+        // reinstatement clears the termination timestamp
+        vm.prank(arbiter);
+        licenseRegistry.adjudicate(tokenId, false);
+        assertTrue(licenseRegistry.wasValidAt(tokenId, nowTs + 1e9));
+
+        // voiding marks the grant invalid for all timestamps
+        vm.prank(verifier);
+        licenseRegistry.dispute(tokenId);
+        vm.prank(arbiter);
+        licenseRegistry.adjudicate(tokenId, true);
+        assertFalse(licenseRegistry.wasValidAt(tokenId, nowTs));
+        assertFalse(licenseRegistry.wasValidAt(tokenId, nowTs + 1e9));
+    }
+
     function test_disputeToVoidInvalidatesAForcedGrant() public {
         (, uint256 tokenId) = _issueSimpleGrant();
         assertTrue(licenseRegistry.isAuthorizedUser(tokenId, lab));

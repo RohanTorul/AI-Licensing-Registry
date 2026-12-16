@@ -340,6 +340,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         }
 
         g.status = Types.GrantStatus.Superseded;
+        g.revokedAt = uint64(block.timestamp);
         _clearExclusive(tokenId, g.workId);
         _clearUser(tokenId);
         emit GrantSuperseded(tokenId, msg.sender);
@@ -354,6 +355,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         }
 
         g.status = Types.GrantStatus.Disputed;
+        g.revokedAt = uint64(block.timestamp);
         _clearUser(tokenId);
         emit GrantDisputed(tokenId, msg.sender);
     }
@@ -376,6 +378,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
             _clearUser(tokenId);
         } else {
             g.status = Types.GrantStatus.Active;
+            g.revokedAt = 0;
         }
         emit GrantAdjudicated(tokenId, voided, msg.sender);
     }
@@ -466,6 +469,16 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
 
     /// @notice Lightweight historical check: was this grant within its valid window at `ts`?
     /// @dev    For full audit reconstruction (dispute windows, transfers) replay the events.
+    /// @notice Historical check: was this grant within its valid window at `ts`,
+    ///         before any termination event?
+    /// @dev    Semantics:
+    ///           - `Voided` grants are treated as never valid (forged).
+    ///           - `Revoked`, `Superseded` and `Disputed` grants are valid for timestamps
+    ///             strictly before `revokedAt` (the revocation/supersede/dispute time),
+    ///             and invalid from that timestamp onward.
+    ///           - A reinstated grant has `revokedAt == 0` again and is valid for the
+    ///             whole window.
+    ///         For full audit reconstruction (transfers, dispute windows) replay events.
     function wasValidAt(uint256 tokenId, uint64 ts) external view returns (bool) {
         Types.Grant storage g = _grants[tokenId];
         if (g.status == Types.GrantStatus.None || g.status == Types.GrantStatus.Voided) {
