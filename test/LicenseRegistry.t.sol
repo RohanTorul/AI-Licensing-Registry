@@ -421,6 +421,69 @@ contract LicenseRegistryTest is RegistryTestBase {
         assertTrue(licenseRegistry.isActive(tokenId));
     }
 
+    function test_supersedeRejectsInactiveOrUnrelatedSuccessor() public {
+        (uint256 workId, uint256 tokenId) = _issueSimpleGrant();
+
+        // revoked successor (same grantor, same work)
+        LicenseRegistry.GrantParams memory revokedP = _grantParams();
+        revokedP.workId = workId;
+        revokedP.deedHash = keccak256("revoked-successor");
+        vm.prank(artist);
+        licenseRegistry.grant(revokedP);
+        uint256 revokedSuccessor = licenseRegistry.totalGrants();
+        vm.prank(artist);
+        licenseRegistry.revoke(revokedSuccessor);
+        vm.prank(artist);
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.InvalidSuccessor.selector, tokenId, revokedSuccessor));
+        licenseRegistry.supersede(tokenId, revokedSuccessor);
+
+        // expired successor
+        uint64 expStart = _nowTs();
+        LicenseRegistry.GrantParams memory expP = _grantParams();
+        expP.workId = workId;
+        expP.deedHash = keccak256("expiring-successor");
+        expP.validFrom = expStart;
+        expP.validTo = expStart + 10;
+        vm.prank(artist);
+        licenseRegistry.grant(expP);
+        uint256 expiredSuccessor = licenseRegistry.totalGrants();
+        vm.warp(expStart + 20);
+        vm.prank(artist);
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.InvalidSuccessor.selector, tokenId, expiredSuccessor));
+        licenseRegistry.supersede(tokenId, expiredSuccessor);
+
+        // live successor for a different work
+        uint256 otherOwnWork = _registerVerifiedWork(artist, "work-supersede-other");
+        LicenseRegistry.GrantParams memory otherP = _grantParams();
+        otherP.workId = otherOwnWork;
+        otherP.deedHash = keccak256("other-work-successor");
+        vm.prank(artist);
+        licenseRegistry.grant(otherP);
+        uint256 otherWorkSuccessor = licenseRegistry.totalGrants();
+        vm.prank(artist);
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.InvalidSuccessor.selector, tokenId, otherWorkSuccessor));
+        licenseRegistry.supersede(tokenId, otherWorkSuccessor);
+
+        // superseded successor
+        LicenseRegistry.GrantParams memory succP = _grantParams();
+        succP.workId = workId;
+        succP.deedHash = keccak256("successor-a");
+        vm.prank(artist);
+        licenseRegistry.grant(succP);
+        uint256 successorA = licenseRegistry.totalGrants();
+        LicenseRegistry.GrantParams memory succB = _grantParams();
+        succB.workId = workId;
+        succB.deedHash = keccak256("successor-b");
+        vm.prank(artist);
+        licenseRegistry.grant(succB);
+        uint256 successorB = licenseRegistry.totalGrants();
+        vm.prank(artist);
+        licenseRegistry.supersede(successorA, successorB);
+        vm.prank(artist);
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.InvalidSuccessor.selector, tokenId, successorA));
+        licenseRegistry.supersede(tokenId, successorA);
+    }
+
     function test_nonActiveGrantCannotBeTransferred() public {
         uint256 workId = _registerVerifiedWork();
         LicenseRegistry.GrantParams memory p = _grantParams();
