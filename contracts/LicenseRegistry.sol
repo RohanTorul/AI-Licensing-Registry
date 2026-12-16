@@ -111,6 +111,8 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     mapping(uint256 => Types.Offer) private _offers;
 
     constructor(address admin, WorkRegistry workRegistry_) ERC721("AILicense", "AIL") {
+        if (admin == address(0)) revert ZeroAddress();
+        if (address(workRegistry_) == address(0)) revert ZeroAddress();
         workRegistry = workRegistry_;
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
         _grantRole(DISPUTER_ROLE, admin);

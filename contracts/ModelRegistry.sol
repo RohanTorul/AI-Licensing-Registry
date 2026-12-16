@@ -54,6 +54,8 @@ contract ModelRegistry is AccessControl {
     mapping(uint256 => mapping(uint256 => bool)) private _isLinked;
 
     constructor(address admin, LicenseRegistry licenseRegistry_) {
+        if (admin == address(0)) revert ZeroAddress();
+        if (address(licenseRegistry_) == address(0)) revert ZeroAddress();
         licenseRegistry = licenseRegistry_;
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
         _grantRole(AUDITOR_ROLE, admin);
