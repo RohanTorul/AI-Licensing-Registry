@@ -218,14 +218,14 @@ contract WorkRegistry is ERC721, AccessControl {
         return _work(workId);
     }
 
+    /// @notice Reverts with UnknownWork for workId 0 or ids that were never claimed.
     function claimantOf(uint256 workId) external view returns (address) {
-        if (_nextId < workId) revert UnknownWork(workId);
-        return _works[workId].claimant;
+        return _work(workId).claimant;
     }
 
-    /// @notice Only `Verified` works may be licensed.
+    /// @notice Only `Verified` works may be licensed. Reverts for unknown work ids.
     function isLicensable(uint256 workId) external view returns (bool) {
-        return _works[workId].status == Types.WorkStatus.Verified;
+        return _work(workId).status == Types.WorkStatus.Verified;
     }
 
     function exists(uint256 workId) external view returns (bool) {
