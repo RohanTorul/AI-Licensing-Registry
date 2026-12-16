@@ -216,6 +216,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         if (single == collective) revert InvalidWorkReference();
         if (p.deedHash == bytes32(0) || p.scopeHash == bytes32(0)) revert ZeroHash();
         if (p.exclusive && p.transferable) revert ExclusiveMustBeNonTransferable();
+        if (p.exclusive && !single) revert ExclusiveRequiresWork();
         if (p.price != 0 && p.token == address(0)) revert InvalidPrice();
 
         uint64 nowTs = uint64(block.timestamp);
