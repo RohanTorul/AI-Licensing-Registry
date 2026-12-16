@@ -6,6 +6,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {Types} from "./Types.sol";
 import {LicenseRegistry} from "./LicenseRegistry.sol";
+import {Time} from "./libraries/Time.sol";
 
 /// @title RoyaltyVault
 /// @notice Settles metered usage payments against a license token.
@@ -86,7 +87,7 @@ contract RoyaltyVault is ReentrancyGuard {
         if (units == 0) revert ZeroUnits();
         if (reportHash == bytes32(0)) revert ZeroReportHash();
         if (periodEnd <= periodStart) revert InvalidPeriod();
-        if (uint64(block.timestamp) < periodEnd) revert FuturePeriod();
+        if (Time.nowTs() < periodEnd) revert FuturePeriod();
 
         Types.Grant memory g = licenseRegistry.grantOf(licenseTokenId);
         if (g.status == Types.GrantStatus.None) revert UnknownLicense(licenseTokenId);
@@ -112,16 +113,7 @@ contract RoyaltyVault is ReentrancyGuard {
         totalUnits[licenseTokenId] += units;
         reportCount[licenseTokenId] += 1;
 
-        emit UsagePaid(
-            licenseTokenId,
-            msg.sender,
-            g.beneficiary,
-            received,
-            periodStart,
-            periodEnd,
-            units,
-            reportHash
-        );
+        emit UsagePaid(licenseTokenId, msg.sender, g.beneficiary, received, periodStart, periodEnd, units, reportHash);
     }
 
     function withdraw() external nonReentrant {

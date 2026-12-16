@@ -32,10 +32,7 @@ contract ExclusiveReenterer {
         require(tokenId == 1, "unexpected token id");
     }
 
-    function onERC721Received(address, address, uint256, bytes calldata)
-        external
-        returns (bytes4)
-    {
+    function onERC721Received(address, address, uint256, bytes calldata) external returns (bytes4) {
         if (!_reentered) {
             _reentered = true;
             reentryAttempts += 1;

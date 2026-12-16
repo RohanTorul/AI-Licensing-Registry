@@ -87,18 +87,12 @@ contract DeployScript is Script {
         console2.log("  RoyaltyVault    ", address(d.royaltyVault));
         console2.log("");
         console2.log("Saved to", path);
-        console2.log(
-            "Note: the admin address holds VERIFIER_ROLE / ARBITER_ROLE / DISPUTER_ROLE / AUDITOR_ROLE."
-        );
+        console2.log("Note: the admin address holds VERIFIER_ROLE / ARBITER_ROLE / DISPUTER_ROLE / AUDITOR_ROLE.");
         console2.log("Move them to a multisig or use the handover env vars before production.");
         console2.log("Verify sources with forge verify-contract (see the script header).");
     }
 
-    function _loadConfig(address deployer, uint256 chainId)
-        internal
-        view
-        returns (Config memory cfg)
-    {
+    function _loadConfig(address deployer, uint256 chainId) internal view returns (Config memory cfg) {
         cfg.admin = vm.envOr("ADMIN_ADDRESS", deployer);
         require(cfg.admin != address(0), "ADMIN_ADDRESS is zero");
 
@@ -123,24 +117,21 @@ contract DeployScript is Script {
         cfg.auditor = vm.envOr("AUDITOR_ADDRESS", address(0));
         cfg.renounceAdmin = vm.envOr("RENOUNCE_ADMIN", false);
 
-        bool anyHandover = cfg.verifier != address(0) || cfg.arbiter != address(0)
-            || cfg.disputer != address(0) || cfg.auditor != address(0);
+        bool anyHandover = cfg.verifier != address(0) || cfg.arbiter != address(0) || cfg.disputer != address(0)
+            || cfg.auditor != address(0);
         if (anyHandover || cfg.renounceAdmin) {
             require(cfg.admin == deployer, "role handover requires ADMIN_ADDRESS == deployer");
         }
         if (cfg.renounceAdmin) {
             require(
-                cfg.verifier != address(0) && cfg.arbiter != address(0)
-                    && cfg.disputer != address(0) && cfg.auditor != address(0),
+                cfg.verifier != address(0) && cfg.arbiter != address(0) && cfg.disputer != address(0)
+                    && cfg.auditor != address(0),
                 "RENOUNCE_ADMIN requires all four handover addresses"
             );
         }
     }
 
-    function _deployAndConfigure(uint256 pk, Config memory cfg)
-        internal
-        returns (Deployments memory d)
-    {
+    function _deployAndConfigure(uint256 pk, Config memory cfg) internal returns (Deployments memory d) {
         vm.startBroadcast(pk);
 
         address paymentToken = cfg.paymentToken;

@@ -27,7 +27,6 @@ contract VaultFeeToken is ERC20 {
 }
 
 contract RoyaltyVaultTest is RegistryTestBase {
-
     function _fundLab(uint256 amount) internal {
         usdc.mint(lab, amount);
         _approveUsdc(lab, address(vault), amount);
@@ -39,7 +38,7 @@ contract RoyaltyVaultTest is RegistryTestBase {
         uint256 amount = 1000e6;
         _fundLab(amount);
 
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = _nowTs();
         uint64 start = nowTs - 30 days;
 
         vm.expectEmit(true, true, true, true, address(vault));
@@ -63,7 +62,7 @@ contract RoyaltyVaultTest is RegistryTestBase {
 
     function test_rejectsZeroAmountsBadPeriodsAndUnknownLicenses() public {
         (, uint256 tokenId) = _issueSimpleGrant();
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = _nowTs();
 
         vm.prank(lab);
         vm.expectRevert(RoyaltyVault.ZeroAmount.selector);
@@ -89,7 +88,7 @@ contract RoyaltyVaultTest is RegistryTestBase {
         vm.warp(T0 + 30 days);
 
         _fundLab(10_000);
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = _nowTs();
         vm.prank(lab);
         vault.payLicense(tokenId, 10_000, nowTs - 100, nowTs, 50, keccak256("r"));
 
@@ -104,7 +103,7 @@ contract RoyaltyVaultTest is RegistryTestBase {
         vm.warp(T0 + 30 days);
         usdc.mint(lab, uint256(amount));
         _approveUsdc(lab, address(vault), uint256(amount));
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = _nowTs();
         vm.prank(lab);
         vault.payLicense(tokenId, uint256(amount), nowTs - 1, nowTs, uint256(units), keccak256("fuzz"));
         assertEq(vault.accrued(artist), uint256(amount));
@@ -122,9 +121,7 @@ contract RoyaltyVaultTest is RegistryTestBase {
         _fundLab(1_000);
         vm.warp(T0 + 10);
         vm.prank(lab);
-        vm.expectRevert(
-            abi.encodeWithSelector(RoyaltyVault.LicenseNotActive.selector, revokedToken)
-        );
+        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.LicenseNotActive.selector, revokedToken));
         vault.payLicense(revokedToken, 100, T0 + 1, T0 + 5, 10, keccak256("r"));
 
         // disputed grant
@@ -137,9 +134,7 @@ contract RoyaltyVaultTest is RegistryTestBase {
         vm.prank(disputer);
         licenseRegistry.dispute(disputedToken);
         vm.prank(lab);
-        vm.expectRevert(
-            abi.encodeWithSelector(RoyaltyVault.LicenseNotActive.selector, disputedToken)
-        );
+        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.LicenseNotActive.selector, disputedToken));
         vault.payLicense(disputedToken, 100, T0 + 1, T0 + 5, 10, keccak256("r"));
 
         // work voided after grant
@@ -154,9 +149,7 @@ contract RoyaltyVaultTest is RegistryTestBase {
         vm.prank(arbiter);
         workRegistry.adjudicate(workId3, true);
         vm.prank(lab);
-        vm.expectRevert(
-            abi.encodeWithSelector(RoyaltyVault.LicenseNotActive.selector, voidedToken)
-        );
+        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.LicenseNotActive.selector, voidedToken));
         vault.payLicense(voidedToken, 100, T0 + 1, T0 + 5, 10, keccak256("r"));
 
         // expired grant
@@ -170,9 +163,7 @@ contract RoyaltyVaultTest is RegistryTestBase {
         uint256 expiredToken = licenseRegistry.totalGrants();
         vm.warp(T0 + 30);
         vm.prank(lab);
-        vm.expectRevert(
-            abi.encodeWithSelector(RoyaltyVault.LicenseNotActive.selector, expiredToken)
-        );
+        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.LicenseNotActive.selector, expiredToken));
         vault.payLicense(expiredToken, 100, T0 + 11, T0 + 15, 10, keccak256("r"));
     }
 
@@ -189,9 +180,7 @@ contract RoyaltyVaultTest is RegistryTestBase {
         usdc.mint(other, 1_000);
         _approveUsdc(other, address(vault), 1_000);
         vm.prank(other);
-        vm.expectRevert(
-            abi.encodeWithSelector(RoyaltyVault.NotAuthorizedPayer.selector, tokenId, other)
-        );
+        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.NotAuthorizedPayer.selector, tokenId, other));
         vault.payLicense(tokenId, 100, T0 + 1, T0 + 5, 10, keccak256("r"));
 
         // an active ERC-4907 renter is authorized
@@ -206,9 +195,7 @@ contract RoyaltyVaultTest is RegistryTestBase {
         // once the rental expires the renter can no longer pay
         vm.warp(T0 + 200);
         vm.prank(renter);
-        vm.expectRevert(
-            abi.encodeWithSelector(RoyaltyVault.NotAuthorizedPayer.selector, tokenId, renter)
-        );
+        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.NotAuthorizedPayer.selector, tokenId, renter));
         vault.payLicense(tokenId, 100, T0 + 1, T0 + 5, 10, keccak256("r"));
     }
 
@@ -216,7 +203,7 @@ contract RoyaltyVaultTest is RegistryTestBase {
         (, uint256 tokenId) = _issueSimpleGrant();
         vm.warp(T0 + 10);
         _fundLab(1_000);
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = _nowTs();
 
         vm.prank(lab);
         vm.expectRevert(RoyaltyVault.ZeroUnits.selector);
@@ -306,9 +293,7 @@ contract RoyaltyVaultTest is RegistryTestBase {
 
         // period starts before validFrom
         vm.prank(lab);
-        vm.expectRevert(
-            abi.encodeWithSelector(RoyaltyVault.PeriodOutsideGrant.selector, tokenId)
-        );
+        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.PeriodOutsideGrant.selector, tokenId));
         vault.payLicense(tokenId, 100, T0, T0 + 60, 10, keccak256("r"));
 
         // a period inside the window succeeds

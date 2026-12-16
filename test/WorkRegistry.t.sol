@@ -48,10 +48,7 @@ contract WorkRegistryTest is RegistryTestBase {
 
         vm.prank(arbiter);
         workRegistry.adjudicate(workId, true);
-        assertEq(
-            uint256(workRegistry.getWork(workId).status),
-            uint256(Types.WorkStatus.Voided)
-        );
+        assertEq(uint256(workRegistry.getWork(workId).status), uint256(Types.WorkStatus.Voided));
         assertFalse(workRegistry.isLicensable(workId));
 
         // A fresh claim can be verified, disputed and reinstated.
@@ -119,17 +116,12 @@ contract WorkRegistryTest is RegistryTestBase {
 
         vm.prank(verifier);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                WorkRegistry.InvalidWorkStatus.selector, workId, Types.WorkStatus.Disputed
-            )
+            abi.encodeWithSelector(WorkRegistry.InvalidWorkStatus.selector, workId, Types.WorkStatus.Disputed)
         );
         workRegistry.verifyWork(workId, keccak256("new-att"));
 
         // still disputed and the original attestation is untouched
-        assertEq(
-            uint256(workRegistry.getWork(workId).status),
-            uint256(Types.WorkStatus.Disputed)
-        );
+        assertEq(uint256(workRegistry.getWork(workId).status), uint256(Types.WorkStatus.Disputed));
         assertEq(workRegistry.getWork(workId).verificationUid, originalUid);
         assertFalse(workRegistry.isLicensable(workId));
 
@@ -155,9 +147,7 @@ contract WorkRegistryTest is RegistryTestBase {
 
         // non-claimant cannot
         vm.prank(other);
-        vm.expectRevert(
-            abi.encodeWithSelector(WorkRegistry.NotClaimant.selector, workId, other)
-        );
+        vm.expectRevert(abi.encodeWithSelector(WorkRegistry.NotClaimant.selector, workId, other));
         workRegistry.updateMetadata(workId, "ipfs://hacked");
 
         // frozen once Verified
@@ -165,9 +155,7 @@ contract WorkRegistryTest is RegistryTestBase {
         workRegistry.verifyWork(workId, keccak256("att"));
         vm.prank(artist);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                WorkRegistry.InvalidWorkStatus.selector, workId, Types.WorkStatus.Verified
-            )
+            abi.encodeWithSelector(WorkRegistry.InvalidWorkStatus.selector, workId, Types.WorkStatus.Verified)
         );
         workRegistry.updateMetadata(workId, "ipfs://after-verify");
 
@@ -176,9 +164,7 @@ contract WorkRegistryTest is RegistryTestBase {
         workRegistry.disputeWork(workId);
         vm.prank(artist);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                WorkRegistry.InvalidWorkStatus.selector, workId, Types.WorkStatus.Disputed
-            )
+            abi.encodeWithSelector(WorkRegistry.InvalidWorkStatus.selector, workId, Types.WorkStatus.Disputed)
         );
         workRegistry.updateMetadata(workId, "ipfs://during-dispute");
 
@@ -187,9 +173,7 @@ contract WorkRegistryTest is RegistryTestBase {
         workRegistry.adjudicate(workId, true);
         vm.prank(artist);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                WorkRegistry.InvalidWorkStatus.selector, workId, Types.WorkStatus.Voided
-            )
+            abi.encodeWithSelector(WorkRegistry.InvalidWorkStatus.selector, workId, Types.WorkStatus.Voided)
         );
         workRegistry.updateMetadata(workId, "ipfs://voided");
 
@@ -207,9 +191,7 @@ contract WorkRegistryTest is RegistryTestBase {
         // Verified claims cannot be re-verified
         vm.prank(verifier);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                WorkRegistry.InvalidWorkStatus.selector, workId, Types.WorkStatus.Verified
-            )
+            abi.encodeWithSelector(WorkRegistry.InvalidWorkStatus.selector, workId, Types.WorkStatus.Verified)
         );
         workRegistry.verifyWork(workId, keccak256("overwrite"));
         assertEq(workRegistry.getWork(workId).verificationUid, originalUid);
@@ -219,9 +201,7 @@ contract WorkRegistryTest is RegistryTestBase {
         workRegistry.disputeWork(workId);
         vm.prank(verifier);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                WorkRegistry.InvalidWorkStatus.selector, workId, Types.WorkStatus.Disputed
-            )
+            abi.encodeWithSelector(WorkRegistry.InvalidWorkStatus.selector, workId, Types.WorkStatus.Disputed)
         );
         workRegistry.verifyWork(workId, keccak256("overwrite-2"));
         assertEq(workRegistry.getWork(workId).verificationUid, originalUid);
@@ -231,9 +211,7 @@ contract WorkRegistryTest is RegistryTestBase {
         workRegistry.adjudicate(workId, true);
         vm.prank(verifier);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                WorkRegistry.InvalidWorkStatus.selector, workId, Types.WorkStatus.Voided
-            )
+            abi.encodeWithSelector(WorkRegistry.InvalidWorkStatus.selector, workId, Types.WorkStatus.Voided)
         );
         workRegistry.verifyWork(workId, keccak256("overwrite-3"));
         assertEq(workRegistry.getWork(workId).verificationUid, originalUid);
@@ -252,25 +230,17 @@ contract WorkRegistryTest is RegistryTestBase {
         workRegistry.disputeWork(workId);
 
         vm.prank(arbiter);
-        vm.expectRevert(
-            abi.encodeWithSelector(WorkRegistry.CannotReinstateUnverifiedWork.selector, workId)
-        );
+        vm.expectRevert(abi.encodeWithSelector(WorkRegistry.CannotReinstateUnverifiedWork.selector, workId));
         workRegistry.adjudicate(workId, false);
 
         // still Disputed and not licensable
-        assertEq(
-            uint256(workRegistry.getWork(workId).status),
-            uint256(Types.WorkStatus.Disputed)
-        );
+        assertEq(uint256(workRegistry.getWork(workId).status), uint256(Types.WorkStatus.Disputed));
         assertFalse(workRegistry.isLicensable(workId));
 
         // voiding is still allowed
         vm.prank(arbiter);
         workRegistry.adjudicate(workId, true);
-        assertEq(
-            uint256(workRegistry.getWork(workId).status),
-            uint256(Types.WorkStatus.Voided)
-        );
+        assertEq(uint256(workRegistry.getWork(workId).status), uint256(Types.WorkStatus.Voided));
     }
 
     // ------------------------------------------------------------------
@@ -287,9 +257,7 @@ contract WorkRegistryTest is RegistryTestBase {
 
         // cannot register the same root twice
         vm.prank(other);
-        vm.expectRevert(
-            abi.encodeWithSelector(WorkRegistry.WorksRootAlreadyRegistered.selector, root)
-        );
+        vm.expectRevert(abi.encodeWithSelector(WorkRegistry.WorksRootAlreadyRegistered.selector, root));
         workRegistry.registerWorksRoot(root, "ipfs://other");
 
         vm.prank(verifier);
@@ -303,10 +271,7 @@ contract WorkRegistryTest is RegistryTestBase {
         vm.prank(arbiter);
         workRegistry.adjudicateWorksRoot(root, true);
         assertFalse(workRegistry.isWorksRootLicensable(root));
-        assertEq(
-            uint256(workRegistry.getWorksRoot(root).status),
-            uint256(Types.WorkStatus.Voided)
-        );
+        assertEq(uint256(workRegistry.getWorksRoot(root).status), uint256(Types.WorkStatus.Voided));
     }
 
     function test_unverifiedWorksRootCannotBeReinstated() public {
@@ -317,9 +282,7 @@ contract WorkRegistryTest is RegistryTestBase {
         workRegistry.disputeWorksRoot(root);
 
         vm.prank(arbiter);
-        vm.expectRevert(
-            abi.encodeWithSelector(WorkRegistry.CannotReinstateUnverifiedWorksRoot.selector, root)
-        );
+        vm.expectRevert(abi.encodeWithSelector(WorkRegistry.CannotReinstateUnverifiedWorksRoot.selector, root));
         workRegistry.adjudicateWorksRoot(root, false);
     }
 }

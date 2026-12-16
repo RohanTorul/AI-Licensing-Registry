@@ -29,23 +29,21 @@ contract LicenseHandler is Test, IERC721Receiver {
         }
     }
 
-    function onERC721Received(address, address, uint256, bytes calldata)
-        external
-        pure
-        returns (bytes4)
-    {
+    function _nowTs() internal view returns (uint64) {
+        // casting to 'uint64' is safe because unix timestamps fit for millennia.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        return uint64(vm.getBlockTimestamp());
+    }
+
+    function onERC721Received(address, address, uint256, bytes calldata) external pure returns (bytes4) {
         return IERC721Receiver.onERC721Received.selector;
     }
 
-    function grantRandom(
-        uint8 workIdx,
-        uint64 fromOffset,
-        uint64 duration,
-        bool exclusive,
-        bool transferable
-    ) external {
+    function grantRandom(uint8 workIdx, uint64 fromOffset, uint64 duration, bool exclusive, bool transferable)
+        external
+    {
         uint256 workId = workIds[uint256(workIdx) % workIds.length];
-        uint64 start = uint64(block.timestamp) + (fromOffset % 1_000);
+        uint64 start = _nowTs() + (fromOffset % 1_000);
         uint64 end = start + 1 + (duration % 1_000);
         LicenseRegistry.GrantParams memory p = LicenseRegistry.GrantParams({
             workId: workId,
@@ -90,7 +88,7 @@ contract LicenseHandler is Test, IERC721Receiver {
     }
 
     function skipTime(uint32 delta) external {
-        vm.warp(block.timestamp + (uint256(delta) % 30 days));
+        vm.warp(uint256(_nowTs()) + (uint256(delta) % 30 days));
     }
 }
 
@@ -117,7 +115,7 @@ contract InvariantsTest is Test {
 
     function _countsAsLiveExclusive(Types.Grant memory g) internal view returns (bool) {
         return g.workId != 0 && g.exclusive && g.status == Types.GrantStatus.Active
-            && (g.validTo == 0 || g.validTo >= block.timestamp);
+            && (g.validTo == 0 || uint256(g.validTo) >= vm.getBlockTimestamp());
     }
 
     function invariant_atMostOneLiveExclusivePerWork() public view {

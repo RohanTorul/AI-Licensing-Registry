@@ -7,7 +7,6 @@ import {ModelRegistry} from "../contracts/ModelRegistry.sol";
 import {Types} from "../contracts/Types.sol";
 
 contract ModelRegistryTest is RegistryTestBase {
-
     function _one(uint256 v) internal pure returns (uint256[] memory a) {
         a = new uint256[](1);
         a[0] = v;
@@ -42,9 +41,7 @@ contract ModelRegistryTest is RegistryTestBase {
         assertEq(linked[0], tokenId);
 
         vm.prank(lab);
-        vm.expectRevert(
-            abi.encodeWithSelector(ModelRegistry.AlreadyDeclared.selector, manifestId, tokenId)
-        );
+        vm.expectRevert(abi.encodeWithSelector(ModelRegistry.AlreadyDeclared.selector, manifestId, tokenId));
         modelRegistry.declareLicenses(manifestId, _one(tokenId));
     }
 
@@ -53,9 +50,7 @@ contract ModelRegistryTest is RegistryTestBase {
         uint256 manifestId = _publishByLab();
 
         vm.prank(other);
-        vm.expectRevert(
-            abi.encodeWithSelector(ModelRegistry.NotOperator.selector, manifestId, other)
-        );
+        vm.expectRevert(abi.encodeWithSelector(ModelRegistry.NotOperator.selector, manifestId, other));
         modelRegistry.declareLicenses(manifestId, _one(tokenId));
     }
 
@@ -70,9 +65,7 @@ contract ModelRegistryTest is RegistryTestBase {
 
         uint256 manifestId = _publishByLab();
         vm.prank(lab);
-        vm.expectRevert(
-            abi.encodeWithSelector(ModelRegistry.LicenseNotHeld.selector, tokenId, lab)
-        );
+        vm.expectRevert(abi.encodeWithSelector(ModelRegistry.LicenseNotHeld.selector, tokenId, lab));
         modelRegistry.declareLicenses(manifestId, _one(tokenId));
     }
 
@@ -83,9 +76,7 @@ contract ModelRegistryTest is RegistryTestBase {
 
         uint256 manifestId = _publishByLab();
         vm.prank(lab);
-        vm.expectRevert(
-            abi.encodeWithSelector(ModelRegistry.LicenseNotHeld.selector, tokenId, lab)
-        );
+        vm.expectRevert(abi.encodeWithSelector(ModelRegistry.LicenseNotHeld.selector, tokenId, lab));
         modelRegistry.declareLicenses(manifestId, _one(tokenId));
     }
 
@@ -181,9 +172,7 @@ contract ModelRegistryTest is RegistryTestBase {
     function test_attestCoverageRejectsEmptyManifest() public {
         uint256 manifestId = _publishByLab();
         vm.prank(auditor);
-        vm.expectRevert(
-            abi.encodeWithSelector(ModelRegistry.NoLicensesDeclared.selector, manifestId)
-        );
+        vm.expectRevert(abi.encodeWithSelector(ModelRegistry.NoLicensesDeclared.selector, manifestId));
         modelRegistry.attestCoverage(manifestId, keccak256("cov"));
     }
 
@@ -194,7 +183,7 @@ contract ModelRegistryTest is RegistryTestBase {
     function test_renterDeclarationStopsCountingAfterRentalExpiry() public {
         (, uint256 tokenId) = _issueSimpleGrant();
         vm.prank(lab);
-        licenseRegistry.setUser(tokenId, renter, uint64(block.timestamp + 100));
+        licenseRegistry.setUser(tokenId, renter, _nowTs() + 100);
 
         // the renter publishes its own manifest declaring the rented license
         vm.prank(renter);
@@ -215,9 +204,7 @@ contract ModelRegistryTest is RegistryTestBase {
 
         // no new coverage opinion can be anchored on the stale declaration
         vm.prank(auditor);
-        vm.expectRevert(
-            abi.encodeWithSelector(ModelRegistry.DeclarationNotLive.selector, manifestId, tokenId)
-        );
+        vm.expectRevert(abi.encodeWithSelector(ModelRegistry.DeclarationNotLive.selector, manifestId, tokenId));
         modelRegistry.attestCoverage(manifestId, keccak256("cov-2"));
 
         // the renter can clean up the stale declaration
@@ -243,16 +230,12 @@ contract ModelRegistryTest is RegistryTestBase {
 
         // only the operator can unlink
         vm.prank(other);
-        vm.expectRevert(
-            abi.encodeWithSelector(ModelRegistry.NotOperator.selector, manifestId, other)
-        );
+        vm.expectRevert(abi.encodeWithSelector(ModelRegistry.NotOperator.selector, manifestId, other));
         modelRegistry.unlinkLicense(manifestId, tokenId);
 
         // unlinking an undeclared token reverts
         vm.prank(lab);
-        vm.expectRevert(
-            abi.encodeWithSelector(ModelRegistry.LicenseNotDeclared.selector, manifestId, 999)
-        );
+        vm.expectRevert(abi.encodeWithSelector(ModelRegistry.LicenseNotDeclared.selector, manifestId, 999));
         modelRegistry.unlinkLicense(manifestId, 999);
 
         vm.expectEmit(true, true, false, true, address(modelRegistry));

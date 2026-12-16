@@ -33,9 +33,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         p.workId = workId;
 
         vm.prank(other);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.NotClaimant.selector, workId, other)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.NotClaimant.selector, workId, other));
         licenseRegistry.grant(p);
     }
 
@@ -66,8 +64,8 @@ contract LicenseRegistryTest is RegistryTestBase {
         // bad window
         p = _grantParams();
         p.workId = workId;
-        p.validFrom = uint64(block.timestamp + 100);
-        p.validTo = uint64(block.timestamp + 50);
+        p.validFrom = _nowTs() + 100;
+        p.validTo = _nowTs() + 50;
         vm.prank(artist);
         vm.expectRevert(LicenseRegistry.InvalidWindow.selector);
         licenseRegistry.grant(p);
@@ -83,7 +81,7 @@ contract LicenseRegistryTest is RegistryTestBase {
     }
 
     function test_mintsTheGrantAndStoresAnchoredTerms() public {
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = _nowTs();
         uint256 workId = _registerVerifiedWork();
         LicenseRegistry.GrantParams memory p = _grantParams();
         p.workId = workId;
@@ -118,9 +116,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         assertTrue(licenseRegistry.locked(tokenId));
 
         vm.prank(lab);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.TokenNotTransferable.selector, tokenId)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.TokenNotTransferable.selector, tokenId));
         licenseRegistry.transferFrom(lab, other, tokenId);
     }
 
@@ -162,7 +158,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         assertFalse(licenseRegistry.locked(activeTransferable));
 
         // future-dated transferable grant is locked until its window opens
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = _nowTs();
         p.validFrom = nowTs + 100;
         p.validTo = nowTs + 200;
         p.deedHash = keccak256("future-deed");
@@ -193,9 +189,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         uint256 tokenId = licenseRegistry.totalGrants();
 
         vm.prank(artist);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.ExclusiveConflict.selector, workId, tokenId)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.ExclusiveConflict.selector, workId, tokenId));
         licenseRegistry.grant(p);
 
         vm.prank(artist);
@@ -220,9 +214,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         (, uint256 tokenId) = _issueSimpleGrant();
 
         vm.prank(lab);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.NotGrantor.selector, tokenId, lab)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.NotGrantor.selector, tokenId, lab));
         licenseRegistry.revoke(tokenId);
 
         vm.expectEmit(true, true, false, true, address(licenseRegistry));
@@ -231,15 +223,12 @@ contract LicenseRegistryTest is RegistryTestBase {
         licenseRegistry.revoke(tokenId);
 
         assertFalse(licenseRegistry.isActive(tokenId));
-        assertEq(
-            uint256(licenseRegistry.grantOf(tokenId).status),
-            uint256(Types.GrantStatus.Revoked)
-        );
+        assertEq(uint256(licenseRegistry.grantOf(tokenId).status), uint256(Types.GrantStatus.Revoked));
         assertEq(licenseRegistry.ownerOf(tokenId), lab);
     }
 
     function test_isActiveRespectsValidityWindow() public {
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = _nowTs();
         uint256 workId = _registerVerifiedWork();
         LicenseRegistry.GrantParams memory p = _grantParams();
         p.workId = workId;
@@ -257,7 +246,7 @@ contract LicenseRegistryTest is RegistryTestBase {
     }
 
     function test_wasValidAtAnswersHistoricalQuestions() public {
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = _nowTs();
         uint256 workId = _registerVerifiedWork();
         LicenseRegistry.GrantParams memory p = _grantParams();
         p.workId = workId;
@@ -275,7 +264,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         vm.warp(nowTs + 50);
         vm.prank(artist);
         licenseRegistry.revoke(tokenId);
-        uint64 revokedTs = uint64(block.timestamp);
+        uint64 revokedTs = _nowTs();
 
         assertTrue(licenseRegistry.wasValidAt(tokenId, revokedTs - 1));
         assertFalse(licenseRegistry.wasValidAt(tokenId, revokedTs));
@@ -294,25 +283,25 @@ contract LicenseRegistryTest is RegistryTestBase {
         licenseRegistry.grant(p);
         uint256 successor = licenseRegistry.totalGrants();
 
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = _nowTs();
         assertTrue(licenseRegistry.wasValidAt(tokenId, nowTs + 1e9));
 
         vm.prank(artist);
         licenseRegistry.supersede(tokenId, successor);
 
         assertFalse(licenseRegistry.wasValidAt(tokenId, nowTs + 1e9));
-        assertFalse(licenseRegistry.wasValidAt(tokenId, uint64(block.timestamp)));
+        assertFalse(licenseRegistry.wasValidAt(tokenId, _nowTs()));
         assertEq(licenseRegistry.totalGrants(), successor);
     }
 
     function test_wasValidAtStopsAtDisputeAndResumesOnReinstatement() public {
         (, uint256 tokenId) = _issueSimpleGrant();
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = _nowTs();
 
         vm.warp(nowTs + 10);
         vm.prank(disputer);
         licenseRegistry.dispute(tokenId);
-        uint64 disputedAt = uint64(block.timestamp);
+        uint64 disputedAt = _nowTs();
 
         // valid up to the dispute timestamp, invalid from then on (incl. far future)
         assertTrue(licenseRegistry.wasValidAt(tokenId, disputedAt - 1));
@@ -339,10 +328,7 @@ contract LicenseRegistryTest is RegistryTestBase {
 
         vm.prank(disputer);
         licenseRegistry.dispute(tokenId);
-        assertEq(
-            uint256(licenseRegistry.grantOf(tokenId).status),
-            uint256(Types.GrantStatus.Disputed)
-        );
+        assertEq(uint256(licenseRegistry.grantOf(tokenId).status), uint256(Types.GrantStatus.Disputed));
         assertFalse(licenseRegistry.isActive(tokenId));
         assertFalse(licenseRegistry.isAuthorizedUser(tokenId, lab));
 
@@ -351,10 +337,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         vm.prank(arbiter);
         licenseRegistry.adjudicate(tokenId, true);
 
-        assertEq(
-            uint256(licenseRegistry.grantOf(tokenId).status),
-            uint256(Types.GrantStatus.Voided)
-        );
+        assertEq(uint256(licenseRegistry.grantOf(tokenId).status), uint256(Types.GrantStatus.Voided));
         assertFalse(licenseRegistry.wasValidAt(tokenId, 1));
     }
 
@@ -365,10 +348,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         vm.prank(arbiter);
         licenseRegistry.adjudicate(tokenId, false);
 
-        assertEq(
-            uint256(licenseRegistry.grantOf(tokenId).status),
-            uint256(Types.GrantStatus.Active)
-        );
+        assertEq(uint256(licenseRegistry.grantOf(tokenId).status), uint256(Types.GrantStatus.Active));
         assertTrue(licenseRegistry.isActive(tokenId));
     }
 
@@ -386,9 +366,7 @@ contract LicenseRegistryTest is RegistryTestBase {
 
         vm.prank(lab);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                LicenseRegistry.InvalidStatus.selector, tokenId, Types.GrantStatus.Revoked
-            )
+            abi.encodeWithSelector(LicenseRegistry.InvalidStatus.selector, tokenId, Types.GrantStatus.Revoked)
         );
         licenseRegistry.transferFrom(lab, other, tokenId);
     }
@@ -399,7 +377,7 @@ contract LicenseRegistryTest is RegistryTestBase {
 
     function test_transferableGrantCannotMoveOutsideWindowOrAfterWorkVoid() public {
         uint256 workId = _registerVerifiedWork();
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = _nowTs();
         LicenseRegistry.GrantParams memory p = _grantParams();
         p.workId = workId;
         p.transferable = true;
@@ -412,9 +390,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         // future-dated: status Active but not currently active
         vm.prank(lab);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                LicenseRegistry.InvalidStatus.selector, tokenId, Types.GrantStatus.Active
-            )
+            abi.encodeWithSelector(LicenseRegistry.InvalidStatus.selector, tokenId, Types.GrantStatus.Active)
         );
         licenseRegistry.transferFrom(lab, other, tokenId);
 
@@ -424,9 +400,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         workRegistry.disputeWork(workId);
         vm.prank(lab);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                LicenseRegistry.InvalidStatus.selector, tokenId, Types.GrantStatus.Active
-            )
+            abi.encodeWithSelector(LicenseRegistry.InvalidStatus.selector, tokenId, Types.GrantStatus.Active)
         );
         licenseRegistry.transferFrom(lab, other, tokenId);
 
@@ -441,9 +415,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         vm.warp(nowTs + 201);
         vm.prank(other);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                LicenseRegistry.InvalidStatus.selector, tokenId, Types.GrantStatus.Active
-            )
+            abi.encodeWithSelector(LicenseRegistry.InvalidStatus.selector, tokenId, Types.GrantStatus.Active)
         );
         licenseRegistry.transferFrom(other, lab, tokenId);
 
@@ -461,9 +433,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         workRegistry.adjudicate(workId2, true);
         vm.prank(lab);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                LicenseRegistry.InvalidStatus.selector, token2, Types.GrantStatus.Active
-            )
+            abi.encodeWithSelector(LicenseRegistry.InvalidStatus.selector, token2, Types.GrantStatus.Active)
         );
         licenseRegistry.transferFrom(lab, other, token2);
     }
@@ -486,19 +456,14 @@ contract LicenseRegistryTest is RegistryTestBase {
         vm.prank(arbiter);
         licenseRegistry.voidGrant(tokenId);
 
-        assertEq(
-            uint256(licenseRegistry.grantOf(tokenId).status),
-            uint256(Types.GrantStatus.Voided)
-        );
+        assertEq(uint256(licenseRegistry.grantOf(tokenId).status), uint256(Types.GrantStatus.Voided));
         assertFalse(licenseRegistry.isActive(tokenId));
         assertFalse(licenseRegistry.isAuthorizedUser(tokenId, lab));
 
         // voiding again is rejected
         vm.prank(arbiter);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                LicenseRegistry.InvalidStatus.selector, tokenId, Types.GrantStatus.Voided
-            )
+            abi.encodeWithSelector(LicenseRegistry.InvalidStatus.selector, tokenId, Types.GrantStatus.Voided)
         );
         licenseRegistry.voidGrant(tokenId);
 
@@ -508,19 +473,14 @@ contract LicenseRegistryTest is RegistryTestBase {
         licenseRegistry.revoke(token2);
         vm.prank(arbiter);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                LicenseRegistry.InvalidStatus.selector, token2, Types.GrantStatus.Revoked
-            )
+            abi.encodeWithSelector(LicenseRegistry.InvalidStatus.selector, token2, Types.GrantStatus.Revoked)
         );
         licenseRegistry.voidGrant(token2);
         assertEq(licenseRegistry.grantOf(token2).workId, workId2);
     }
 
-    function testFuzz_soulboundGrantAlwaysLockedAndUntransferable(
-        uint64 fromOffset,
-        uint64 duration
-    ) public {
-        uint64 nowTs = uint64(block.timestamp);
+    function testFuzz_soulboundGrantAlwaysLockedAndUntransferable(uint64 fromOffset, uint64 duration) public {
+        uint64 nowTs = _nowTs();
         uint64 start = nowTs + (fromOffset % 30 days);
         uint64 end = start + 1 + (duration % 30 days);
         uint256 workId = _registerVerifiedWork();
@@ -535,14 +495,12 @@ contract LicenseRegistryTest is RegistryTestBase {
 
         assertTrue(licenseRegistry.locked(tokenId));
         vm.prank(lab);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.TokenNotTransferable.selector, tokenId)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.TokenNotTransferable.selector, tokenId));
         licenseRegistry.transferFrom(lab, other, tokenId);
     }
 
     function testFuzz_wasValidAtMatchesWindowForActiveGrant(uint64 ts) public {
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = _nowTs();
         uint64 start = nowTs + 100;
         uint64 end = nowTs + 200;
         uint256 workId = _registerVerifiedWork();
@@ -581,22 +539,16 @@ contract LicenseRegistryTest is RegistryTestBase {
 
         // zero and self successor
         vm.prank(artist);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.InvalidSuccessor.selector, tokenId, 0)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.InvalidSuccessor.selector, tokenId, 0));
         licenseRegistry.supersede(tokenId, 0);
 
         vm.prank(artist);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.InvalidSuccessor.selector, tokenId, tokenId)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.InvalidSuccessor.selector, tokenId, tokenId));
         licenseRegistry.supersede(tokenId, tokenId);
 
         // unknown successor
         vm.prank(artist);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.InvalidSuccessor.selector, tokenId, 999)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.InvalidSuccessor.selector, tokenId, 999));
         licenseRegistry.supersede(tokenId, 999);
 
         // successor owned by a different grantor (another artist's verified work)
@@ -609,18 +561,11 @@ contract LicenseRegistryTest is RegistryTestBase {
         uint256 otherGrant = licenseRegistry.totalGrants();
 
         vm.prank(artist);
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                LicenseRegistry.InvalidSuccessor.selector, tokenId, otherGrant
-            )
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.InvalidSuccessor.selector, tokenId, otherGrant));
         licenseRegistry.supersede(tokenId, otherGrant);
 
         // original grant is still Active after all rejected attempts
-        assertEq(
-            uint256(licenseRegistry.grantOf(tokenId).status),
-            uint256(Types.GrantStatus.Active)
-        );
+        assertEq(uint256(licenseRegistry.grantOf(tokenId).status), uint256(Types.GrantStatus.Active));
         assertEq(licenseRegistry.grantOf(tokenId).supersededBy, 0);
     }
 
@@ -630,7 +575,7 @@ contract LicenseRegistryTest is RegistryTestBase {
 
     function test_ownerCanRentOutRightUntilExpiry() public {
         (, uint256 tokenId) = _issueSimpleGrant();
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = _nowTs();
         uint64 expires = nowTs + 500;
 
         vm.expectEmit(true, false, false, true, address(licenseRegistry));
@@ -649,31 +594,25 @@ contract LicenseRegistryTest is RegistryTestBase {
 
     function test_onlyHolderCanSetUser() public {
         (, uint256 tokenId) = _issueSimpleGrant();
-        uint64 expires = uint64(block.timestamp) + 500;
+        uint64 expires = _nowTs() + 500;
 
         // an unrelated address cannot rent
         vm.prank(other);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.NotAuthorized.selector, tokenId, other)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.NotAuthorized.selector, tokenId, other));
         licenseRegistry.setUser(tokenId, renter, expires);
 
         // approval for all (e.g. a marketplace operator) cannot rent either
         vm.prank(lab);
         licenseRegistry.setApprovalForAll(other, true);
         vm.prank(other);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.NotAuthorized.selector, tokenId, other)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.NotAuthorized.selector, tokenId, other));
         licenseRegistry.setUser(tokenId, renter, expires);
 
         // per-token approval cannot rent either
         vm.prank(lab);
         licenseRegistry.approve(other, tokenId);
         vm.prank(other);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.NotAuthorized.selector, tokenId, other)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.NotAuthorized.selector, tokenId, other));
         licenseRegistry.setUser(tokenId, renter, expires);
 
         // the holder can
@@ -683,15 +622,13 @@ contract LicenseRegistryTest is RegistryTestBase {
 
         // the renter cannot re-rent
         vm.prank(renter);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.NotAuthorized.selector, tokenId, renter)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.NotAuthorized.selector, tokenId, renter));
         licenseRegistry.setUser(tokenId, other, expires);
     }
 
     function test_userOfExpiresAtExactTimestamp() public {
         (, uint256 tokenId) = _issueSimpleGrant();
-        uint64 expires = uint64(block.timestamp) + 500;
+        uint64 expires = _nowTs() + 500;
         vm.prank(lab);
         licenseRegistry.setUser(tokenId, renter, expires);
 
@@ -715,7 +652,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         licenseRegistry.grant(p);
         uint256 tokenId = licenseRegistry.totalGrants();
 
-        uint64 expires = uint64(block.timestamp) + 500;
+        uint64 expires = _nowTs() + 500;
         vm.prank(lab);
         licenseRegistry.setUser(tokenId, renter, expires);
         assertEq(licenseRegistry.userOf(tokenId), renter);
@@ -732,32 +669,23 @@ contract LicenseRegistryTest is RegistryTestBase {
 
         vm.prank(lab);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                LicenseRegistry.InvalidStatus.selector, tokenId, Types.GrantStatus.Revoked
-            )
+            abi.encodeWithSelector(LicenseRegistry.InvalidStatus.selector, tokenId, Types.GrantStatus.Revoked)
         );
-        licenseRegistry.setUser(tokenId, renter, uint64(block.timestamp + 500));
+        licenseRegistry.setUser(tokenId, renter, _nowTs() + 500);
     }
 
     // ------------------------------------------------------------------
     // Collective Merkle grants (golden vectors from the JS encoding lib)
     // ------------------------------------------------------------------
 
-    bytes32 internal constant ROOT_7_9 =
-        0x9209c2c892c554573d0ff56f4be8f580f11daa6810845189f2d902267ba79693;
-    bytes32 internal constant LEAF_7 =
-        0x607bca8f7c1c56da874da29cd62c3769b9880d38a258a91fc6dd1cfb6b4d1a8e;
-    bytes32 internal constant LEAF_9 =
-        0xaef723aaf2a9471d0444688035cd22ee9e9408f4d3390ce0a2a80b76aeab390a;
+    bytes32 internal constant ROOT_7_9 = 0x9209c2c892c554573d0ff56f4be8f580f11daa6810845189f2d902267ba79693;
+    bytes32 internal constant LEAF_7 = 0x607bca8f7c1c56da874da29cd62c3769b9880d38a258a91fc6dd1cfb6b4d1a8e;
+    bytes32 internal constant LEAF_9 = 0xaef723aaf2a9471d0444688035cd22ee9e9408f4d3390ce0a2a80b76aeab390a;
 
-    bytes32 internal constant ROOT_1_2_3 =
-        0x7bcaa162d2c015da3f7ae4897086d4012ed03a185c8ee8847ff74e236cf58412;
-    bytes32 internal constant LEAF_1 =
-        0xb5d9d894133a730aa651ef62d26b0ffa846233c74177a591a4a896adfda97d22;
-    bytes32 internal constant LEAF_2 =
-        0x1ab0c6948a275349ae45a06aad66a8bd65ac18074615d53676c09b67809099e0;
-    bytes32 internal constant LEAF_3 =
-        0x2584db4a68aa8b172f70bc04e2e74541617c003374de6eb4b295e823e5beab01;
+    bytes32 internal constant ROOT_1_2_3 = 0x7bcaa162d2c015da3f7ae4897086d4012ed03a185c8ee8847ff74e236cf58412;
+    bytes32 internal constant LEAF_1 = 0xb5d9d894133a730aa651ef62d26b0ffa846233c74177a591a4a896adfda97d22;
+    bytes32 internal constant LEAF_2 = 0x1ab0c6948a275349ae45a06aad66a8bd65ac18074615d53676c09b67809099e0;
+    bytes32 internal constant LEAF_3 = 0x2584db4a68aa8b172f70bc04e2e74541617c003374de6eb4b295e823e5beab01;
 
     function test_leafForMatchesGoldenVectors() public view {
         assertEq(licenseRegistry.leafFor(1), LEAF_1);
@@ -812,7 +740,7 @@ contract LicenseRegistryTest is RegistryTestBase {
 
     function test_isWorkCoveredRespectsInactiveAndWindow() public {
         bytes32[] memory empty = new bytes32[](0);
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = _nowTs();
 
         // revoked grant stops covering
         (uint256 workId, uint256 tokenId) = _issueSimpleGrant();
@@ -874,7 +802,7 @@ contract LicenseRegistryTest is RegistryTestBase {
 
     function test_grantRejectsAlreadyExpiredWindow() public {
         uint256 workId = _registerVerifiedWork();
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = _nowTs();
         LicenseRegistry.GrantParams memory p = _grantParams();
         p.workId = workId;
 
@@ -909,9 +837,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         uint256 first = licenseRegistry.totalGrants();
 
         vm.prank(artist);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.ExclusiveConflict.selector, workId, first)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.ExclusiveConflict.selector, workId, first));
         licenseRegistry.grant(p);
 
         // revoking the future exclusive frees the slot
@@ -924,7 +850,7 @@ contract LicenseRegistryTest is RegistryTestBase {
 
     function test_expiredExclusiveDoesNotBlockAndMarkerFollowsNewExclusive() public {
         uint256 workId = _registerVerifiedWork();
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = _nowTs();
 
         LicenseRegistry.GrantParams memory first = _grantParams();
         first.workId = workId;
@@ -940,9 +866,7 @@ contract LicenseRegistryTest is RegistryTestBase {
 
         // still live -> conflict
         vm.prank(artist);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.ExclusiveConflict.selector, workId, 1)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.ExclusiveConflict.selector, workId, 1));
         licenseRegistry.grant(second);
 
         // after expiry a new exclusive is allowed (the old marker is replaced)
@@ -955,9 +879,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         vm.prank(artist);
         licenseRegistry.revoke(1);
         vm.prank(artist);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.ExclusiveConflict.selector, workId, 2)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.ExclusiveConflict.selector, workId, 2));
         licenseRegistry.grant(second);
     }
 
@@ -979,9 +901,7 @@ contract LicenseRegistryTest is RegistryTestBase {
 
         // reinstating the first while the second is live must revert
         vm.prank(arbiter);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.ExclusiveConflict.selector, workId, second)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.ExclusiveConflict.selector, workId, second));
         licenseRegistry.adjudicate(first, false);
 
         // once the second is revoked, reinstatement succeeds and re-arms the marker
@@ -992,9 +912,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         assertTrue(licenseRegistry.isActive(first));
 
         vm.prank(artist);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.ExclusiveConflict.selector, workId, first)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.ExclusiveConflict.selector, workId, first));
         licenseRegistry.grant(p);
     }
 
@@ -1013,7 +931,7 @@ contract LicenseRegistryTest is RegistryTestBase {
 
         vm.prank(lab);
         vm.expectRevert(LicenseRegistry.ExclusiveNotRentable.selector);
-        licenseRegistry.setUser(tokenId, renter, uint64(block.timestamp + 500));
+        licenseRegistry.setUser(tokenId, renter, _nowTs() + 500);
         assertEq(licenseRegistry.userOf(tokenId), address(0));
     }
 
@@ -1045,9 +963,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         vm.prank(other);
         workRegistry.registerWorksRoot(root, "ipfs://attacker-root");
         vm.prank(other);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.WorksRootNotLicensable.selector, root)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.WorksRootNotLicensable.selector, root));
         licenseRegistry.grant(p);
     }
 
@@ -1086,9 +1002,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         uint256[] memory ids = new uint256[](1);
         ids[0] = tokenId;
         vm.prank(lab);
-        vm.expectRevert(
-            abi.encodeWithSelector(ModelRegistry.LicenseNotHeld.selector, tokenId, lab)
-        );
+        vm.expectRevert(abi.encodeWithSelector(ModelRegistry.LicenseNotHeld.selector, tokenId, lab));
         modelRegistry.declareLicenses(manifestId, ids);
     }
 
@@ -1118,9 +1032,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         LicenseRegistry.GrantParams memory p = _grantParams();
         p.worksRoot = root;
         vm.prank(other);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.NotWorksRootOwner.selector, root, other)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.NotWorksRootOwner.selector, root, other));
         licenseRegistry.grant(p);
 
         vm.prank(artist);

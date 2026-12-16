@@ -11,6 +11,7 @@ import {Types} from "./Types.sol";
 import {WorkRegistry} from "./WorkRegistry.sol";
 import {IERC4907} from "./interfaces/IERC4907.sol";
 import {IERC5192} from "./interfaces/IERC5192.sol";
+import {Time} from "./libraries/Time.sol";
 
 /// @title LicenseRegistry
 /// @notice Each license is an NFT (originally ERC-721) that records an immutable
@@ -54,23 +55,11 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     error PriceTransferMismatch(uint256 expected, uint256 received);
 
     event GrantIssued(
-        uint256 indexed tokenId,
-        uint256 indexed workId,
-        address indexed grantor,
-        address holder,
-        bytes32 deedHash
+        uint256 indexed tokenId, uint256 indexed workId, address indexed grantor, address holder, bytes32 deedHash
     );
-    event GrantTransferred(
-        uint256 indexed tokenId,
-        address indexed from,
-        address indexed to
-    );
+    event GrantTransferred(uint256 indexed tokenId, address indexed from, address indexed to);
     event GrantRevoked(uint256 indexed tokenId, address indexed by);
-    event GrantSuperseded(
-        uint256 indexed tokenId,
-        address indexed by,
-        uint256 indexed supersededBy
-    );
+    event GrantSuperseded(uint256 indexed tokenId, address indexed by, uint256 indexed supersededBy);
     event GrantDisputed(uint256 indexed tokenId, address indexed by);
     event GrantAdjudicated(uint256 indexed tokenId, bool voided, address indexed arbiter);
     event OfferCreated(uint256 indexed offerId, address indexed grantor, uint256 indexed workId, uint256 price);
@@ -143,7 +132,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         if (p.holder == address(0)) revert ZeroAddress();
         if (p.exclusive && p.transferable) revert ExclusiveMustBeNonTransferable();
 
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = Time.nowTs();
         uint64 start = p.validFrom == 0 ? nowTs : p.validFrom;
         if (p.validTo != 0 && p.validTo <= start) revert InvalidWindow();
         // A license that is already expired at issuance is rejected.
@@ -185,7 +174,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
             scopeHash: p.scopeHash,
             validFrom: start,
             validTo: p.validTo,
-            mintedAt: uint64(block.timestamp),
+            mintedAt: Time.nowTs(),
             revokedAt: 0,
             transferable: p.transferable,
             exclusive: p.exclusive,
@@ -219,7 +208,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         if (p.exclusive && !single) revert ExclusiveRequiresWork();
         if (p.price != 0 && p.token == address(0)) revert InvalidPrice();
 
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = Time.nowTs();
         uint64 start = p.licenseValidFrom == 0 ? nowTs : p.licenseValidFrom;
         if (p.licenseValidTo != 0 && p.licenseValidTo <= start) revert InvalidWindow();
         // Offers whose license window is already over cannot be published.
@@ -281,7 +270,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     function acceptOffer(uint256 offerId) external nonReentrant returns (uint256 tokenId) {
         Types.Offer storage o = _offer(offerId);
         if (o.status != Types.OfferStatus.Open) revert OfferNotOpen(offerId, o.status);
-        if (o.offerExpiresAt != 0 && uint64(block.timestamp) > o.offerExpiresAt) {
+        if (o.offerExpiresAt != 0 && Time.nowTs() > o.offerExpiresAt) {
             revert OfferExpired(offerId);
         }
 
@@ -316,6 +305,9 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         );
         o.acceptedGrantTokenId = tokenId;
 
+        // acceptOffer is nonReentrant and all state effects precede external calls; the
+        // event is emitted last so it can include the minted tokenId (audit M2).
+        // forge-lint: disable-next-line(reentrancy-events)
         emit OfferAccepted(offerId, msg.sender, tokenId, o.price);
     }
 
@@ -346,7 +338,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         }
 
         g.status = Types.GrantStatus.Revoked;
-        g.revokedAt = uint64(block.timestamp);
+        g.revokedAt = Time.nowTs();
         _clearExclusive(tokenId, g.workId);
         _clearUser(tokenId);
         emit GrantRevoked(tokenId, msg.sender);
@@ -370,7 +362,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         }
 
         g.status = Types.GrantStatus.Superseded;
-        g.revokedAt = uint64(block.timestamp);
+        g.revokedAt = Time.nowTs();
         g.supersededBy = successorTokenId;
         _clearExclusive(tokenId, g.workId);
         _clearUser(tokenId);
@@ -386,17 +378,13 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         }
 
         g.status = Types.GrantStatus.Disputed;
-        g.revokedAt = uint64(block.timestamp);
+        g.revokedAt = Time.nowTs();
         _clearUser(tokenId);
         emit GrantDisputed(tokenId, msg.sender);
     }
 
     /// @notice Arbiter resolves a dispute: void the license or reinstate it.
-    function adjudicate(uint256 tokenId, bool voided)
-        external
-        nonReentrant
-        onlyRole(ARBITER_ROLE)
-    {
+    function adjudicate(uint256 tokenId, bool voided) external nonReentrant onlyRole(ARBITER_ROLE) {
         Types.Grant storage g = _grants[tokenId];
         if (g.status == Types.GrantStatus.None) revert UnknownGrant(tokenId);
         if (g.status != Types.GrantStatus.Disputed) {
@@ -405,7 +393,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
 
         if (voided) {
             g.status = Types.GrantStatus.Voided;
-            g.revokedAt = uint64(block.timestamp);
+            g.revokedAt = Time.nowTs();
             _clearExclusive(tokenId, g.workId);
             _clearUser(tokenId);
         } else {
@@ -432,7 +420,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         }
 
         g.status = Types.GrantStatus.Voided;
-        g.revokedAt = uint64(block.timestamp);
+        g.revokedAt = Time.nowTs();
         _clearExclusive(tokenId, g.workId);
         _clearUser(tokenId);
         emit GrantAdjudicated(tokenId, true, msg.sender);
@@ -455,16 +443,16 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         if (g.status != Types.GrantStatus.Active || !_isActive(tokenId)) {
             revert InvalidStatus(tokenId, g.status);
         }
-        if (user != address(0) && expires <= block.timestamp) revert InvalidExpiry();
+        if (user != address(0) && expires <= Time.nowTs()) revert InvalidExpiry();
 
         _users[tokenId] = user;
         _userExpires[tokenId] = expires;
         emit UpdateUser(tokenId, user, expires);
     }
 
-    /// @notice ERC-4907: returns the user, or zero once `expires <= block.timestamp`.
+    /// @notice ERC-4907: returns the user, or zero once `expires <= Time.nowTs()`.
     function userOf(uint256 tokenId) public view returns (address) {
-        if (uint256(_userExpires[tokenId]) > block.timestamp) {
+        if (uint256(_userExpires[tokenId]) > uint256(Time.nowTs())) {
             return _users[tokenId];
         }
         return address(0);
@@ -550,11 +538,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     /// @notice Does the currently-active grant `tokenId` cover work `workId`?
     /// @dev    Returns false for grants that are not currently active (revoked, voided,
     ///         disputed, expired, or whose underlying work/root is no longer verified).
-    function isWorkCovered(uint256 tokenId, uint256 workId, bytes32[] calldata proof)
-        external
-        view
-        returns (bool)
-    {
+    function isWorkCovered(uint256 tokenId, uint256 workId, bytes32[] calldata proof) external view returns (bool) {
         if (!_isActive(tokenId)) return false;
         Types.Grant storage g = _grants[tokenId];
         if (g.workId != 0) return g.workId == workId;
@@ -566,11 +550,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     // ---------------------------------------------------------------------
 
     /// @dev Checks transferability after applying the transfer; revert unwinds it.
-    function _update(address to, uint256 tokenId, address auth)
-        internal
-        override
-        returns (address from)
-    {
+    function _update(address to, uint256 tokenId, address auth) internal override returns (address from) {
         from = super._update(to, tokenId, auth);
         if (from != address(0) && to != address(0)) {
             Types.Grant storage g = _grants[tokenId];
@@ -591,7 +571,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         Types.Grant storage g = _grants[tokenId];
         if (g.status != Types.GrantStatus.Active) return false;
         if (_ownerOf(tokenId) == address(0)) return false;
-        if (g.validTo != 0 && uint64(block.timestamp) > g.validTo) return false;
+        if (g.validTo != 0 && Time.nowTs() > g.validTo) return false;
         return true;
     }
 
@@ -599,7 +579,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         Types.Grant storage g = _grants[tokenId];
         if (g.status != Types.GrantStatus.Active) return false;
         if (_ownerOf(tokenId) == address(0)) return false;
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = Time.nowTs();
         if (nowTs < g.validFrom) return false;
         if (g.validTo != 0 && nowTs > g.validTo) return false;
 
@@ -626,14 +606,8 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         }
     }
 
-    function supportsInterface(bytes4 interfaceId)
-        public
-        view
-        override(ERC721, AccessControl)
-        returns (bool)
-    {
-        return interfaceId == type(IERC4907).interfaceId
-            || interfaceId == type(IERC5192).interfaceId
+    function supportsInterface(bytes4 interfaceId) public view override(ERC721, AccessControl) returns (bool) {
+        return interfaceId == type(IERC4907).interfaceId || interfaceId == type(IERC5192).interfaceId
             || super.supportsInterface(interfaceId);
     }
 }

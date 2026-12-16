@@ -96,7 +96,14 @@ sol! {
 }
 
 const WORK_STATUS: [&str; 5] = ["None", "Claimed", "Verified", "Disputed", "Voided"];
-const GRANT_STATUS: [&str; 6] = ["None", "Active", "Revoked", "Disputed", "Voided", "Superseded"];
+const GRANT_STATUS: [&str; 6] = [
+    "None",
+    "Active",
+    "Revoked",
+    "Disputed",
+    "Voided",
+    "Superseded",
+];
 const OFFER_STATUS: [&str; 4] = ["None", "Open", "Accepted", "Cancelled"];
 
 #[derive(Parser)]
@@ -222,8 +229,8 @@ fn status_name<'a>(names: &'a [&'a str], status: u8) -> &'a str {
 }
 
 fn read_json_file(path: &Path) -> Result<serde_json::Value> {
-    let text = std::fs::read_to_string(path)
-        .with_context(|| format!("cannot read {}", path.display()))?;
+    let text =
+        std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
     serde_json::from_str(&text).with_context(|| format!("invalid JSON in {}", path.display()))
 }
 
@@ -247,9 +254,7 @@ async fn check_endpoint<P: Provider>(
         .await
         .context("eth_chainId RPC call failed")?;
     if actual != chain_id {
-        bail!(
-            "RPC endpoint is on chain {actual}, but chainId {chain_id} was requested"
-        );
+        bail!("RPC endpoint is on chain {actual}, but chainId {chain_id} was requested");
     }
     for (name, address) in contracts {
         let code = provider
@@ -331,9 +336,7 @@ async fn run() -> Result<()> {
 
     match cli.command {
         Command::Hash(cmd) => run_hash(cmd).await,
-        Command::Work { chain_id, id } => {
-            show_work(rpc_url, dir, chain_id, parse_u256(&id)?).await
-        }
+        Command::Work { chain_id, id } => show_work(rpc_url, dir, chain_id, parse_u256(&id)?).await,
         Command::Grant { chain_id, id } => {
             show_grant(rpc_url, dir, chain_id, parse_u256(&id)?).await
         }
@@ -349,8 +352,7 @@ async fn run() -> Result<()> {
 async fn show_work(rpc_url: Option<String>, dir: PathBuf, chain_id: u64, id: U256) -> Result<()> {
     let dep = load_deployment(&dir, chain_id)?;
     let c = dep.contracts()?;
-    let provider = ProviderBuilder::new()
-        .connect_http(resolve_rpc(rpc_url, chain_id)?.parse()?);
+    let provider = ProviderBuilder::new().connect_http(resolve_rpc(rpc_url, chain_id)?.parse()?);
     check_endpoint(&provider, chain_id, &[("workRegistry", c.work)]).await?;
     let work = IWorkRegistry::new(c.work, &provider);
     let w = work
@@ -372,16 +374,10 @@ async fn show_work(rpc_url: Option<String>, dir: PathBuf, chain_id: u64, id: U25
     Ok(())
 }
 
-async fn show_grant(
-    rpc_url: Option<String>,
-    dir: PathBuf,
-    chain_id: u64,
-    id: U256,
-) -> Result<()> {
+async fn show_grant(rpc_url: Option<String>, dir: PathBuf, chain_id: u64, id: U256) -> Result<()> {
     let dep = load_deployment(&dir, chain_id)?;
     let c = dep.contracts()?;
-    let provider = ProviderBuilder::new()
-        .connect_http(resolve_rpc(rpc_url, chain_id)?.parse()?);
+    let provider = ProviderBuilder::new().connect_http(resolve_rpc(rpc_url, chain_id)?.parse()?);
     check_endpoint(&provider, chain_id, &[("licenseRegistry", c.license)]).await?;
     let license = ILicenseRegistry::new(c.license, &provider);
     let g = license
@@ -459,16 +455,10 @@ async fn show_grant(
     Ok(())
 }
 
-async fn show_offer(
-    rpc_url: Option<String>,
-    dir: PathBuf,
-    chain_id: u64,
-    id: U256,
-) -> Result<()> {
+async fn show_offer(rpc_url: Option<String>, dir: PathBuf, chain_id: u64, id: U256) -> Result<()> {
     let dep = load_deployment(&dir, chain_id)?;
     let c = dep.contracts()?;
-    let provider = ProviderBuilder::new()
-        .connect_http(resolve_rpc(rpc_url, chain_id)?.parse()?);
+    let provider = ProviderBuilder::new().connect_http(resolve_rpc(rpc_url, chain_id)?.parse()?);
     check_endpoint(&provider, chain_id, &[("licenseRegistry", c.license)]).await?;
     let license = ILicenseRegistry::new(c.license, &provider);
     let o = license
@@ -503,8 +493,7 @@ async fn show_manifest(
 ) -> Result<()> {
     let dep = load_deployment(&dir, chain_id)?;
     let c = dep.contracts()?;
-    let provider = ProviderBuilder::new()
-        .connect_http(resolve_rpc(rpc_url, chain_id)?.parse()?);
+    let provider = ProviderBuilder::new().connect_http(resolve_rpc(rpc_url, chain_id)?.parse()?);
     check_endpoint(
         &provider,
         chain_id,
@@ -573,7 +562,11 @@ async fn show_manifest(
             .await
             .with_context(|| format!("isAuthorizedUser({t}, operator) failed"))?;
         let suffix = if active { " (active)" } else { "" };
-        let live_suffix = if live { ", live for operator" } else { ", NOT live for operator" };
+        let live_suffix = if live {
+            ", live for operator"
+        } else {
+            ", NOT live for operator"
+        };
         println!(
             "    #{}  {}{}  holder={}  workId={}{}",
             t,
@@ -661,7 +654,8 @@ mod tests {
             _ => panic!("expected hash merkle"),
         }
 
-        let cli = Cli::try_parse_from(["registry-cli", "hash", "deed", "--file", "deed.txt"]).unwrap();
+        let cli =
+            Cli::try_parse_from(["registry-cli", "hash", "deed", "--file", "deed.txt"]).unwrap();
         match cli.command {
             Command::Hash(HashCommand::Deed { text, file }) => {
                 assert!(text.is_none());
@@ -716,9 +710,7 @@ mod tests {
             let abi = json["abi"].as_array().expect("abi array");
             let func = abi
                 .iter()
-                .find(|item| {
-                    item["type"] == "function" && item["name"].as_str() == Some(function)
-                })
+                .find(|item| item["type"] == "function" && item["name"].as_str() == Some(function))
                 .unwrap_or_else(|| panic!("function {function} not found in {artifact}"));
             let components = func["outputs"][0]["components"]
                 .as_array()

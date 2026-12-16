@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  foundry:
+    name: Solidity (fmt, build, lint, tests, deploy smoke)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1
+      - name: Format check
+        run: forge fmt --check
+      - name: Build
+        run: forge build --sizes
+      - name: Lint (deny warnings)
+        run: forge lint -D warnings
+      - name: Tests (unit, fuzz, invariants, demo)
+        run: forge test -vv
+      - name: Deploy script smoke test on anvil
+        run: |
+          anvil --port 8545 > anvil.log 2>&1 &
+          for i in $(seq 1 30); do
+            cast chain-id --rpc-url http://127.0.0.1:8545 >/dev/null 2>&1 && break
+            sleep 1
+          done
+          PRIVATE_KEY=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80 \
+            ALLOW_MOCK_USDC=true \
+            forge script script/Deploy.s.sol --rpc-url http://127.0.0.1:8545 --broadcast
+          test -f deployments/31337.json
+          grep -q '"paymentToken": "0x5FbDB2315678afecb367f032d93F642f64180aa3"' deployments/31337.json
+
+  rust:
+    name: Rust (fmt, clippy, tests, ABI drift)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: foundry-rs/foundry-toolchain@v1
+      - name: Build contract artifacts for the ABI drift check
+        run: forge build
+      - name: Format check
+        run: cargo fmt --all -- --check
+      - name: Clippy (deny warnings)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test --workspace
