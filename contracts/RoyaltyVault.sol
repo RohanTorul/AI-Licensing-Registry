@@ -101,10 +101,14 @@ contract RoyaltyVault is ReentrancyGuard {
             revert PeriodOutsideGrant(licenseTokenId);
         }
 
+        // Credit the amount actually received, so transfer-fee tokens cannot over-count.
+        uint256 balanceBefore = paymentToken.balanceOf(address(this));
         paymentToken.safeTransferFrom(msg.sender, address(this), amount);
+        uint256 received = paymentToken.balanceOf(address(this)) - balanceBefore;
+        if (received == 0) revert ZeroAmount();
 
-        accrued[g.beneficiary] += amount;
-        totalPaid[licenseTokenId] += amount;
+        accrued[g.beneficiary] += received;
+        totalPaid[licenseTokenId] += received;
         totalUnits[licenseTokenId] += units;
         reportCount[licenseTokenId] += 1;
 
@@ -112,7 +116,7 @@ contract RoyaltyVault is ReentrancyGuard {
             licenseTokenId,
             msg.sender,
             g.beneficiary,
-            amount,
+            received,
             periodStart,
             periodEnd,
             units,

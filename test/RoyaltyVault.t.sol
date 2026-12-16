@@ -4,6 +4,27 @@ pragma solidity ^0.8.26;
 import {RegistryTestBase} from "./Base.t.sol";
 import {LicenseRegistry} from "../contracts/LicenseRegistry.sol";
 import {RoyaltyVault} from "../contracts/RoyaltyVault.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+
+/// @dev ERC-20 that burns a 10% fee on every transfer.
+contract VaultFeeToken is ERC20 {
+    constructor() ERC20("Fee", "FEE") {}
+
+    function mint(address to, uint256 amount) external {
+        _mint(to, amount);
+    }
+
+    function _update(address from, address to, uint256 value) internal override {
+        if (from != address(0) && to != address(0)) {
+            uint256 fee = value / 10;
+            super._update(from, to, value - fee);
+            super._update(from, address(0xdead), fee);
+        } else {
+            super._update(from, to, value);
+        }
+    }
+}
 
 contract RoyaltyVaultTest is RegistryTestBase {
 
@@ -255,6 +276,33 @@ contract RoyaltyVaultTest is RegistryTestBase {
         vm.prank(artist);
         vm.expectRevert(RoyaltyVault.NothingToWithdraw.selector);
         vault.withdrawTo(other);
+    }
+
+    // ------------------------------------------------------------------
+    // L1: fee-on-transfer tokens are accounted by amount received
+    // ------------------------------------------------------------------
+
+    function test_feeOnTransferTokenCreditsReceivedAmount() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        VaultFeeToken feeToken = new VaultFeeToken();
+        RoyaltyVault feeVault = new RoyaltyVault(IERC20(address(feeToken)), licenseRegistry);
+
+        vm.warp(T0 + 10);
+        feeToken.mint(lab, 1_000);
+        vm.prank(lab);
+        feeToken.approve(address(feeVault), 1_000);
+
+        vm.prank(lab);
+        feeVault.payLicense(tokenId, 1_000, T0 + 1, T0 + 5, 10, keccak256("r"));
+
+        assertEq(feeVault.accrued(artist), 900);
+        assertEq(feeVault.totalPaid(tokenId), 900);
+        assertEq(feeToken.balanceOf(address(feeVault)), 900);
+        assertEq(feeToken.balanceOf(lab), 0);
+
+        vm.prank(artist);
+        feeVault.withdraw();
+        assertEq(feeToken.balanceOf(artist), 900);
     }
 
     function test_periodMustLieInsideGrantWindow() public {
