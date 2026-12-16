@@ -11,3 +11,7 @@ deployments/
 
 # Secrets
 .env
+
+# coverage
+lcov.info
+coverage/
