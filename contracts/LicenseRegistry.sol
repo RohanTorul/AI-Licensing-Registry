@@ -121,7 +121,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
 
     /// @notice Issue a license. Caller must be the claimant of a verified work
     ///         (or, for a Merkle-root grant, the designated grantor).
-    function grant(GrantParams calldata p) external returns (uint256 tokenId) {
+    function grant(GrantParams calldata p) external nonReentrant returns (uint256 tokenId) {
         return _issue(msg.sender, p);
     }
 
@@ -179,16 +179,16 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
             status: Types.GrantStatus.Active
         });
 
-        _safeMint(p.holder, tokenId);
-
+        // State is final before any external interaction (including ERC-721 receiver hooks).
         if (p.exclusive) {
             _exclusiveGrant[p.workId] = tokenId;
         }
         if (!p.transferable) {
             emit Locked(tokenId);
         }
-
         emit GrantIssued(tokenId, p.workId, grantor, p.holder, p.deedHash);
+
+        _safeMint(p.holder, tokenId);
     }
 
     // ---------------------------------------------------------------------
