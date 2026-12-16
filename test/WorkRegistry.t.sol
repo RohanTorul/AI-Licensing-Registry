@@ -140,6 +140,49 @@ contract WorkRegistryTest is RegistryTestBase {
     }
 
     // ------------------------------------------------------------------
+    // M13: verification cannot overwrite an existing/previous attestation
+    // ------------------------------------------------------------------
+
+    function test_verifyWorkCannotOverwriteExistingAttestation() public {
+        uint256 workId = _registerVerifiedWork();
+        bytes32 originalUid = workRegistry.getWork(workId).verificationUid;
+
+        // Verified claims cannot be re-verified
+        vm.prank(verifier);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                WorkRegistry.InvalidWorkStatus.selector, workId, Types.WorkStatus.Verified
+            )
+        );
+        workRegistry.verifyWork(workId, keccak256("overwrite"));
+        assertEq(workRegistry.getWork(workId).verificationUid, originalUid);
+
+        // Disputed claims cannot be verified either (see C5)
+        vm.prank(verifier);
+        workRegistry.disputeWork(workId);
+        vm.prank(verifier);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                WorkRegistry.InvalidWorkStatus.selector, workId, Types.WorkStatus.Disputed
+            )
+        );
+        workRegistry.verifyWork(workId, keccak256("overwrite-2"));
+        assertEq(workRegistry.getWork(workId).verificationUid, originalUid);
+
+        // Voided claims cannot be verified
+        vm.prank(arbiter);
+        workRegistry.adjudicate(workId, true);
+        vm.prank(verifier);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                WorkRegistry.InvalidWorkStatus.selector, workId, Types.WorkStatus.Voided
+            )
+        );
+        workRegistry.verifyWork(workId, keccak256("overwrite-3"));
+        assertEq(workRegistry.getWork(workId).verificationUid, originalUid);
+    }
+
+    // ------------------------------------------------------------------
     // C4: an unverified claim cannot be adjudicated to Verified
     // ------------------------------------------------------------------
 
