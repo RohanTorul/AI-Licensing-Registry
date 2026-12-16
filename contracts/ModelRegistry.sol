@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
 import {LicenseRegistry} from "./LicenseRegistry.sol";
+import {Time} from "./libraries/Time.sol";
 
 /// @title ModelRegistry
 /// @notice A model operator publishes a manifest (hash of signed canonical JSON
@@ -24,10 +25,7 @@ contract ModelRegistry is AccessControl {
     error NoLicensesDeclared(uint256 manifestId);
 
     event ManifestPublished(
-        uint256 indexed manifestId,
-        address indexed operator,
-        bytes32 manifestHash,
-        string manifestURI
+        uint256 indexed manifestId, address indexed operator, bytes32 manifestHash, string manifestURI
     );
     event ManifestUpdated(uint256 indexed manifestId, bytes32 manifestHash, string manifestURI);
     event ManifestDeactivated(uint256 indexed manifestId);
@@ -65,10 +63,7 @@ contract ModelRegistry is AccessControl {
     // Operator actions
     // ---------------------------------------------------------------------
 
-    function publish(bytes32 manifestHash, string calldata manifestURI)
-        external
-        returns (uint256 manifestId)
-    {
+    function publish(bytes32 manifestHash, string calldata manifestURI) external returns (uint256 manifestId) {
         if (manifestHash == bytes32(0)) revert ZeroHash();
 
         manifestId = ++_nextId;
@@ -77,16 +72,14 @@ contract ModelRegistry is AccessControl {
             manifestHash: manifestHash,
             manifestURI: manifestURI,
             coverageUid: bytes32(0),
-            publishedAt: uint64(block.timestamp),
+            publishedAt: Time.nowTs(),
             active: true
         });
 
         emit ManifestPublished(manifestId, msg.sender, manifestHash, manifestURI);
     }
 
-    function update(uint256 manifestId, bytes32 manifestHash, string calldata manifestURI)
-        external
-    {
+    function update(uint256 manifestId, bytes32 manifestHash, string calldata manifestURI) external {
         Manifest storage m = _manifest(manifestId);
         if (msg.sender != m.operator) revert NotOperator(manifestId, msg.sender);
         if (!m.active) revert ManifestInactive(manifestId);
@@ -115,9 +108,7 @@ contract ModelRegistry is AccessControl {
     /// @notice Declare license tokens the operator currently holds or rents.
     /// @dev    Validates live holders at declaration time. Coverage is later
     ///         attested by the auditor after off-chain dataset review.
-    function declareLicenses(uint256 manifestId, uint256[] calldata licenseTokenIds)
-        external
-    {
+    function declareLicenses(uint256 manifestId, uint256[] calldata licenseTokenIds) external {
         Manifest storage m = _manifest(manifestId);
         if (msg.sender != m.operator) revert NotOperator(manifestId, msg.sender);
         if (!m.active) revert ManifestInactive(manifestId);
@@ -125,9 +116,15 @@ contract ModelRegistry is AccessControl {
         for (uint256 i = 0; i < licenseTokenIds.length; ++i) {
             uint256 tokenId = licenseTokenIds[i];
             if (_isLinked[manifestId][tokenId]) {
+                // Bounded by the caller-supplied array; per-token error is intentional.
+                // forge-lint: disable-next-line(require-revert-in-loop)
                 revert AlreadyDeclared(manifestId, tokenId);
             }
+            // External view call per token is deliberate: each declaration is validated
+            // against LicenseRegistry before it is stored.
+            // forge-lint: disable-next-line(calls-loop)
             if (!licenseRegistry.isAuthorizedUser(tokenId, msg.sender)) {
+                // forge-lint: disable-next-line(require-revert-in-loop)
                 revert LicenseNotHeld(tokenId, msg.sender);
             }
             _isLinked[manifestId][tokenId] = true;
@@ -173,10 +170,7 @@ contract ModelRegistry is AccessControl {
     // ---------------------------------------------------------------------
 
     /// @notice Anchor the off-chain `LicenseCoverage` attestation for a manifest.
-    function attestCoverage(uint256 manifestId, bytes32 attestationUid)
-        external
-        onlyRole(AUDITOR_ROLE)
-    {
+    function attestCoverage(uint256 manifestId, bytes32 attestationUid) external onlyRole(AUDITOR_ROLE) {
         Manifest storage m = _manifest(manifestId);
         if (!m.active) revert ManifestInactive(manifestId);
         if (attestationUid == bytes32(0)) revert ZeroHash();
@@ -187,7 +181,10 @@ contract ModelRegistry is AccessControl {
         uint256 len = tokens.length;
         if (len == 0) revert NoLicensesDeclared(manifestId);
         for (uint256 i = 0; i < len; ++i) {
+            // One liveness check per declared token (array is bounded by operator actions).
+            // forge-lint: disable-next-line(calls-loop)
             if (!licenseRegistry.isAuthorizedUser(tokens[i], m.operator)) {
+                // forge-lint: disable-next-line(require-revert-in-loop)
                 revert DeclarationNotLive(manifestId, tokens[i]);
             }
         }
@@ -217,11 +214,7 @@ contract ModelRegistry is AccessControl {
 
     /// @notice True when the token is declared for this manifest AND the operator
     ///         is currently authorized on it (holder or active renter, live grant).
-    function isDeclarationLive(uint256 manifestId, uint256 licenseTokenId)
-        external
-        view
-        returns (bool)
-    {
+    function isDeclarationLive(uint256 manifestId, uint256 licenseTokenId) external view returns (bool) {
         Manifest storage m = _manifest(manifestId);
         if (!_isLinked[manifestId][licenseTokenId]) return false;
         return licenseRegistry.isAuthorizedUser(licenseTokenId, m.operator);
@@ -238,6 +231,8 @@ contract ModelRegistry is AccessControl {
         uint256 len = tokens.length;
         if (len == 0) return false;
         for (uint256 i = 0; i < len; ++i) {
+            // One view call per declared token (array is bounded by operator actions).
+            // forge-lint: disable-next-line(calls-loop)
             if (!licenseRegistry.isAuthorizedUser(tokens[i], m.operator)) return false;
         }
         return true;

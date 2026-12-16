@@ -237,7 +237,9 @@ pub fn build_merkle_tree(work_ids: &[U256]) -> Result<MerkleTree> {
 
 /// Recompute the root from a leaf and proof (sorted commutative pairs).
 pub fn proof_root(leaf: B256, proof: &[B256]) -> B256 {
-    proof.iter().fold(leaf, |acc, sibling| hash_pair(acc, *sibling))
+    proof
+        .iter()
+        .fold(leaf, |acc, sibling| hash_pair(acc, *sibling))
 }
 
 /// Check a Merkle proof against an expected root.
@@ -258,9 +260,11 @@ mod tests {
     // Golden vectors captured from the original JavaScript implementation.
     // They pin byte-for-byte parity between languages.
     const G_DEED: &str = "0xd7a2957f4e5f48b486bbf24dd39f4a77f2af1b563d95d8ed253db03c9f5193b0";
-    const G_DEED_SIMPLE: &str = "0x79fb0f7d3d7c81adcbeacd78c1ee967dadc138740e5b7d449f32d9e56b150446";
+    const G_DEED_SIMPLE: &str =
+        "0x79fb0f7d3d7c81adcbeacd78c1ee967dadc138740e5b7d449f32d9e56b150446";
     const G_SCOPE: &str = "0x17332fdc9a82ce9e89baf36bca7476f18b1c30f4a6406e1439ca8c229316e942";
-    const G_SCOPE_SIMPLE: &str = "0xab86bd5c35d117a775b37c6ee09228beb1857bb39fad9a2e300280c9228b2601";
+    const G_SCOPE_SIMPLE: &str =
+        "0xab86bd5c35d117a775b37c6ee09228beb1857bb39fad9a2e300280c9228b2601";
     const G_MANIFEST: &str = "0xbc02930c1525b6bb60d58eda5985f2017d90c381a96fde663c71af55e8185e46";
     const G_REPORT: &str = "0x21ef72778c8b0ff409ab8b5c34800981d2dc7750e4517962d5bc1979ff37413d";
     const G_LEAF_1: &str = "0xb5d9d894133a730aa651ef62d26b0ffa846233c74177a591a4a896adfda97d22";
@@ -378,7 +382,10 @@ mod tests {
 
     #[test]
     fn tree_5_matches_golden() {
-        let ids: Vec<U256> = [10u64, 20, 30, 40, 50].iter().map(|v| U256::from(*v)).collect();
+        let ids: Vec<U256> = [10u64, 20, 30, 40, 50]
+            .iter()
+            .map(|v| U256::from(*v))
+            .collect();
         let tree = build_merkle_tree(&ids).unwrap();
         assert_eq!(tree.root, b(G_ROOT_5));
         assert_eq!(tree.leaves[0].proof.len(), 3);

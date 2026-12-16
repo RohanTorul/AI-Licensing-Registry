@@ -23,11 +23,7 @@ contract CallbackToken is ERC20 {
         _mint(to, amount);
     }
 
-    function onERC721Received(address, address, uint256, bytes calldata)
-        external
-        pure
-        returns (bytes4)
-    {
+    function onERC721Received(address, address, uint256, bytes calldata) external pure returns (bytes4) {
         return this.onERC721Received.selector;
     }
 
@@ -36,11 +32,7 @@ contract CallbackToken is ERC20 {
         hookEnabled = true;
     }
 
-    function transferFrom(address from, address to, uint256 value)
-        public
-        override
-        returns (bool)
-    {
+    function transferFrom(address from, address to, uint256 value) public override returns (bool) {
         bool ok = super.transferFrom(from, to, value);
         if (hookEnabled && !_entered) {
             _entered = true;
@@ -111,10 +103,7 @@ contract AcceptOfferTokenSafetyTest is RegistryTestBase {
         licenseRegistry.acceptOffer(offerId);
 
         assertFalse(token.reentrySucceeded());
-        assertEq(
-            uint256(licenseRegistry.offerOf(hookOfferId).status),
-            uint256(Types.OfferStatus.Open)
-        );
+        assertEq(uint256(licenseRegistry.offerOf(hookOfferId).status), uint256(Types.OfferStatus.Open));
         assertEq(token.balanceOf(artist), 100);
         assertEq(licenseRegistry.ownerOf(1), lab);
     }
@@ -136,16 +125,11 @@ contract AcceptOfferTokenSafetyTest is RegistryTestBase {
         token.approve(address(licenseRegistry), 1_000);
 
         vm.prank(lab);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.PriceTransferMismatch.selector, 1_000, 900)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.PriceTransferMismatch.selector, 1_000, 900));
         licenseRegistry.acceptOffer(offerId);
 
         // atomic revert: offer still open, nothing minted, no tokens moved
-        assertEq(
-            uint256(licenseRegistry.offerOf(offerId).status),
-            uint256(Types.OfferStatus.Open)
-        );
+        assertEq(uint256(licenseRegistry.offerOf(offerId).status), uint256(Types.OfferStatus.Open));
         assertEq(licenseRegistry.totalGrants(), 0);
         assertEq(token.balanceOf(lab), 1_000);
         assertEq(token.balanceOf(artist), 0);
