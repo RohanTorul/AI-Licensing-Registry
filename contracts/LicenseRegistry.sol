@@ -187,12 +187,15 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         if (p.exclusive) {
             _exclusiveGrant[p.workId] = tokenId;
         }
+        _safeMint(p.holder, tokenId);
+        // Business events follow the ERC-721 Transfer log so indexers see mint first.
+        // Both callers (grant/acceptOffer) are nonReentrant and state is already final.
         if (!p.transferable) {
+            // forge-lint: disable-next-line(reentrancy-events)
             emit Locked(tokenId);
         }
+        // forge-lint: disable-next-line(reentrancy-events)
         emit GrantIssued(tokenId, p.workId, grantor, p.holder, p.deedHash);
-
-        _safeMint(p.holder, tokenId);
     }
 
     // ---------------------------------------------------------------------

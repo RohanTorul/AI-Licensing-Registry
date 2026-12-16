@@ -2,6 +2,7 @@
 pragma solidity ^0.8.26;
 
 import {RegistryTestBase} from "./Base.t.sol";
+import {Vm} from "forge-std/Vm.sol";
 import {WorkRegistry} from "../contracts/WorkRegistry.sol";
 import {Types} from "../contracts/Types.sol";
 
@@ -178,6 +179,20 @@ contract WorkRegistryTest is RegistryTestBase {
         workRegistry.updateMetadata(workId, "ipfs://voided");
 
         assertEq(workRegistry.getWork(workId).metadataURI, "ipfs://updated");
+    }
+
+    // ------------------------------------------------------------------
+    // R8: ERC-721 Transfer mint log precedes WorkClaimed
+    // ------------------------------------------------------------------
+
+    function test_claimWorkEmitsTransferBeforeWorkClaimed() public {
+        vm.recordLogs();
+        vm.prank(artist);
+        workRegistry.claimWork(keccak256("w-order"), "ipfs://order");
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        assertEq(logs.length, 2);
+        assertEq(logs[0].topics[0], keccak256("Transfer(address,address,uint256)"));
+        assertEq(logs[1].topics[0], keccak256("WorkClaimed(uint256,address,bytes32,string)"));
     }
 
     // ------------------------------------------------------------------

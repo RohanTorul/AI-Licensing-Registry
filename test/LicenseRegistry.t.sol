@@ -2,6 +2,7 @@
 pragma solidity ^0.8.26;
 
 import {RegistryTestBase} from "./Base.t.sol";
+import {Vm} from "forge-std/Vm.sol";
 import {LicenseRegistry} from "../contracts/LicenseRegistry.sol";
 import {ModelRegistry} from "../contracts/ModelRegistry.sol";
 import {WorkRegistry} from "../contracts/WorkRegistry.sol";
@@ -282,6 +283,25 @@ contract LicenseRegistryTest is RegistryTestBase {
         assertTrue(licenseRegistry.wasValidAt(tokenId, revokedTs - 1));
         assertFalse(licenseRegistry.wasValidAt(tokenId, revokedTs));
         assertFalse(licenseRegistry.wasValidAt(tokenId, revokedTs + 10));
+    }
+
+    // ------------------------------------------------------------------
+    // R8: ERC-721 Transfer mint log precedes Locked / GrantIssued
+    // ------------------------------------------------------------------
+
+    function test_grantEmitsTransferBeforeBusinessEvents() public {
+        uint256 workId = _registerVerifiedWork();
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId; // non-transferable => Locked + GrantIssued
+
+        vm.recordLogs();
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        assertEq(logs.length, 3);
+        assertEq(logs[0].topics[0], keccak256("Transfer(address,address,uint256)"));
+        assertEq(logs[1].topics[0], keccak256("Locked(uint256)"));
+        assertEq(logs[2].topics[0], keccak256("GrantIssued(uint256,uint256,address,address,bytes32)"));
     }
 
     // ------------------------------------------------------------------

@@ -71,8 +71,11 @@ contract WorkRegistry is ERC721, AccessControl {
             terminatedAt: 0
         });
 
-        emit WorkClaimed(workId, msg.sender, contentHash, metadataURI);
         _safeMint(msg.sender, workId);
+        // Emitted after the ERC-721 Transfer log; all state is already final and a
+        // receiver hook can only create further claims, not corrupt this one.
+        // forge-lint: disable-next-line(reentrancy-events)
+        emit WorkClaimed(workId, msg.sender, contentHash, metadataURI);
     }
 
     /// @notice The claimant may update the metadata pointer while the claim is live.
