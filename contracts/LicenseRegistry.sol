@@ -444,8 +444,9 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         emit UpdateUser(tokenId, user, expires);
     }
 
+    /// @notice ERC-4907: returns the user, or zero once `expires <= block.timestamp`.
     function userOf(uint256 tokenId) public view returns (address) {
-        if (uint256(_userExpires[tokenId]) >= block.timestamp) {
+        if (uint256(_userExpires[tokenId]) > block.timestamp) {
             return _users[tokenId];
         }
         return address(0);
