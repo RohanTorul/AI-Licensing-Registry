@@ -50,6 +50,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     error OfferExpired(uint256 offerId);
     error NotOfferGrantor(uint256 offerId, address caller);
     error InvalidPrice();
+    error PriceTransferMismatch(uint256 expected, uint256 received);
 
     event GrantIssued(
         uint256 indexed tokenId,
@@ -201,7 +202,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     // ---------------------------------------------------------------------
 
     /// @notice Publish a standing license offer. Caller becomes the grantor.
-    function createOffer(OfferParams calldata p) external returns (uint256 offerId) {
+    function createOffer(OfferParams calldata p) external nonReentrant returns (uint256 offerId) {
         bool single = p.workId != 0;
         bool collective = p.worksRoot != bytes32(0);
         if (single == collective) revert InvalidWorkReference();
@@ -256,7 +257,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     }
 
     /// @notice Grantor withdraws an open offer.
-    function cancelOffer(uint256 offerId) external {
+    function cancelOffer(uint256 offerId) external nonReentrant {
         Types.Offer storage o = _offer(offerId);
         if (msg.sender != o.grantor) revert NotOfferGrantor(offerId, msg.sender);
         if (o.status != Types.OfferStatus.Open) revert OfferNotOpen(offerId, o.status);
@@ -280,7 +281,13 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         o.acceptedBy = msg.sender;
 
         if (o.price != 0) {
-            IERC20(o.token).safeTransferFrom(msg.sender, o.beneficiary, o.price);
+            IERC20 token = IERC20(o.token);
+            // Measure the actual received amount: tokens with transfer fees are rejected
+            // rather than silently under-paying the beneficiary.
+            uint256 before = token.balanceOf(o.beneficiary);
+            token.safeTransferFrom(msg.sender, o.beneficiary, o.price);
+            uint256 received = token.balanceOf(o.beneficiary) - before;
+            if (received != o.price) revert PriceTransferMismatch(o.price, received);
         }
 
         tokenId = _issue(
@@ -321,7 +328,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     // ---------------------------------------------------------------------
 
     /// @notice Grantor cancels a live license. History is preserved; status changes.
-    function revoke(uint256 tokenId) external {
+    function revoke(uint256 tokenId) external nonReentrant {
         Types.Grant storage g = _grants[tokenId];
         if (g.status == Types.GrantStatus.None) revert UnknownGrant(tokenId);
         if (msg.sender != g.grantor) revert NotGrantor(tokenId, msg.sender);
@@ -337,7 +344,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     }
 
     /// @notice Grantor marks a grant as replaced by a new agreement.
-    function supersede(uint256 tokenId) external {
+    function supersede(uint256 tokenId) external nonReentrant {
         Types.Grant storage g = _grants[tokenId];
         if (g.status == Types.GrantStatus.None) revert UnknownGrant(tokenId);
         if (msg.sender != g.grantor) revert NotGrantor(tokenId, msg.sender);
@@ -353,7 +360,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     }
 
     /// @notice Verifier / arbiter flags a grant as contested (e.g. forged mint).
-    function dispute(uint256 tokenId) external onlyRole(DISPUTER_ROLE) {
+    function dispute(uint256 tokenId) external nonReentrant onlyRole(DISPUTER_ROLE) {
         Types.Grant storage g = _grants[tokenId];
         if (g.status == Types.GrantStatus.None) revert UnknownGrant(tokenId);
         if (g.status != Types.GrantStatus.Active) {
@@ -369,6 +376,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     /// @notice Arbiter resolves a dispute: void the license or reinstate it.
     function adjudicate(uint256 tokenId, bool voided)
         external
+        nonReentrant
         onlyRole(ARBITER_ROLE)
     {
         Types.Grant storage g = _grants[tokenId];
@@ -398,7 +406,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     }
 
     /// @notice Arbiter voids an obviously fraudulent grant without a prior dispute.
-    function voidGrant(uint256 tokenId) external onlyRole(ARBITER_ROLE) {
+    function voidGrant(uint256 tokenId) external nonReentrant onlyRole(ARBITER_ROLE) {
         Types.Grant storage g = _grants[tokenId];
         if (g.status == Types.GrantStatus.None) revert UnknownGrant(tokenId);
         if (g.status != Types.GrantStatus.Active && g.status != Types.GrantStatus.Disputed) {
@@ -417,7 +425,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     // ---------------------------------------------------------------------
 
     /// @notice Assign a temporary user (e.g. a lab renting use rights for a term).
-    function setUser(uint256 tokenId, address user, uint64 expires) external {
+    function setUser(uint256 tokenId, address user, uint64 expires) external nonReentrant {
         address owner = _requireOwned(tokenId);
         if (!_isAuthorized(owner, msg.sender, tokenId)) {
             revert NotAuthorized(tokenId, msg.sender);
