@@ -98,9 +98,9 @@ contract RoyaltyVault is ReentrancyGuard {
         if (periodStart < g.validFrom || (g.validTo != 0 && periodEnd > g.validTo)) {
             revert PeriodOutsideGrant(licenseTokenId);
         }
-        // The whole period must end at/before any termination (revoke/dispute/supersede):
-        // a period straddling the termination timestamp is rejected.
-        if (g.revokedAt != 0 && periodEnd > g.revokedAt) {
+        // The grant itself must have been continuously active for the whole period:
+        // revocations/supersedes/dispute gaps (even those later reinstated) reject it.
+        if (!licenseRegistry.wasActiveThroughout(licenseTokenId, periodStart, periodEnd)) {
             revert LicenseNotActive(licenseTokenId);
         }
         // The current holder, or a recorded renter whose rental covered the whole period,

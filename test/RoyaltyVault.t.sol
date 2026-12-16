@@ -298,6 +298,44 @@ contract RoyaltyVaultTest is RegistryTestBase {
     }
 
     // ------------------------------------------------------------------
+    // G1: grant-level dispute gaps stay invalid after reinstatement
+    // ------------------------------------------------------------------
+
+    function test_grantDisputeGapPreservedOnReinstatement() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        uint64 start = _nowTs();
+        _fundLab(1_000);
+
+        vm.warp(start + 10);
+        vm.prank(disputer);
+        licenseRegistry.dispute(tokenId);
+        vm.warp(start + 20);
+        vm.prank(arbiter);
+        licenseRegistry.adjudicate(tokenId, false);
+
+        // history preserved across grant dispute/reinstatement
+        assertTrue(licenseRegistry.wasValidAt(tokenId, start + 5));
+        assertFalse(licenseRegistry.wasValidAt(tokenId, start + 15)); // gap stays invalid
+        vm.warp(start + 30);
+        assertTrue(licenseRegistry.wasValidAt(tokenId, start + 25));
+
+        // pre-dispute period settles in arrears after reinstatement
+        vm.prank(lab);
+        vault.payLicense(tokenId, 100, start + 1, start + 5, 10, keccak256("pre-grant-dispute"));
+        assertEq(vault.accrued(artist), 100);
+
+        // usage in the dispute gap cannot settle
+        vm.prank(lab);
+        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.LicenseNotActive.selector, tokenId));
+        vault.payLicense(tokenId, 100, start + 11, start + 15, 10, keccak256("grant-gap"));
+
+        // post-reinstatement usage settles
+        vm.prank(lab);
+        vault.payLicense(tokenId, 100, start + 21, start + 25, 10, keccak256("post-reinstate"));
+        assertEq(vault.accrued(artist), 200);
+    }
+
+    // ------------------------------------------------------------------
     // S3: rental history survives revoke/dispute/work-void/transfer/re-rent
     // ------------------------------------------------------------------
 
