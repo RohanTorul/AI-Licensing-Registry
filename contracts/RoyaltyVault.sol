@@ -6,6 +6,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {Types} from "./Types.sol";
 import {LicenseRegistry} from "./LicenseRegistry.sol";
+import {Time} from "./libraries/Time.sol";
 
 /// @title RoyaltyVault
 /// @notice Settles metered usage payments against a license token.
@@ -16,6 +17,11 @@ import {LicenseRegistry} from "./LicenseRegistry.sol";
 ///
 ///         The ledger records the entitlement; a payment processor may off-ramp
 ///         the same events to fiat instead of forcing artists on-chain.
+///
+///         Beneficiaries receive accrued funds via `withdraw()` or `withdrawTo(to)`.
+///         There is deliberately no admin rescue function: ERC-20 tokens sent directly
+///         to this contract (not through `payLicense`) cannot be recovered, so grant
+///         beneficiaries must be addresses/contracts able to call withdraw/withdrawTo.
 contract RoyaltyVault is ReentrancyGuard {
     using SafeERC20 for IERC20;
 
@@ -23,6 +29,13 @@ contract RoyaltyVault is ReentrancyGuard {
     error ZeroAddress();
     error InvalidPeriod();
     error UnknownLicense(uint256 tokenId);
+    error LicenseNotActive(uint256 tokenId);
+    error NotAuthorizedPayer(uint256 tokenId, address caller);
+    error PeriodOutsideGrant(uint256 tokenId);
+    error SourceNotVerifiedAtPeriod(uint256 tokenId);
+    error ZeroUnits();
+    error ZeroReportHash();
+    error FuturePeriod();
     error NothingToWithdraw();
 
     event UsagePaid(
@@ -36,6 +49,7 @@ contract RoyaltyVault is ReentrancyGuard {
         bytes32 reportHash
     );
     event Withdrawn(address indexed account, uint256 amount);
+    event WithdrawnTo(address indexed account, address indexed to, uint256 amount);
 
     IERC20 public immutable paymentToken;
     LicenseRegistry public immutable licenseRegistry;
@@ -58,7 +72,10 @@ contract RoyaltyVault is ReentrancyGuard {
     /// @param periodStart inclusive period start (unix seconds)
     /// @param periodEnd exclusive period end (unix seconds)
     /// @param units metered usage (e.g. characters, minutes, model calls)
-    /// @param reportHash keccak256 of the signed usage report JSON
+    /// @param reportHash keccak256 of the signed usage report JSON (non-zero)
+    /// @dev   Only the current holder or an active renter may pay. Payments are final:
+    ///        there is no admin or reversal path by design, so payers must validate
+    ///        the token, period and amount before calling.
     function payLicense(
         uint256 licenseTokenId,
         uint256 amount,
@@ -68,28 +85,46 @@ contract RoyaltyVault is ReentrancyGuard {
         bytes32 reportHash
     ) external nonReentrant {
         if (amount == 0) revert ZeroAmount();
+        if (units == 0) revert ZeroUnits();
+        if (reportHash == bytes32(0)) revert ZeroReportHash();
         if (periodEnd <= periodStart) revert InvalidPeriod();
+        if (Time.nowTs() < periodEnd) revert FuturePeriod();
 
         Types.Grant memory g = licenseRegistry.grantOf(licenseTokenId);
         if (g.status == Types.GrantStatus.None) revert UnknownLicense(licenseTokenId);
+        // Voided grants are treated as never valid. Other terminated/expired grants may
+        // still settle usage accrued inside their validity window (arrears invoicing).
+        if (g.status == Types.GrantStatus.Voided) revert LicenseNotActive(licenseTokenId);
+        if (periodStart < g.validFrom || (g.validTo != 0 && periodEnd > g.validTo)) {
+            revert PeriodOutsideGrant(licenseTokenId);
+        }
+        // The grant itself must have been continuously active for the whole period:
+        // revocations/supersedes/dispute gaps (even those later reinstated) reject it.
+        if (!licenseRegistry.wasActiveThroughout(licenseTokenId, periodStart, periodEnd)) {
+            revert LicenseNotActive(licenseTokenId);
+        }
+        // The current holder, or a recorded renter whose rental covered the whole period,
+        // may settle. Renters can still pay in arrears after the rental expires.
+        if (!licenseRegistry.wasAuthorizedUserFor(licenseTokenId, msg.sender, periodStart, periodEnd)) {
+            revert NotAuthorizedPayer(licenseTokenId, msg.sender);
+        }
+        // The source work/root must have been Verified for the whole period.
+        if (!licenseRegistry.wasLicensedThroughout(licenseTokenId, periodStart, periodEnd)) {
+            revert SourceNotVerifiedAtPeriod(licenseTokenId);
+        }
 
+        // Credit the amount actually received, so transfer-fee tokens cannot over-count.
+        uint256 balanceBefore = paymentToken.balanceOf(address(this));
         paymentToken.safeTransferFrom(msg.sender, address(this), amount);
+        uint256 received = paymentToken.balanceOf(address(this)) - balanceBefore;
+        if (received == 0) revert ZeroAmount();
 
-        accrued[g.beneficiary] += amount;
-        totalPaid[licenseTokenId] += amount;
+        accrued[g.beneficiary] += received;
+        totalPaid[licenseTokenId] += received;
         totalUnits[licenseTokenId] += units;
         reportCount[licenseTokenId] += 1;
 
-        emit UsagePaid(
-            licenseTokenId,
-            msg.sender,
-            g.beneficiary,
-            amount,
-            periodStart,
-            periodEnd,
-            units,
-            reportHash
-        );
+        emit UsagePaid(licenseTokenId, msg.sender, g.beneficiary, received, periodStart, periodEnd, units, reportHash);
     }
 
     function withdraw() external nonReentrant {
@@ -99,5 +134,16 @@ contract RoyaltyVault is ReentrancyGuard {
         accrued[msg.sender] = 0;
         paymentToken.safeTransfer(msg.sender, amount);
         emit Withdrawn(msg.sender, amount);
+    }
+
+    /// @notice Withdraw accrued funds to a different address (e.g. a treasury or multisig).
+    function withdrawTo(address to) external nonReentrant {
+        if (to == address(0)) revert ZeroAddress();
+        uint256 amount = accrued[msg.sender];
+        if (amount == 0) revert NothingToWithdraw();
+
+        accrued[msg.sender] = 0;
+        paymentToken.safeTransfer(to, amount);
+        emit WithdrawnTo(msg.sender, to, amount);
     }
 }

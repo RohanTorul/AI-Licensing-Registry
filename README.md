@@ -61,10 +61,19 @@ contracts/
   ModelRegistry.sol      model manifests + declared licenses + coverage attestation anchor
   RoyaltyVault.sol       metered usage payments, 100% to the grant beneficiary
   interfaces/            IERC4907 (rental), IERC5192 (soulbound)
+  libraries/Time.sol     safe block.timestamp -> uint64 helper
   mocks/MockUSDC.sol     test-only ERC-20
-test/                    Foundry tests (Solidity), mirrored events, fuzz test, end-to-end demo
+test/                    Foundry tests: unit, fuzz, invariants, end-to-end demo, reentrancy/constructor guards
+AUDIT.md                 initial audit report (C/H/M/L findings)
+AUDIT-FOLLOWUP.md        follow-up review of the C/H/M/L fixes (R1–R17)
+AUDIT-FOLLOWUP-2.md      merge review of the R fixes (S1–S10)
+AUDIT-FOLLOWUP-3.md      final merge review of the S fixes (G1 + doc nits)
+SECURITY.md              vulnerability reporting, audit trail, CI checks, deployment checklist
+.env.example             deploy / RPC / verification environment template
+.github/workflows/ci.yml Solidity + Rust CI (fmt, clippy, lint -D warnings, tests, deploy smoke)
 script/
   Deploy.s.sol           deploy the four contracts to any EVM chain + write deployments/<chainId>.json
+  verify_sources.py      forge verify-contract helper for a chain's deployment descriptor
 crates/
   encoding/              Rust crate: canonical JSON, keccak hashes, Merkle tree + golden vector tests
   cli/                   registry-cli binary: read-only inspector and hashing helpers
@@ -89,22 +98,39 @@ cd <repo>
 # already cloned without --recursive? run: git submodule update --init --recursive
 
 forge build                          # compile contracts
-forge test                           # 47 Foundry tests
+forge test                           # full Foundry suite (unit, fuzz, invariants, demo)
 forge test --match-test test_EndToEndDemo -vv   # annotated end-to-end demo
-cargo test --workspace               # Rust encoding golden vectors (11 tests)
+cargo test --workspace               # Rust encoding + CLI tests, incl. ABI-drift check (run forge build first)
 cargo build --release                # builds target/release/registry-cli
 ```
 
 `test/Demo.t.sol` deploys everything in an in-process EVM and walks an artist claim → verification → offer → lab purchase → model manifest → coverage attestation → metered payment.
+
+Copy [`.env.example`](.env.example) to `.env` (gitignored) for deploy/verify variables.
+
+### CI, reports and source verification
+
+`.github/workflows/ci.yml` runs on every push/PR: `forge fmt --check`, `forge build --sizes -D warnings`, `forge lint -D warnings`, `forge test -vv`, an `anvil` deploy-script smoke test plus a `verify_sources.py --dry-run` smoke test, and for Rust: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (after `forge build` so the CLI ABI-drift test can check `out/`).
+
+```bash
+forge coverage --report summary     # coverage report
+forge test --gas-report             # per-function gas report
+forge build --sizes                 # contract sizes against the EIP-170 limit
+
+# verify all four contracts on the explorer for a chain (see SECURITY.md)
+ETHERSCAN_API_KEY=... python3 script/verify_sources.py <chainId>
+python3 script/verify_sources.py <chainId> --dry-run   # print commands only
+```
 
 ---
 
 ## Deploying it yourself
 
 ```bash
-# local anvil (test only; chain id 31337 => MockUSDC is deployed automatically)
+# local anvil (test only): chain 31337 requires explicit ALLOW_MOCK_USDC=true to deploy MockUSDC
 anvil --port 8545
 PRIVATE_KEY=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80 \
+  ALLOW_MOCK_USDC=true \
   forge script script/Deploy.s.sol --rpc-url http://127.0.0.1:8545 --broadcast
 
 # Base Sepolia testnet (test USDC address is built in)
@@ -121,8 +147,17 @@ Environment variables:
 | Variable | Purpose |
 |---|---|
 | `PRIVATE_KEY` | deployer signing key (required by the script) |
-| `ADMIN_ADDRESS` | receives all roles; defaults to the deployer's address. Use a Safe multisig for anything real. |
-| `PAYMENT_TOKEN` | ERC-20 for offers/royalties; defaults to USDC on chains 10, 8453, 42161 and 84532, `MockUSDC` on chain 31337. Required on any other chain. |
+| `ADMIN_ADDRESS` | receives all roles; defaults to the deployer. Must be non-zero. Use a Safe multisig for anything real. |
+| `PAYMENT_TOKEN` | ERC-20 for offers/royalties; must have code. Defaults to USDC on chains 10, 8453, 42161 and 84532. Required on any other chain. |
+| `ALLOW_MOCK_USDC` | explicit opt-in (`true`) to deploy a test-only `MockUSDC` on chain 31337 when no `PAYMENT_TOKEN` is set |
+| `VERIFIER_ADDRESS` | optional handover: receives `VERIFIER_ROLE` on WorkRegistry |
+| `ARBITER_ADDRESS` | optional handover: receives `ARBITER_ROLE` on WorkRegistry and LicenseRegistry |
+| `DISPUTER_ADDRESS` | optional handover: receives `DISPUTER_ROLE` on LicenseRegistry |
+| `AUDITOR_ADDRESS` | optional handover: receives `AUDITOR_ROLE` on ModelRegistry |
+| `RENOUNCE_ADMIN` | after granting all four handover roles, deployer renounces every bootstrap role (requires all four addresses) |
+| `OVERWRITE_DEPLOYMENT` | allow replacing an existing `deployments/<chainId>.json` |
+
+Role-handover variables require `ADMIN_ADDRESS == deployer` (the deployer must be able to call `grantRole`). The deploy script refuses to overwrite an existing deployment descriptor unless `OVERWRITE_DEPLOYMENT=true`.
 
 Any EVM chain works with `forge script` + `--rpc-url`. The script writes a flat JSON descriptor to `deployments/<chainId>.json`:
 
@@ -134,20 +169,37 @@ Any EVM chain works with `forge script` + `--rpc-url`. The script writes a flat 
 }
 ```
 
-That file is gitignored by default; commit it (or publish it another way) when you want others to use your instance.
+That file is gitignored by default; commit it (or publish it another way) when you want others to use your instance. `startBlock` is the block of the first deployment transaction (ready for indexers).
+
+### Verify sources
+
+After broadcast, verify each contract on the chain's explorer, e.g. for Base:
+
+```bash
+ADMIN=0x...   # the ADMIN_ADDRESS used at deploy time
+forge verify-contract <workRegistry>    contracts/WorkRegistry.sol:WorkRegistry \
+  --chain <chainId> --constructor-args $(cast abi-encode "constructor(address)" $ADMIN)
+forge verify-contract <licenseRegistry> contracts/LicenseRegistry.sol:LicenseRegistry \
+  --chain <chainId> --constructor-args $(cast abi-encode "constructor(address,address)" $ADMIN <workRegistry>)
+forge verify-contract <modelRegistry>   contracts/ModelRegistry.sol:ModelRegistry \
+  --chain <chainId> --constructor-args $(cast abi-encode "constructor(address,address)" $ADMIN <licenseRegistry>)
+forge verify-contract <royaltyVault>    contracts/RoyaltyVault.sol:RoyaltyVault \
+  --chain <chainId> --constructor-args $(cast abi-encode "constructor(address,address)" <paymentToken> <licenseRegistry>)
+```
 
 ### Roles and trust model
 
-The contracts have **no owner privileges over issued works, grants or money**. Roles only gate curatorial actions:
+No role can move funds, alter a deed/scope hash, delete history, or upgrade the contracts. Roles gate curation and safety actions, and **some roles can suspend or void grants** — treat them as trusted keys and hand them to independent holders (e.g. a multisig with artist/guild representation) or renounce them after handover:
 
 | Role | Held by (as deployed) | Can do | Cannot do |
 |---|---|---|---|
-| `VERIFIER_ROLE` (Work) | `ADMIN_ADDRESS` | mark claims verified / disputed | move tokens, edit terms |
-| `ARBITER_ROLE` (Work & License) | `ADMIN_ADDRESS` | resolve disputes, void a forged grant | delete history, alter a deed hash |
-| `DISPUTER_ROLE` (License) | `ADMIN_ADDRESS` | flag a grant as contested | issue or revoke grants |
-| `AUDITOR_ROLE` (Model) | `ADMIN_ADDRESS` | anchor / clear a coverage attestation | declare licenses for labs |
+| `VERIFIER_ROLE` (Work) | `ADMIN_ADDRESS` | verify `Claimed` claims; verify / dispute collective works roots | verify a `Disputed` claim; move tokens; edit terms |
+| `DISPUTER_ROLE` (License) | `ADMIN_ADDRESS` | flag an `Active` grant as `Disputed` (suspends it; sets `revokedAt`) | issue or revoke grants; move funds |
+| `ARBITER_ROLE` (Work & License) | `ADMIN_ADDRESS` | resolve disputes (reinstate only with an existing attestation, or void), `voidGrant` | delete history; alter a deed hash; reinstate an unverified claim |
+| `AUDITOR_ROLE` (Model) | `ADMIN_ADDRESS` | anchor or clear a coverage attestation (manifest must be active with live declarations) | declare licenses for labs; move funds |
+| `DEFAULT_ADMIN_ROLE` | `ADMIN_ADDRESS` | regrant / revoke the roles above | anything the specific roles cannot do |
 
-For a public-good deployment, hand these roles to a multisig that includes artists'/guild representation, or **renounce them** and run a purely permissionless registry where coverage is attested by separate keys. The contracts are non-upgradeable by design.
+`VERIFIER`, `ARBITER`, `DISPUTER`, `AUDITOR` roles are the only privileged actions; a grant also stops being `Active` whenever its underlying work or collective root is disputed/voided. The contracts are non-upgradeable by design.
 
 ### Inspecting a deployment
 
@@ -160,14 +212,17 @@ cargo run --release -p ailr-cli -- --rpc-url https://mainnet.base.org manifest 8
 
 Subcommands: `work`, `grant`, `offer`, `manifest`. `--rpc-url` defaults to `$RPC_URL`, or `http://127.0.0.1:8545` on chain 31337. When built, the binary is at `target/release/registry-cli`.
 
+The CLI fails loudly: any RPC error is surfaced, the endpoint's `eth_chainId` must match the requested `chainId`, and every contract address is checked for code before a read is reported. Manifest output marks whether each declared license is live for the operator. A unit test compares the hand-written `sol!` structs against the compiled Solidity artefacts (`out/`) so they cannot drift silently.
+
 Hashing helpers using the registry conventions:
 
 ```bash
-registry-cli hash deed "VOICE LICENSE DEED v1 — full text …"
+registry-cli hash deed --file deed.txt      # preferred: keeps deed text out of shell history
+registry-cli hash deed "VOICE LICENSE DEED v1 — full text …"   # visible in shell history
 registry-cli hash scope scope.json          # canonical JSON hashed
 registry-cli hash manifest manifest.json
 registry-cli hash report report.json
-registry-cli hash merkle 7 9                # prints root + per-work leaf/proof JSON
+registry-cli hash merkle 7 9                # prints root + sorted leaves/proofs as JSON
 ```
 
 ---
@@ -179,26 +234,30 @@ The chain stores commitments, not prose. Conventions are implemented once in the
 | Thing on-chain | How it is computed |
 |---|---|
 | `contentHash` | `keccak256` of the asset, or of a canonical set manifest |
-| `deedHash` | `keccak256(deed text bytes)` — full legal text lives on IPFS/Arweave |
-| `scopeHash` | `keccak256(canonicalJson(scopeObject))` — machine-readable terms (ODRL-style) |
-| `manifestHash` | `keccak256(canonicalJson(manifestObject))` — model manifest |
-| `reportHash` | `keccak256(canonicalJson(usageReport))` |
+| `deedHash` | `keccak256("ailr:v1:deed:" ++ deed text UTF-8)` — full legal text lives on IPFS/Arweave |
+| `scopeHash` | `keccak256("ailr:v1:scope:" ++ canonicalJson(scopeObject))` — machine-readable terms (ODRL-style) |
+| `manifestHash` | `keccak256("ailr:v1:manifest:" ++ canonicalJson(manifestObject))` — model manifest |
+| `reportHash` | `keccak256("ailr:v1:report:" ++ canonicalJson(usageReport))` |
 | Merkle leaf for work id | `keccak256(keccak256(abi.encode(workId)))` |
 
-`canonicalJson` sorts object keys and removes whitespace, so any language implementing it hashes the same object to the same bytes. Use integers or strings for decimal numbers (e.g. `"0.0004"`), not floats.
+Each digest is **domain-separated** with a versioned prefix (`ailr:v1:<type>:`), so a payload hashed for one role cannot be reinterpreted as another. `canonicalJson` sorts object keys, removes whitespace, and rejects non-integer JSON numbers — use integers or strings for decimals (e.g. `"0.0004"`), never floats. Merkle trees sort work ids ascending and reject duplicates, making roots independent of input order. The contracts treat all these hashes as opaque `bytes32`, so the convention can be versioned without contract changes.
 
 ---
 
 ## Security
 
-**This code is unaudited. Do not deploy it with real money or real artists' rights until an independent review is done.**
+**This code has had four internal audit reports (see [`AUDIT.md`](AUDIT.md), [`AUDIT-FOLLOWUP.md`](AUDIT-FOLLOWUP.md), [`AUDIT-FOLLOWUP-2.md`](AUDIT-FOLLOWUP-2.md), [`AUDIT-FOLLOWUP-3.md`](AUDIT-FOLLOWUP-3.md)), but has not been independently audited. Do not deploy it with real money or real artists' rights until an external review is done.**
 
-Known limits, deliberately accepted for v0:
+Hardening already applied (one branch per finding in the git history): collective grants require a registered, verifier-attested works root owned by the grantor; grant state is written before minting and all state-changing entry points share a reentrancy guard (including WorkRegistry); disputes/voids of a work or root suspend its grants; arbiters cannot reinstate unverified claims and verifiers cannot overturn disputes; work/root verification and grant activity are recorded as append-only interval histories, so `wasValidAt`/`wasVerifiedAt` answers for a past timestamp are stable across later disputes and reinstatements (a `Voided` adjudication still marks a grant as never valid by design) and pre-dispute arrears remain settleable after reinstatement; ownership and rental histories are append-only intervals so former owners/renters can settle their periods while new holders cannot settle pre-acquisition periods; the vault settles periods inside the grant window (including in arrears after expiry/revocation/dispute), requires the source verified and the grant continuously active for the whole period (revocation/supersede/dispute gaps rejected, even after reinstatement), with non-zero `units`/`reportHash` and no future periods, rejecting voided grants, and credits the amount actually received; offers/grants reject expired windows; manifest updates/unlinks clear declarations and coverage, coverage requires live declarations, and declarations are capped at 64; deploy script and CLI input/endpoint/error handling hardened.
 
-- **Verification is only as good as the verifier.** Anyone can file a claim; an imposter's claim stays `Claimed` and is never licensable. There is no on-chain duplicate-content detection.
+Remaining limits, deliberately accepted for v0:
+
+- **Verification is only as good as the verifier.** Anyone can file a claim; an imposter's claim stays `Claimed` and is never licensable. There is no on-chain duplicate-content detection; disputes/voids are still role-gated (verifier/arbiter keys). Hand roles to independent holders.
+- **Roles can suspend or void grants.** `DISPUTER_ROLE` can suspend and `ARBITER_ROLE` can void any grant; `DEFAULT_ADMIN_ROLE` can regrant roles. None can move funds, alter hashes or delete history.
 - **`wasValidAt` is lightweight.** Exact historical reconstruction (transfers, dispute windows) requires replaying events through an indexer.
 - **Collective (Merkle-root) grants pay one `beneficiary`.** Splitting internal royalties among a collective is off-chain.
-- **`declareLicenses` checks at declaration time.** Continuing coverage is the auditor's job (the `LicenseCoverage` attestation), not enforced on-chain.
+- **Scope terms are not enforced on-chain.** `uses`, `territory`, `sublicensing` live only in the hashed scope JSON; ERC-4907 rental is blocked for exclusive grants and holder-only, but other scope limits are an audit/off-chain matter.
+- **Royalty payments are final and non-rescuable.** There is no admin or reversal path; ERC-20 tokens sent directly to the vault (not via `payLicense`) are unrecoverable. Beneficiaries need to be able to call `withdraw`/`withdrawTo`.
 - **Model artefacts are not bound on-chain.** Use C2PA-style manifests attached to the model file and reference their hash in your manifest.
 - **No privacy on a public chain.** Deed text, rate cards and usage data stay off-chain; only hashes and scope commitments are public.
 
@@ -206,6 +265,8 @@ Known limits, deliberately accepted for v0:
 
 ## Roadmap (non-breaking, optional)
 
+- [x] Security audit remediation (C1–C6, H1–H7, M1–M13, L1–L13 — see `AUDIT.md` and git history)
+- [ ] Independent external audit
 - [ ] EIP-712 signed claims/grants so artists can claim without holding gas (relayer-paid)
 - [ ] Public read-only site / indexer reference implementation
 - [ ] Staked optimistic challenges for disputes instead of role-gated `dispute`

@@ -1,6 +1,6 @@
 # Design: On-Chain License Registry for Licensed AI Training & Voice Replication
 
-**Status:** draft v0 · **Scope:** original technical design memo + the optional compliance layer built on it
+**Status:** draft v0 · audit remediation tracked in [`AUDIT.md`](AUDIT.md) (C1–C6, H1–H7, M1–M13, L1–L13) · **Scope:** original technical design memo + the optional compliance layer built on it
 
 > **Repo note (authoritative):** the code in this repository ships as a standalone,
 > self-deployable, fee-free open-source registry with no company attached. See
@@ -109,7 +109,9 @@ struct Grant {
 }
 ```
 
-For a collective covering thousands of works, `workId` is replaced by a **Merkle root** of work IDs; each license validates with an inclusion proof — one grant covers 10k works at O(1) storage cost.
+For a collective covering thousands of works, `workId` is replaced by a **Merkle root** of work IDs; each license validates with an inclusion proof — one grant covers 10k works at O(1) storage cost. Collective roots must be anchored in `WorkRegistry`: the owner registers the root and a verifier attests it before any collective grant or offer can reference it.
+
+Hash conventions (implemented in `crates/encoding`): digests are domain-separated with versioned prefixes (`ailr:v1:deed:`, `ailr:v1:scope:`, `ailr:v1:manifest:`, `ailr:v1:report:`). JSON payloads use canonical JSON (sorted keys, no whitespace, integers only — decimals as strings). Merkle leaves are `keccak256(keccak256(abi.encode(workId)))`, and trees sort work ids ascending and reject duplicates.
 
 ### 3.3 Model manifest
 
@@ -173,8 +175,8 @@ RoyaltyVault        — per-license metered payment routing (100% to beneficiary
                                               └── ADJUDICATED ──► VOIDED / reinstated
 ```
 
-- **Revocation** requires `grantor` signature (or Arbiter for disputes). Sets status, emits event. Sub-licenses (if `sublicensing: true`) are recorded as child grants and cascade.
-- **Forged mint**: the Arbiter can `DISPUTE` any claim or grant. `VOIDED` makes the token non-redeemable and flags every manifest referencing it. Because the trail is public, a lab that relied on a voided token has a documented claim against the seller — but the rightsholder has no liability. That's the design that makes the register court-useful.
+- **Revocation** requires the `grantor` (or an arbiter for disputes). Sets status, emits event. Revocation/suspension/void clears any active ERC-4907 renter. Sub-licensing is not an on-chain cascade; it is governed by the scope terms and off-chain audit.
+- **Forged mint**: the Arbiter can `DISPUTE` any claim or grant. `VOIDED` makes the token non-redeemable. Grants additionally stop being live whenever their underlying work or collective root is disputed or voided, and `ModelRegistry` views (`isDeclarationLive`, `isCoverageValid`) revalidate manifests dynamically so stale coverage is visible on-chain. Because the trail is public, a lab that relied on a voided token has a documented claim against the seller — but the rightsholder has no liability. That's the design that makes the register court-useful.
 - **Transfer**: only if `transferable`. Assignment moves holder; history is the evidence. Non-transferable tokens (exclusive, revocable) are soulbound.
 
 ---
@@ -235,7 +237,7 @@ What you actually sell: **attestation + warranty + indemnity**, not a badge. An 
 
 - **Chain:** L2 — Base or Arbitrum. Low fees, mature ERC-4907/EAS tooling, USDC rails.
 - **Standards:** ERC-721, EIP-5192, ERC-4907, ERC-1155, EAS for attestations, ODRL for scope, C2PA for model-artifact manifest binding, IPFS/Arweave for deeds.
-- **Contracts:** Solidity + Foundry; OpenZeppelin base; upgradeable via proxy only for the registries, never for issued grants (grants must be immutable instruments).
+- **Contracts:** Solidity + Foundry; OpenZeppelin base. Shipped contracts are **non-upgradeable** (no proxy/admin upgrade path) — fixes ship as new deployments, and clients migrate by pointing at new addresses. Grants are immutable instruments.
 - **Off-chain:** indexer (Ponder/The Graph) for status derivation; Postgres as read model; signed-JSON manifest verifier as a CLI + public verifier page.
 
 ---
@@ -251,7 +253,7 @@ What you actually sell: **attestation + warranty + indemnity**, not a badge. An 
 ## 12. MVP cut (90 days)
 
 1. `WorkRegistry` + `LicenseRegistry` on Base Sepolia, ERC-721 + EIP-5192, one voice actor, one lab.
-2. Deed anchored by hash, scope as ODRL JSON, `UsageReport` + splitter with USDC testnet.
+2. Deed anchored by hash, scope as ODRL JSON, `UsageReport` + `RoyaltyVault` with USDC testnet.
 3. Public verifier page: paste `manifestHash` or `tokenId` → see holder history, deed hash, attestations.
 4. One signed `LicenseCoverage` attestation, underwritten by a written opinion. That artifact is the coverage attestation; a third party can sell it as a compliance product on top of the protocol.
 5. Nothing else. No marketplace, no token sale, no governance token.

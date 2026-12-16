@@ -24,6 +24,7 @@ abstract contract RegistryTestBase is Test {
     address internal other;
     address internal renter;
     address internal auditor;
+    address internal disputer;
 
     uint64 internal constant T0 = 1_700_000_000;
 
@@ -31,38 +32,22 @@ abstract contract RegistryTestBase is Test {
     bytes32 internal constant SCOPE = keccak256("scope-1");
 
     // Mirrored events so tests can `vm.expectEmit` without importing duplicates.
-    event WorkClaimed(
-        uint256 indexed workId,
-        address indexed claimant,
-        bytes32 contentHash,
-        string metadataURI
-    );
+    event WorkClaimed(uint256 indexed workId, address indexed claimant, bytes32 contentHash, string metadataURI);
     event WorkVerified(uint256 indexed workId, bytes32 attestationUid);
     event WorkDisputed(uint256 indexed workId, address indexed by);
     event WorkAdjudicated(uint256 indexed workId, bool voided, address indexed arbiter);
 
     event GrantIssued(
-        uint256 indexed tokenId,
-        uint256 indexed workId,
-        address indexed grantor,
-        address holder,
-        bytes32 deedHash
+        uint256 indexed tokenId, uint256 indexed workId, address indexed grantor, address holder, bytes32 deedHash
     );
     event GrantTransferred(uint256 indexed tokenId, address indexed from, address indexed to);
     event GrantRevoked(uint256 indexed tokenId, address indexed by);
-    event GrantSuperseded(uint256 indexed tokenId, address indexed by);
+    event GrantSuperseded(uint256 indexed tokenId, address indexed by, uint256 indexed supersededBy);
     event GrantAdjudicated(uint256 indexed tokenId, bool voided, address indexed arbiter);
 
-    event OfferCreated(
-        uint256 indexed offerId, address indexed grantor, uint256 indexed workId, uint256 price
-    );
+    event OfferCreated(uint256 indexed offerId, address indexed grantor, uint256 indexed workId, uint256 price);
     event OfferCancelled(uint256 indexed offerId, address indexed by);
-    event OfferAccepted(
-        uint256 indexed offerId,
-        address indexed acceptedBy,
-        uint256 indexed tokenId,
-        uint256 price
-    );
+    event OfferAccepted(uint256 indexed offerId, address indexed acceptedBy, uint256 indexed tokenId, uint256 price);
 
     event UpdateUser(uint256 indexed tokenId, address indexed user, uint64 expires);
 
@@ -79,10 +64,7 @@ abstract contract RegistryTestBase is Test {
     event Withdrawn(address indexed account, uint256 amount);
 
     event ManifestPublished(
-        uint256 indexed manifestId,
-        address indexed operator,
-        bytes32 manifestHash,
-        string manifestURI
+        uint256 indexed manifestId, address indexed operator, bytes32 manifestHash, string manifestURI
     );
     event LicenseDeclared(uint256 indexed manifestId, uint256 indexed licenseTokenId);
     event CoverageAttested(uint256 indexed manifestId, bytes32 attestationUid);
@@ -96,7 +78,8 @@ abstract contract RegistryTestBase is Test {
         lab = makeAddr("lab");
         other = makeAddr("other");
         renter = makeAddr("renter");
-        auditor = verifier;
+        auditor = makeAddr("auditor");
+        disputer = makeAddr("disputer");
 
         workRegistry = new WorkRegistry(address(this));
         licenseRegistry = new LicenseRegistry(address(this), workRegistry);
@@ -107,7 +90,7 @@ abstract contract RegistryTestBase is Test {
         workRegistry.grantRole(workRegistry.VERIFIER_ROLE(), verifier);
         workRegistry.grantRole(workRegistry.ARBITER_ROLE(), arbiter);
 
-        licenseRegistry.grantRole(licenseRegistry.DISPUTER_ROLE(), verifier);
+        licenseRegistry.grantRole(licenseRegistry.DISPUTER_ROLE(), disputer);
         licenseRegistry.grantRole(licenseRegistry.ARBITER_ROLE(), arbiter);
 
         modelRegistry.grantRole(modelRegistry.AUDITOR_ROLE(), auditor);
@@ -117,10 +100,7 @@ abstract contract RegistryTestBase is Test {
     // Helpers
     // ------------------------------------------------------------------
 
-    function _registerVerifiedWork(address signer, string memory tag)
-        internal
-        returns (uint256 workId)
-    {
+    function _registerVerifiedWork(address signer, string memory tag) internal returns (uint256 workId) {
         vm.prank(signer);
         workRegistry.claimWork(keccak256(bytes(tag)), string.concat("ipfs://", tag));
         workId = workRegistry.totalClaims();
@@ -130,6 +110,17 @@ abstract contract RegistryTestBase is Test {
 
     function _registerVerifiedWork() internal returns (uint256) {
         return _registerVerifiedWork(artist, "work-1");
+    }
+
+    function _registerVerifiedRoot(bytes32 root, address owner) internal {
+        vm.prank(owner);
+        workRegistry.registerWorksRoot(root, "ipfs://works-root");
+        vm.prank(verifier);
+        workRegistry.verifyWorksRoot(root, keccak256(abi.encode("root-att", root)));
+    }
+
+    function _registerVerifiedRoot(bytes32 root) internal {
+        _registerVerifiedRoot(root, artist);
     }
 
     function _grantParams() internal view returns (LicenseRegistry.GrantParams memory p) {
@@ -147,7 +138,7 @@ abstract contract RegistryTestBase is Test {
         });
     }
 
-    function _offerParams() internal view returns (LicenseRegistry.OfferParams memory p) {
+    function _offerParams() internal pure returns (LicenseRegistry.OfferParams memory p) {
         p = LicenseRegistry.OfferParams({
             token: address(0),
             workId: 0,
@@ -173,12 +164,15 @@ abstract contract RegistryTestBase is Test {
         tokenId = licenseRegistry.totalGrants();
     }
 
+    /// @dev Test-side timestamp helper (safe uint64 cast, lint-clean).
+    function _nowTs() internal view returns (uint64) {
+        // casting to 'uint64' is safe because unix timestamps fit for millennia.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        return uint64(vm.getBlockTimestamp());
+    }
+
     function _expectUnauthorized(address account, bytes32 role) internal {
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                IAccessControl.AccessControlUnauthorizedAccount.selector, account, role
-            )
-        );
+        vm.expectRevert(abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, account, role));
     }
 
     function _approveUsdc(address owner, address spender, uint256 amount) internal {

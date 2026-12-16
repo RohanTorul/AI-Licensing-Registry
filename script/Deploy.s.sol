@@ -15,89 +15,201 @@ import {MockUSDC} from "../contracts/mocks/MockUSDC.sol";
 ///       --rpc-url $RPC_URL --broadcast
 ///
 /// Env:
-///   PRIVATE_KEY      deployer key (required)
-///   ADMIN_ADDRESS    address that receives all roles (default: deployer)
-///   PAYMENT_TOKEN    ERC-20 for offers/royalties (default: known USDC address
-///                    for the chain, or a fresh MockUSDC on chain 31337)
+///   PRIVATE_KEY          deployer key (required)
+///   ADMIN_ADDRESS        address that receives all roles (default: deployer, must be non-zero)
+///   PAYMENT_TOKEN        ERC-20 for offers/royalties (default: known USDC address for
+///                        the chain; must have code). On chain 31337 you must also set
+///                        ALLOW_MOCK_USDC=true to deploy a test-only MockUSDC.
+///   ALLOW_MOCK_USDC      explicit opt-in to deploy MockUSDC on chain 31337
+///   VERIFIER_ADDRESS     optional role handover: receives WorkRegistry VERIFIER_ROLE
+///   ARBITER_ADDRESS      optional role handover: receives arbiter roles
+///   DISPUTER_ADDRESS     optional role handover: receives LicenseRegistry DISPUTER_ROLE
+///   AUDITOR_ADDRESS      optional role handover: receives ModelRegistry AUDITOR_ROLE
+///   RENOUNCE_ADMIN       optional: after all four handover addresses are granted, deployer
+///                        renounces every bootstrap role (requires all four above)
+///   OVERWRITE_DEPLOYMENT optional: allow replacing an existing deployments/<chainId>.json
 ///
-/// Writes deployments/<chainId>.json (flat keys: chainId, deployer, admin,
-/// paymentToken, mockPaymentToken, startBlock, deployedAt, workRegistry,
-/// licenseRegistry, modelRegistry, royaltyVault).
+/// Role handover env vars require ADMIN_ADDRESS == deployer (the deployer must be able to
+/// call grantRole). After broadcast, verify sources with `forge verify-contract`, e.g.:
+///   forge verify-contract <addr> contracts/WorkRegistry.sol:WorkRegistry \
+///     --chain <id> --constructor-args $(cast abi-encode "constructor(address)" $ADMIN)
+/// (use `constructor(address,address)` for LicenseRegistry/ModelRegistry, `constructor(address)` for RoyaltyVault).
 contract DeployScript is Script {
+    struct Config {
+        address admin;
+        address paymentToken;
+        bool mockPaymentToken;
+        address verifier;
+        address arbiter;
+        address disputer;
+        address auditor;
+        bool renounceAdmin;
+    }
+
+    struct Deployments {
+        address paymentToken;
+        WorkRegistry workRegistry;
+        LicenseRegistry licenseRegistry;
+        ModelRegistry modelRegistry;
+        RoyaltyVault royaltyVault;
+    }
+
     function run() external {
         uint256 pk = vm.envUint("PRIVATE_KEY");
         address deployer = vm.addr(pk);
         uint256 chainId = block.chainid;
-        address admin = vm.envOr("ADMIN_ADDRESS", deployer);
+        Config memory cfg = _loadConfig(deployer, chainId);
 
-        address paymentToken = vm.envOr("PAYMENT_TOKEN", address(0));
-        bool mockPaymentToken = false;
-        if (paymentToken == address(0)) {
-            paymentToken = _knownPaymentToken(chainId);
-            if (paymentToken == address(0)) {
-                require(chainId == 31337, "set PAYMENT_TOKEN for this chain");
-                mockPaymentToken = true;
-            }
-        }
+        string memory root = vm.projectRoot();
+        string memory path = string.concat(root, "/deployments/", vm.toString(chainId), ".json");
+        require(
+            !vm.exists(path) || vm.envOr("OVERWRITE_DEPLOYMENT", false),
+            "deployment file exists; set OVERWRITE_DEPLOYMENT=true to replace it"
+        );
 
         console2.log("Network chainId:", chainId);
         console2.log("Deployer:      ", deployer);
-        console2.log("Admin:         ", admin);
-        if (!mockPaymentToken) {
-            console2.log("Payment token: ", paymentToken);
+        console2.log("Admin:         ", cfg.admin);
+        if (!cfg.mockPaymentToken) {
+            console2.log("Payment token: ", cfg.paymentToken);
         }
 
-        uint256 startBlock = block.number;
+        // First broadcast transaction lands in the next block.
+        uint256 startBlock = vm.getBlockNumber() + 1;
+        Deployments memory d = _deployAndConfigure(pk, cfg);
+        _writeDeployment(root, path, chainId, deployer, cfg, d, startBlock);
 
+        console2.log("");
+        console2.log("Deployed:");
+        console2.log("  WorkRegistry    ", address(d.workRegistry));
+        console2.log("  LicenseRegistry ", address(d.licenseRegistry));
+        console2.log("  ModelRegistry   ", address(d.modelRegistry));
+        console2.log("  RoyaltyVault    ", address(d.royaltyVault));
+        console2.log("");
+        console2.log("Saved to", path);
+        console2.log("Note: the admin address holds VERIFIER_ROLE / ARBITER_ROLE / DISPUTER_ROLE / AUDITOR_ROLE.");
+        console2.log("Move them to a multisig or use the handover env vars before production.");
+        console2.log("Verify sources with forge verify-contract (see the script header).");
+    }
+
+    function _loadConfig(address deployer, uint256 chainId) internal view returns (Config memory cfg) {
+        cfg.admin = vm.envOr("ADMIN_ADDRESS", deployer);
+        require(cfg.admin != address(0), "ADMIN_ADDRESS is zero");
+
+        cfg.paymentToken = vm.envOr("PAYMENT_TOKEN", address(0));
+        if (cfg.paymentToken == address(0)) {
+            cfg.paymentToken = _knownPaymentToken(chainId);
+            if (cfg.paymentToken == address(0)) {
+                require(
+                    chainId == 31337 && vm.envOr("ALLOW_MOCK_USDC", false),
+                    "set PAYMENT_TOKEN, or ALLOW_MOCK_USDC=true on chain 31337"
+                );
+                cfg.mockPaymentToken = true;
+            }
+        }
+        if (!cfg.mockPaymentToken) {
+            require(cfg.paymentToken.code.length > 0, "PAYMENT_TOKEN has no code");
+        }
+
+        cfg.verifier = vm.envOr("VERIFIER_ADDRESS", address(0));
+        cfg.arbiter = vm.envOr("ARBITER_ADDRESS", address(0));
+        cfg.disputer = vm.envOr("DISPUTER_ADDRESS", address(0));
+        cfg.auditor = vm.envOr("AUDITOR_ADDRESS", address(0));
+        cfg.renounceAdmin = vm.envOr("RENOUNCE_ADMIN", false);
+
+        bool anyHandover = cfg.verifier != address(0) || cfg.arbiter != address(0) || cfg.disputer != address(0)
+            || cfg.auditor != address(0);
+        require(
+            cfg.verifier != deployer && cfg.arbiter != deployer && cfg.disputer != deployer && cfg.auditor != deployer,
+            "handover address must differ from deployer"
+        );
+        if (anyHandover || cfg.renounceAdmin) {
+            require(cfg.admin == deployer, "role handover requires ADMIN_ADDRESS == deployer");
+        }
+        if (cfg.renounceAdmin) {
+            require(
+                cfg.verifier != address(0) && cfg.arbiter != address(0) && cfg.disputer != address(0)
+                    && cfg.auditor != address(0),
+                "RENOUNCE_ADMIN requires all four handover addresses"
+            );
+        }
+    }
+
+    function _deployAndConfigure(uint256 pk, Config memory cfg) internal returns (Deployments memory d) {
         vm.startBroadcast(pk);
 
-        if (mockPaymentToken) {
+        address paymentToken = cfg.paymentToken;
+        if (cfg.mockPaymentToken) {
             MockUSDC mock = new MockUSDC();
             paymentToken = address(mock);
-        }
-        WorkRegistry workRegistry = new WorkRegistry(admin);
-        LicenseRegistry licenseRegistry = new LicenseRegistry(admin, workRegistry);
-        ModelRegistry modelRegistry = new ModelRegistry(admin, licenseRegistry);
-        RoyaltyVault royaltyVault = new RoyaltyVault(IERC20(paymentToken), licenseRegistry);
-
-        vm.stopBroadcast();
-
-        if (mockPaymentToken) {
             console2.log("MockUSDC (test only):", paymentToken);
         }
+        d.paymentToken = paymentToken;
 
-        // Persist the deployment descriptor. Flat keys keep it easy to parse
-        // from the Rust CLI or any other language.
-        string memory root = vm.projectRoot();
+        d.workRegistry = new WorkRegistry(cfg.admin);
+        d.licenseRegistry = new LicenseRegistry(cfg.admin, d.workRegistry);
+        d.modelRegistry = new ModelRegistry(cfg.admin, d.licenseRegistry);
+        d.royaltyVault = new RoyaltyVault(IERC20(paymentToken), d.licenseRegistry);
+
+        _grantHandoverRoles(cfg, d);
+        if (cfg.renounceAdmin) {
+            _renounceAllBootstrapRoles(pk, d);
+        }
+
+        vm.stopBroadcast();
+    }
+
+    function _grantHandoverRoles(Config memory cfg, Deployments memory d) internal {
+        if (cfg.verifier != address(0)) {
+            d.workRegistry.grantRole(d.workRegistry.VERIFIER_ROLE(), cfg.verifier);
+        }
+        if (cfg.arbiter != address(0)) {
+            d.workRegistry.grantRole(d.workRegistry.ARBITER_ROLE(), cfg.arbiter);
+            d.licenseRegistry.grantRole(d.licenseRegistry.ARBITER_ROLE(), cfg.arbiter);
+        }
+        if (cfg.disputer != address(0)) {
+            d.licenseRegistry.grantRole(d.licenseRegistry.DISPUTER_ROLE(), cfg.disputer);
+        }
+        if (cfg.auditor != address(0)) {
+            d.modelRegistry.grantRole(d.modelRegistry.AUDITOR_ROLE(), cfg.auditor);
+        }
+    }
+
+    function _renounceAllBootstrapRoles(uint256 pk, Deployments memory d) internal {
+        address deployer = vm.addr(pk);
+        d.workRegistry.renounceRole(d.workRegistry.DEFAULT_ADMIN_ROLE(), deployer);
+        d.workRegistry.renounceRole(d.workRegistry.VERIFIER_ROLE(), deployer);
+        d.workRegistry.renounceRole(d.workRegistry.ARBITER_ROLE(), deployer);
+        d.licenseRegistry.renounceRole(d.licenseRegistry.DEFAULT_ADMIN_ROLE(), deployer);
+        d.licenseRegistry.renounceRole(d.licenseRegistry.DISPUTER_ROLE(), deployer);
+        d.licenseRegistry.renounceRole(d.licenseRegistry.ARBITER_ROLE(), deployer);
+        d.modelRegistry.renounceRole(d.modelRegistry.DEFAULT_ADMIN_ROLE(), deployer);
+        d.modelRegistry.renounceRole(d.modelRegistry.AUDITOR_ROLE(), deployer);
+    }
+
+    function _writeDeployment(
+        string memory root,
+        string memory path,
+        uint256 chainId,
+        address deployer,
+        Config memory cfg,
+        Deployments memory d,
+        uint256 startBlock
+    ) internal {
         vm.createDir(string.concat(root, "/deployments"), true);
         string memory obj = "deployment";
         vm.serializeUint(obj, "chainId", chainId);
         vm.serializeAddress(obj, "deployer", deployer);
-        vm.serializeAddress(obj, "admin", admin);
-        vm.serializeAddress(obj, "paymentToken", paymentToken);
-        vm.serializeBool(obj, "mockPaymentToken", mockPaymentToken);
+        vm.serializeAddress(obj, "admin", cfg.admin);
+        vm.serializeAddress(obj, "paymentToken", d.paymentToken);
+        vm.serializeBool(obj, "mockPaymentToken", cfg.mockPaymentToken);
         vm.serializeUint(obj, "startBlock", startBlock);
-        vm.serializeUint(obj, "deployedAt", block.timestamp);
-        vm.serializeAddress(obj, "workRegistry", address(workRegistry));
-        vm.serializeAddress(obj, "licenseRegistry", address(licenseRegistry));
-        vm.serializeAddress(obj, "modelRegistry", address(modelRegistry));
-        string memory finalJson = vm.serializeAddress(obj, "royaltyVault", address(royaltyVault));
-
-        string memory path = string.concat(root, "/deployments/", vm.toString(chainId), ".json");
+        vm.serializeUint(obj, "deployedAt", vm.getBlockTimestamp());
+        vm.serializeAddress(obj, "workRegistry", address(d.workRegistry));
+        vm.serializeAddress(obj, "licenseRegistry", address(d.licenseRegistry));
+        vm.serializeAddress(obj, "modelRegistry", address(d.modelRegistry));
+        string memory finalJson = vm.serializeAddress(obj, "royaltyVault", address(d.royaltyVault));
         vm.writeJson(finalJson, path);
-
-        console2.log("");
-        console2.log("Deployed:");
-        console2.log("  WorkRegistry    ", address(workRegistry));
-        console2.log("  LicenseRegistry ", address(licenseRegistry));
-        console2.log("  ModelRegistry   ", address(modelRegistry));
-        console2.log("  RoyaltyVault    ", address(royaltyVault));
-        console2.log("");
-        console2.log("Saved to", path);
-        console2.log(
-            "Note: the admin address holds VERIFIER_ROLE / ARBITER_ROLE / DISPUTER_ROLE / AUDITOR_ROLE."
-        );
-        console2.log("Move them to a multisig (e.g. Safe) before using this in production.");
     }
 
     function _knownPaymentToken(uint256 chainId) internal pure returns (address) {

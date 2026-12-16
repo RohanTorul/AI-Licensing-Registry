@@ -44,9 +44,7 @@ contract DemoTest is RegistryTestBase {
 
     function _step1Claim() internal returns (uint256 workId) {
         vm.prank(artist);
-        workRegistry.claimWork(
-            keccak256("voice-sample-set:aria-v1"), "ipfs://bafy.../aria-metadata.json"
-        );
+        workRegistry.claimWork(keccak256("voice-sample-set:aria-v1"), "ipfs://bafy.../aria-metadata.json");
         workId = workRegistry.totalClaims();
         console2.log("");
         console2.log("[1] artist claims work #", workId, "(soulbound Work NFT, status Claimed)");
@@ -59,13 +57,12 @@ contract DemoTest is RegistryTestBase {
     }
 
     function _step3Offer(uint256 workId) internal returns (uint256 offerId) {
-        demoNow = uint64(block.timestamp);
+        demoNow = _nowTs();
         deedHash = keccak256(
             "VOICE REPLICATION LICENSE DEED v1 - full legal text is stored off-chain; only its hash is on-chain."
         );
-        scopeHash = keccak256(
-            "scope:voice_replication,audio_generation,tts,character_ai,US,EU,metered:character,0.0004USDC"
-        );
+        scopeHash =
+            keccak256("scope:voice_replication,audio_generation,tts,character_ai,US,EU,metered:character,0.0004USDC");
 
         LicenseRegistry.OfferParams memory o = _offerParams();
         o.token = address(usdc);
@@ -108,9 +105,7 @@ contract DemoTest is RegistryTestBase {
     }
 
     function _step5Manifest(uint256 tokenId) internal returns (uint256 manifestId) {
-        bytes32 manifestHash = keccak256(
-            abi.encode("acme-voice-3", "1.0.0", lab, address(licenseRegistry), tokenId)
-        );
+        bytes32 manifestHash = keccak256(abi.encode("acme-voice-3", "1.0.0", lab, address(licenseRegistry), tokenId));
         vm.prank(lab);
         modelRegistry.publish(manifestHash, "ipfs://bafy.../acme-voice-3.manifest.json");
 
@@ -139,20 +134,19 @@ contract DemoTest is RegistryTestBase {
     function _step7Pay(uint256 tokenId) internal {
         usdc.mint(lab, USAGE);
         _approveUsdc(lab, address(vault), USAGE);
+        // advance one month: the holder settles usage for the first month in arrears
+        uint64 payEnd = demoNow + 30 days;
+        vm.warp(payEnd);
         bytes32 reportHash = keccak256("report:acme-voice-3:2,000,000 characters:800 USDC");
         vm.prank(lab);
-        vault.payLicense(tokenId, USAGE, demoNow - 30 days, demoNow, 2_000_000, reportHash);
+        vault.payLicense(tokenId, USAGE, demoNow, payEnd, 2_000_000, reportHash);
 
         console2.log("");
         console2.log("[7] lab pays metered usage: 2,000,000 characters -> 800 USDC");
         console2.log("    reportHash", vm.toString(reportHash));
     }
 
-    function _step8WithdrawAndSummarize(
-        uint256 workId,
-        uint256 tokenId,
-        uint256 manifestId
-    ) internal {
+    function _step8WithdrawAndSummarize(uint256 workId, uint256 tokenId, uint256 manifestId) internal {
         vm.prank(other);
         vault.withdraw();
 
@@ -168,8 +162,7 @@ contract DemoTest is RegistryTestBase {
         assertEq(licenseRegistry.grantOf(tokenId).beneficiary, other);
         assertEq(usdc.balanceOf(other), UPFRONT + USAGE);
         assertEq(
-            modelRegistry.getManifest(manifestId).coverageUid,
-            keccak256("attestation:license-coverage:acme-voice-3")
+            modelRegistry.getManifest(manifestId).coverageUid, keccak256("attestation:license-coverage:acme-voice-3")
         );
         assertEq(vault.totalPaid(tokenId), USAGE);
         assertEq(vault.totalUnits(tokenId), 2_000_000);

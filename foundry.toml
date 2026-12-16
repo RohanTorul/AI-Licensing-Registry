@@ -8,6 +8,7 @@ solc_version = "0.8.26"
 evm_version = "cancun"
 optimizer = true
 optimizer_runs = 200
+deny = "warnings"
 remappings = [
   "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
   "forge-std/=lib/forge-std/src/",
@@ -18,3 +19,15 @@ fs_permissions = [
 
 [fuzz]
 runs = 256
+
+[invariant]
+runs = 64
+depth = 32
+fail_on_revert = false
+
+[lint]
+# CI runs `forge lint -D warnings`; keep the default lint set enabled and clean.
+severity = ["high", "med", "low"]
+lint_on_build = true
+exclude_lints = []
+ignore = []

@@ -11,9 +11,9 @@
 use std::path::{Path, PathBuf};
 
 use ailr_encoding as enc;
-use alloy::primitives::{Address, U256};
-use alloy::providers::ProviderBuilder;
-use alloy::sol;
+use alloy_primitives::{Address, U256};
+use alloy_provider::{Provider, ProviderBuilder};
+use alloy_sol_types::sol;
 use anyhow::{anyhow, bail, Context, Result};
 use clap::{Parser, Subcommand};
 use serde::Deserialize;
@@ -26,6 +26,8 @@ sol! {
         bytes32 verificationUid;
         uint8 status;
         uint64 claimedAt;
+        uint64 verifiedAt;
+        uint64 terminatedAt;
     }
 
     struct Grant {
@@ -42,6 +44,7 @@ sol! {
         bool transferable;
         bool exclusive;
         uint8 status;
+        uint256 supersededBy;
     }
 
     struct Offer {
@@ -83,6 +86,7 @@ sol! {
         function isActive(uint256 tokenId) external view returns (bool);
         function exists(uint256 tokenId) external view returns (bool);
         function ownerOf(uint256 tokenId) external view returns (address);
+        function isAuthorizedUser(uint256 tokenId, address who) external view returns (bool);
         function offerOf(uint256 offerId) external view returns (Offer memory);
     }
 
@@ -94,7 +98,14 @@ sol! {
 }
 
 const WORK_STATUS: [&str; 5] = ["None", "Claimed", "Verified", "Disputed", "Voided"];
-const GRANT_STATUS: [&str; 6] = ["None", "Active", "Revoked", "Disputed", "Voided", "Superseded"];
+const GRANT_STATUS: [&str; 6] = [
+    "None",
+    "Active",
+    "Revoked",
+    "Disputed",
+    "Voided",
+    "Superseded",
+];
 const OFFER_STATUS: [&str; 4] = ["None", "Open", "Accepted", "Cancelled"];
 
 #[derive(Parser)]
@@ -133,8 +144,15 @@ enum Command {
 
 #[derive(Subcommand)]
 enum HashCommand {
-    /// keccak256 of the exact deed text (UTF-8)
-    Deed { text: String },
+    /// keccak256 of the exact deed text (UTF-8). Prefer --file: text passed as an
+    /// argument is visible in shell history and process listings.
+    Deed {
+        /// deed text passed directly (visible in shell history)
+        text: Option<String>,
+        /// read the deed text from a file instead (avoids shell history)
+        #[arg(long)]
+        file: Option<PathBuf>,
+    },
     /// keccak256 of the canonical JSON of a scope file
     Scope { file: PathBuf },
     /// keccak256 of the canonical JSON of a manifest file
@@ -194,6 +212,9 @@ fn load_deployment(dir: &Path, chain_id: u64) -> Result<Deployment> {
 
 fn parse_u256(input: &str) -> Result<U256> {
     let s = input.trim();
+    if s.is_empty() {
+        bail!("invalid integer: empty input");
+    }
     let parsed = match s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
         Some(hex) => U256::from_str_radix(hex, 16),
         None => U256::from_str_radix(s, 10),
@@ -210,8 +231,8 @@ fn status_name<'a>(names: &'a [&'a str], status: u8) -> &'a str {
 }
 
 fn read_json_file(path: &Path) -> Result<serde_json::Value> {
-    let text = std::fs::read_to_string(path)
-        .with_context(|| format!("cannot read {}", path.display()))?;
+    let text =
+        std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
     serde_json::from_str(&text).with_context(|| format!("invalid JSON in {}", path.display()))
 }
 
@@ -223,9 +244,46 @@ fn resolve_rpc(rpc_url: Option<String>, chain_id: u64) -> Result<String> {
     }
 }
 
+/// Verifies the RPC endpoint really serves `chain_id` and that the registry
+/// addresses hold contract code before any read is reported as fact.
+async fn check_endpoint<P: Provider>(
+    provider: &P,
+    chain_id: u64,
+    contracts: &[(&str, Address)],
+) -> Result<()> {
+    let actual = provider
+        .get_chain_id()
+        .await
+        .context("eth_chainId RPC call failed")?;
+    if actual != chain_id {
+        bail!("RPC endpoint is on chain {actual}, but chainId {chain_id} was requested");
+    }
+    for (name, address) in contracts {
+        let code = provider
+            .get_code_at(*address)
+            .await
+            .with_context(|| format!("eth_getCode failed for {name} at {address}"))?;
+        if code.is_empty() {
+            bail!(
+                "no contract code at {name} address {address} on chain {chain_id} (wrong deployment file?)"
+            );
+        }
+    }
+    Ok(())
+}
+
 async fn run_hash(cmd: HashCommand) -> Result<()> {
     match cmd {
-        HashCommand::Deed { text } => println!("{}", enc::deed_hash(&text)),
+        HashCommand::Deed { text, file } => {
+            let deed_text = match (text, file) {
+                (Some(_), Some(_)) => bail!("pass either deed text or --file, not both"),
+                (None, Some(path)) => std::fs::read_to_string(&path)
+                    .with_context(|| format!("cannot read {}", path.display()))?,
+                (Some(t), None) => t,
+                (None, None) => bail!("pass the deed text or --file <path>"),
+            };
+            println!("{}", enc::deed_hash(&deed_text));
+        }
         HashCommand::Scope { file } => {
             let v = read_json_file(&file)?;
             println!("{}", enc::scope_hash(&v)?);
@@ -280,9 +338,7 @@ async fn run() -> Result<()> {
 
     match cli.command {
         Command::Hash(cmd) => run_hash(cmd).await,
-        Command::Work { chain_id, id } => {
-            show_work(rpc_url, dir, chain_id, parse_u256(&id)?).await
-        }
+        Command::Work { chain_id, id } => show_work(rpc_url, dir, chain_id, parse_u256(&id)?).await,
         Command::Grant { chain_id, id } => {
             show_grant(rpc_url, dir, chain_id, parse_u256(&id)?).await
         }
@@ -298,8 +354,8 @@ async fn run() -> Result<()> {
 async fn show_work(rpc_url: Option<String>, dir: PathBuf, chain_id: u64, id: U256) -> Result<()> {
     let dep = load_deployment(&dir, chain_id)?;
     let c = dep.contracts()?;
-    let provider = ProviderBuilder::new()
-        .connect_http(resolve_rpc(rpc_url, chain_id)?.parse()?);
+    let provider = ProviderBuilder::new().connect_http(resolve_rpc(rpc_url, chain_id)?.parse()?);
+    check_endpoint(&provider, chain_id, &[("workRegistry", c.work)]).await?;
     let work = IWorkRegistry::new(c.work, &provider);
     let w = work
         .getWork(id)
@@ -317,19 +373,16 @@ async fn show_work(rpc_url: Option<String>, dir: PathBuf, chain_id: u64, id: U25
     line("metadataURI", w.metadataURI);
     line("attestationUid", w.verificationUid);
     line("claimedAt", w.claimedAt);
+    line("verifiedAt", w.verifiedAt);
+    line("terminatedAt", w.terminatedAt);
     Ok(())
 }
 
-async fn show_grant(
-    rpc_url: Option<String>,
-    dir: PathBuf,
-    chain_id: u64,
-    id: U256,
-) -> Result<()> {
+async fn show_grant(rpc_url: Option<String>, dir: PathBuf, chain_id: u64, id: U256) -> Result<()> {
     let dep = load_deployment(&dir, chain_id)?;
     let c = dep.contracts()?;
-    let provider = ProviderBuilder::new()
-        .connect_http(resolve_rpc(rpc_url, chain_id)?.parse()?);
+    let provider = ProviderBuilder::new().connect_http(resolve_rpc(rpc_url, chain_id)?.parse()?);
+    check_endpoint(&provider, chain_id, &[("licenseRegistry", c.license)]).await?;
     let license = ILicenseRegistry::new(c.license, &provider);
     let g = license
         .grantOf(id)
@@ -341,18 +394,26 @@ async fn show_grant(
         bail!("grant #{id} does not exist");
     }
 
-    let exists = license.exists(id).call().await.unwrap_or(false);
+    let exists = license
+        .exists(id)
+        .call()
+        .await
+        .with_context(|| format!("exists({id}) failed"))?;
     let holder = if exists {
         license
             .ownerOf(id)
             .call()
             .await
-            .map(|a| a.to_string())
-            .unwrap_or_else(|_| "(unknown)".to_string())
+            .with_context(|| format!("ownerOf({id}) failed"))?
+            .to_string()
     } else {
         "(none)".to_string()
     };
-    let active = license.isActive(id).call().await.unwrap_or(false);
+    let active = license
+        .isActive(id)
+        .call()
+        .await
+        .with_context(|| format!("isActive({id}) failed"))?;
 
     println!("chain {chain_id} · grant #{id}");
     line(
@@ -378,6 +439,14 @@ async fn show_grant(
             g.validTo.to_string()
         },
     );
+    line(
+        "supersededBy",
+        if g.supersededBy.is_zero() {
+            "(none)".to_string()
+        } else {
+            g.supersededBy.to_string()
+        },
+    );
     line("mintedAt", g.mintedAt);
     line(
         "revokedAt",
@@ -390,16 +459,11 @@ async fn show_grant(
     Ok(())
 }
 
-async fn show_offer(
-    rpc_url: Option<String>,
-    dir: PathBuf,
-    chain_id: u64,
-    id: U256,
-) -> Result<()> {
+async fn show_offer(rpc_url: Option<String>, dir: PathBuf, chain_id: u64, id: U256) -> Result<()> {
     let dep = load_deployment(&dir, chain_id)?;
     let c = dep.contracts()?;
-    let provider = ProviderBuilder::new()
-        .connect_http(resolve_rpc(rpc_url, chain_id)?.parse()?);
+    let provider = ProviderBuilder::new().connect_http(resolve_rpc(rpc_url, chain_id)?.parse()?);
+    check_endpoint(&provider, chain_id, &[("licenseRegistry", c.license)]).await?;
     let license = ILicenseRegistry::new(c.license, &provider);
     let o = license
         .offerOf(id)
@@ -433,8 +497,13 @@ async fn show_manifest(
 ) -> Result<()> {
     let dep = load_deployment(&dir, chain_id)?;
     let c = dep.contracts()?;
-    let provider = ProviderBuilder::new()
-        .connect_http(resolve_rpc(rpc_url, chain_id)?.parse()?);
+    let provider = ProviderBuilder::new().connect_http(resolve_rpc(rpc_url, chain_id)?.parse()?);
+    check_endpoint(
+        &provider,
+        chain_id,
+        &[("modelRegistry", c.model), ("licenseRegistry", c.license)],
+    )
+    .await?;
     let model = IModelRegistry::new(c.model, &provider);
     let license = ILicenseRegistry::new(c.license, &provider);
 
@@ -466,28 +535,210 @@ async fn show_manifest(
         .with_context(|| format!("linkedLicenses({id}) failed"))?;
     println!("  linked licenses ({}):", tokens.len());
     for t in tokens {
-        let g = license.grantOf(t).call().await?;
-        let active = license.isActive(t).call().await.unwrap_or(false);
-        let exists = license.exists(t).call().await.unwrap_or(false);
+        let g = license
+            .grantOf(t)
+            .call()
+            .await
+            .with_context(|| format!("grantOf({t}) failed"))?;
+        let active = license
+            .isActive(t)
+            .call()
+            .await
+            .with_context(|| format!("isActive({t}) failed"))?;
+        let exists = license
+            .exists(t)
+            .call()
+            .await
+            .with_context(|| format!("exists({t}) failed"))?;
         let holder = if exists {
             license
                 .ownerOf(t)
                 .call()
                 .await
-                .map(|a| a.to_string())
-                .unwrap_or_else(|_| "(unknown)".to_string())
+                .with_context(|| format!("ownerOf({t}) failed"))?
+                .to_string()
         } else {
             "(none)".to_string()
         };
+        let live = license
+            .isAuthorizedUser(t, m.operator)
+            .call()
+            .await
+            .with_context(|| format!("isAuthorizedUser({t}, operator) failed"))?;
         let suffix = if active { " (active)" } else { "" };
+        let live_suffix = if live {
+            ", live for operator"
+        } else {
+            ", NOT live for operator"
+        };
         println!(
-            "    #{}  {}{}  holder={}  workId={}",
+            "    #{}  {}{}  holder={}  workId={}{}",
             t,
             status_name(&GRANT_STATUS, g.status),
             suffix,
             holder,
-            g.workId
+            g.workId,
+            live_suffix
         );
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use alloy_sol_types::SolStruct;
+
+    #[test]
+    fn parse_u256_accepts_decimal_and_hex() {
+        assert_eq!(parse_u256("42").unwrap(), U256::from(42));
+        assert_eq!(parse_u256("0x2a").unwrap(), U256::from(42));
+        assert!(parse_u256("not-a-number").is_err());
+        assert!(parse_u256("").is_err());
+    }
+
+    #[test]
+    fn status_name_maps_and_bounds_checks() {
+        assert_eq!(status_name(&WORK_STATUS, 2), "Verified");
+        assert_eq!(status_name(&GRANT_STATUS, 5), "Superseded");
+        assert_eq!(status_name(&OFFER_STATUS, 1), "Open");
+        assert_eq!(status_name(&GRANT_STATUS, 99), "Unknown");
+    }
+
+    #[test]
+    fn deployment_json_parses_and_validates_addresses() {
+        let text = r#"{
+            "chainId": 31337,
+            "paymentToken": "0x0000000000000000000000000000000000000001",
+            "workRegistry": "0x0000000000000000000000000000000000000002",
+            "licenseRegistry": "0x0000000000000000000000000000000000000003",
+            "modelRegistry": "0x0000000000000000000000000000000000000004"
+        }"#;
+        let dep: Deployment = serde_json::from_str(text).unwrap();
+        assert_eq!(dep.chain_id, 31337);
+        let c = dep.contracts().unwrap();
+        assert_eq!(
+            c.work,
+            "0x0000000000000000000000000000000000000002"
+                .parse::<Address>()
+                .unwrap()
+        );
+
+        let bad = text.replace("0x0000000000000000000000000000000000000002", "0xZZ");
+        let dep_bad: Deployment = serde_json::from_str(&bad).unwrap();
+        assert!(dep_bad.contracts().is_err());
+    }
+
+    #[test]
+    fn cli_parses_inspect_and_hash_commands() {
+        let cli = Cli::try_parse_from(["registry-cli", "grant", "8453", "7"]).unwrap();
+        match cli.command {
+            Command::Grant { chain_id, id } => {
+                assert_eq!(chain_id, 8453);
+                assert_eq!(id, "7");
+            }
+            _ => panic!("expected grant command"),
+        }
+
+        let cli = Cli::try_parse_from([
+            "registry-cli",
+            "--rpc-url",
+            "http://localhost:8545",
+            "hash",
+            "merkle",
+            "7",
+            "9",
+        ])
+        .unwrap();
+        assert_eq!(cli.rpc_url.as_deref(), Some("http://localhost:8545"));
+        match cli.command {
+            Command::Hash(HashCommand::Merkle { work_ids }) => {
+                assert_eq!(work_ids, vec!["7", "9"]);
+            }
+            _ => panic!("expected hash merkle"),
+        }
+
+        let cli =
+            Cli::try_parse_from(["registry-cli", "hash", "deed", "--file", "deed.txt"]).unwrap();
+        match cli.command {
+            Command::Hash(HashCommand::Deed { text, file }) => {
+                assert!(text.is_none());
+                assert_eq!(file.unwrap(), PathBuf::from("deed.txt"));
+            }
+            _ => panic!("expected hash deed"),
+        }
+    }
+
+    // Keeps the hand-written `sol!` structs in sync with the compiled Solidity ABI.
+    // The contract artefacts come from `forge build` (run before `cargo test` in CI).
+    #[test]
+    fn sol_structs_match_compiled_artifacts() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out");
+        if !root.exists() {
+            if std::env::var_os("SKIP_ABI_DRIFT_CHECK").is_some() {
+                eprintln!("skipping ABI drift check (SKIP_ABI_DRIFT_CHECK is set)");
+                return;
+            }
+            panic!(
+                "out/ not found: run `forge build` before `cargo test` (or set SKIP_ABI_DRIFT_CHECK=1 to skip)"
+            );
+        }
+
+        let cases: [(&str, &str, &str, String); 4] = [
+            (
+                "WorkRegistry.sol/WorkRegistry.json",
+                "getWork",
+                "Work",
+                <Work as SolStruct>::eip712_encode_type().into_owned(),
+            ),
+            (
+                "LicenseRegistry.sol/LicenseRegistry.json",
+                "grantOf",
+                "Grant",
+                <Grant as SolStruct>::eip712_encode_type().into_owned(),
+            ),
+            (
+                "LicenseRegistry.sol/LicenseRegistry.json",
+                "offerOf",
+                "Offer",
+                <Offer as SolStruct>::eip712_encode_type().into_owned(),
+            ),
+            (
+                "ModelRegistry.sol/ModelRegistry.json",
+                "getManifest",
+                "Manifest",
+                <Manifest as SolStruct>::eip712_encode_type().into_owned(),
+            ),
+        ];
+
+        for (artifact, function, struct_name, expected) in cases {
+            let path = root.join(artifact);
+            let text = std::fs::read_to_string(&path)
+                .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
+            let json: serde_json::Value = serde_json::from_str(&text).unwrap();
+            let abi = json["abi"].as_array().expect("abi array");
+            let func = abi
+                .iter()
+                .find(|item| item["type"] == "function" && item["name"].as_str() == Some(function))
+                .unwrap_or_else(|| panic!("function {function} not found in {artifact}"));
+            let components = func["outputs"][0]["components"]
+                .as_array()
+                .unwrap_or_else(|| panic!("{function} output is not a tuple struct"));
+            let fields: Vec<String> = components
+                .iter()
+                .map(|c| {
+                    format!(
+                        "{} {}",
+                        c["type"].as_str().expect("component type"),
+                        c["name"].as_str().expect("component name")
+                    )
+                })
+                .collect();
+            let actual_from_abi = format!("{struct_name}({})", fields.join(","));
+            assert_eq!(
+                actual_from_abi, expected,
+                "Rust sol! mirror `{struct_name}` drifted from Solidity ABI ({artifact}::{function})"
+            );
+        }
+    }
 }

@@ -30,6 +30,27 @@ library Types {
         bytes32 verificationUid; // verifier attestation UID (EAS)
         WorkStatus status;
         uint64 claimedAt;
+        uint64 verifiedAt; // when the claim last became Verified (0 = never)
+        uint64 terminatedAt; // when it last left Verified via dispute/void (0 = not terminated)
+    }
+
+    /// @notice Half-open time interval `[start, end)`; `end == 0` means open-ended.
+    ///         Used for append-only verification, ownership and rental histories.
+    struct TimeInterval {
+        uint64 start;
+        uint64 end;
+    }
+
+    /// @notice A collective (Merkle-root) grant source. Roots must be registered by their
+    ///         owner and verifier-attested before any collective grant/offer can reference them.
+    struct WorksRootClaim {
+        address owner;
+        bytes32 attestationUid;
+        string metadataURI;
+        WorkStatus status;
+        uint64 claimedAt;
+        uint64 verifiedAt; // when the root last became Verified (0 = never)
+        uint64 terminatedAt; // when it last left Verified via dispute/void (0 = not terminated)
     }
 
     struct Grant {
@@ -46,6 +67,7 @@ library Types {
         bool transferable;
         bool exclusive;
         GrantStatus status;
+        uint256 supersededBy; // successor token id when status == Superseded
     }
 
     /// @dev A standing offer to license a work on fixed terms. Anyone can accept

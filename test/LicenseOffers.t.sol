@@ -3,10 +3,10 @@ pragma solidity ^0.8.26;
 
 import {RegistryTestBase} from "./Base.t.sol";
 import {LicenseRegistry} from "../contracts/LicenseRegistry.sol";
+import {WorkRegistry} from "../contracts/WorkRegistry.sol";
 import {Types} from "../contracts/Types.sol";
 
 contract LicenseOffersTest is RegistryTestBase {
-
     function _one(uint256 v) internal pure returns (uint256[] memory a) {
         a = new uint256[](1);
         a[0] = v;
@@ -14,7 +14,7 @@ contract LicenseOffersTest is RegistryTestBase {
 
     function test_publishesOfferAndAnyoneCanAcceptWithPayment() public {
         uint256 workId = _registerVerifiedWork();
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = _nowTs();
         uint256 price = 500e6;
 
         LicenseRegistry.OfferParams memory o = _offerParams();
@@ -63,11 +63,31 @@ contract LicenseOffersTest is RegistryTestBase {
 
         vm.prank(other);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                LicenseRegistry.OfferNotOpen.selector, offerId, Types.OfferStatus.Accepted
-            )
+            abi.encodeWithSelector(LicenseRegistry.OfferNotOpen.selector, offerId, Types.OfferStatus.Accepted)
         );
         licenseRegistry.acceptOffer(offerId);
+    }
+
+    function test_beneficiaryCanAcceptOwnPaidOffer() public {
+        uint256 workId = _registerVerifiedWork();
+        LicenseRegistry.OfferParams memory o = _offerParams();
+        o.workId = workId;
+        o.token = address(usdc);
+        o.price = 500e6;
+        o.beneficiary = lab; // the acceptor is also the upfront beneficiary
+        vm.prank(artist);
+        licenseRegistry.createOffer(o);
+        uint256 offerId = licenseRegistry.totalOffers();
+
+        // no balance/allowance needed: paying yourself is a no-op
+        vm.prank(lab);
+        licenseRegistry.acceptOffer(offerId);
+
+        assertEq(licenseRegistry.ownerOf(1), lab);
+        Types.Offer memory stored = licenseRegistry.offerOf(offerId);
+        assertEq(uint256(stored.status), uint256(Types.OfferStatus.Accepted));
+        assertEq(stored.acceptedBy, lab);
+        assertEq(stored.acceptedGrantTokenId, 1);
     }
 
     function test_freeOfferNeedsNoPaymentAndDefaultsBeneficiaryToGrantor() public {
@@ -88,15 +108,13 @@ contract LicenseOffersTest is RegistryTestBase {
 
     function test_validatesOffersAtCreation() public {
         uint256 workId = _registerVerifiedWork();
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = _nowTs();
 
         // only the verified claimant
         LicenseRegistry.OfferParams memory o = _offerParams();
         o.workId = workId;
         vm.prank(other);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.NotClaimant.selector, workId, other)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.NotClaimant.selector, workId, other));
         licenseRegistry.createOffer(o);
 
         vm.prank(artist);
@@ -105,9 +123,7 @@ contract LicenseOffersTest is RegistryTestBase {
         LicenseRegistry.OfferParams memory o2 = _offerParams();
         o2.workId = unverifiedId;
         vm.prank(artist);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.WorkNotLicensable.selector, unverifiedId)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.WorkNotLicensable.selector, unverifiedId));
         licenseRegistry.createOffer(o2);
 
         // neither work reference
@@ -176,9 +192,7 @@ contract LicenseOffersTest is RegistryTestBase {
         uint256 offerId = licenseRegistry.totalOffers();
 
         vm.prank(other);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.NotOfferGrantor.selector, offerId, other)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.NotOfferGrantor.selector, offerId, other));
         licenseRegistry.cancelOffer(offerId);
 
         vm.expectEmit(true, true, false, true, address(licenseRegistry));
@@ -186,23 +200,18 @@ contract LicenseOffersTest is RegistryTestBase {
         vm.prank(artist);
         licenseRegistry.cancelOffer(offerId);
 
-        assertEq(
-            uint256(licenseRegistry.offerOf(offerId).status),
-            uint256(Types.OfferStatus.Cancelled)
-        );
+        assertEq(uint256(licenseRegistry.offerOf(offerId).status), uint256(Types.OfferStatus.Cancelled));
 
         vm.prank(lab);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                LicenseRegistry.OfferNotOpen.selector, offerId, Types.OfferStatus.Cancelled
-            )
+            abi.encodeWithSelector(LicenseRegistry.OfferNotOpen.selector, offerId, Types.OfferStatus.Cancelled)
         );
         licenseRegistry.acceptOffer(offerId);
     }
 
     function test_expiredOfferCannotBeAccepted() public {
         uint256 workId = _registerVerifiedWork();
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = _nowTs();
         LicenseRegistry.OfferParams memory o = _offerParams();
         o.workId = workId;
         o.offerExpiresAt = nowTs + 100;
@@ -212,9 +221,7 @@ contract LicenseOffersTest is RegistryTestBase {
 
         vm.warp(nowTs + 200);
         vm.prank(lab);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.OfferExpired.selector, offerId)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.OfferExpired.selector, offerId));
         licenseRegistry.acceptOffer(offerId);
     }
 
@@ -232,16 +239,50 @@ contract LicenseOffersTest is RegistryTestBase {
         workRegistry.adjudicate(workId, true);
 
         vm.prank(lab);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.WorkNotLicensable.selector, workId)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.WorkNotLicensable.selector, workId));
         licenseRegistry.acceptOffer(offerId);
     }
 
+    // ------------------------------------------------------------------
+    // H5: offers cannot sell an already-expired license window
+    // ------------------------------------------------------------------
+
+    function test_offerWithExpiredWindowRejectedAndAcceptAfterWindowReverts() public {
+        uint256 workId = _registerVerifiedWork();
+        uint64 nowTs = _nowTs();
+        LicenseRegistry.OfferParams memory o = _offerParams();
+        o.workId = workId;
+
+        // publishing an already-expired license window fails
+        o.licenseValidFrom = nowTs - 100;
+        o.licenseValidTo = nowTs - 10;
+        vm.prank(artist);
+        vm.expectRevert(LicenseRegistry.InvalidWindow.selector);
+        licenseRegistry.createOffer(o);
+
+        // valid at creation, but acceptance happens after the licence expired
+        o.licenseValidFrom = nowTs;
+        o.licenseValidTo = nowTs + 100;
+        vm.prank(artist);
+        licenseRegistry.createOffer(o);
+        uint256 offerId = licenseRegistry.totalOffers();
+
+        vm.warp(nowTs + 200);
+        vm.prank(lab);
+        vm.expectRevert(LicenseRegistry.InvalidWindow.selector);
+        licenseRegistry.acceptOffer(offerId);
+
+        // the failed acceptance leaves the offer open and mints nothing
+        assertEq(uint256(licenseRegistry.offerOf(offerId).status), uint256(Types.OfferStatus.Open));
+        assertEq(licenseRegistry.totalGrants(), 0);
+    }
+
     function test_supportsCollectiveMerkleRootOffers() public {
+        bytes32 root = keccak256("collective-root");
+        _registerVerifiedRoot(root);
         LicenseRegistry.OfferParams memory o = _offerParams();
         o.workId = 0;
-        o.worksRoot = keccak256("collective-root");
+        o.worksRoot = root;
         vm.prank(artist);
         licenseRegistry.createOffer(o);
         uint256 offerId = licenseRegistry.totalOffers();
@@ -250,8 +291,52 @@ contract LicenseOffersTest is RegistryTestBase {
         licenseRegistry.acceptOffer(offerId);
 
         Types.Grant memory g = licenseRegistry.grantOf(1);
-        assertEq(g.worksRoot, keccak256("collective-root"));
+        assertEq(g.worksRoot, root);
         assertEq(g.workId, 0);
+    }
+
+    function test_collectiveOfferRequiresVerifiedRootOwnedByCreator() public {
+        bytes32 root = keccak256("offer-root");
+        LicenseRegistry.OfferParams memory o = _offerParams();
+        o.workId = 0;
+        o.worksRoot = root;
+
+        // unregistered root
+        vm.prank(artist);
+        vm.expectRevert(abi.encodeWithSelector(WorkRegistry.UnknownWorksRoot.selector, root));
+        licenseRegistry.createOffer(o);
+
+        // registered but not yet verified
+        vm.prank(artist);
+        workRegistry.registerWorksRoot(root, "ipfs://offer-root");
+        vm.prank(artist);
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.WorksRootNotLicensable.selector, root));
+        licenseRegistry.createOffer(o);
+
+        // verified, but someone else cannot create an offer over it
+        vm.prank(verifier);
+        workRegistry.verifyWorksRoot(root, keccak256("root-att"));
+        vm.prank(other);
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.NotWorksRootOwner.selector, root, other));
+        licenseRegistry.createOffer(o);
+
+        vm.prank(artist);
+        licenseRegistry.createOffer(o);
+        assertEq(licenseRegistry.totalOffers(), 1);
+    }
+
+    function test_collectiveExclusiveOfferRejectedAtCreation() public {
+        bytes32 root = keccak256("exclusive-collective-root");
+        _registerVerifiedRoot(root);
+        LicenseRegistry.OfferParams memory o = _offerParams();
+        o.workId = 0;
+        o.worksRoot = root;
+        o.exclusive = true;
+
+        vm.prank(artist);
+        vm.expectRevert(LicenseRegistry.ExclusiveRequiresWork.selector);
+        licenseRegistry.createOffer(o);
+        assertEq(licenseRegistry.totalOffers(), 0);
     }
 
     function test_exclusiveOffersRespectSingleExclusiveRule() public {
@@ -269,9 +354,7 @@ contract LicenseOffersTest is RegistryTestBase {
         licenseRegistry.acceptOffer(1);
 
         vm.prank(other);
-        vm.expectRevert(
-            abi.encodeWithSelector(LicenseRegistry.ExclusiveConflict.selector, workId, 1)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.ExclusiveConflict.selector, workId, 1));
         licenseRegistry.acceptOffer(2);
     }
 }
