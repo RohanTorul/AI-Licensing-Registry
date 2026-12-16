@@ -24,6 +24,7 @@ abstract contract RegistryTestBase is Test {
     address internal other;
     address internal renter;
     address internal auditor;
+    address internal disputer;
 
     uint64 internal constant T0 = 1_700_000_000;
 
@@ -98,7 +99,8 @@ abstract contract RegistryTestBase is Test {
         lab = makeAddr("lab");
         other = makeAddr("other");
         renter = makeAddr("renter");
-        auditor = verifier;
+        auditor = makeAddr("auditor");
+        disputer = makeAddr("disputer");
 
         workRegistry = new WorkRegistry(address(this));
         licenseRegistry = new LicenseRegistry(address(this), workRegistry);
@@ -109,7 +111,7 @@ abstract contract RegistryTestBase is Test {
         workRegistry.grantRole(workRegistry.VERIFIER_ROLE(), verifier);
         workRegistry.grantRole(workRegistry.ARBITER_ROLE(), arbiter);
 
-        licenseRegistry.grantRole(licenseRegistry.DISPUTER_ROLE(), verifier);
+        licenseRegistry.grantRole(licenseRegistry.DISPUTER_ROLE(), disputer);
         licenseRegistry.grantRole(licenseRegistry.ARBITER_ROLE(), arbiter);
 
         modelRegistry.grantRole(modelRegistry.AUDITOR_ROLE(), auditor);
