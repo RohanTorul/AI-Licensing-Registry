@@ -516,13 +516,16 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     }
 
     /// @notice Does grant `tokenId` cover work `workId`?
+    /// @notice Does the currently-active grant `tokenId` cover work `workId`?
+    /// @dev    Returns false for grants that are not currently active (revoked, voided,
+    ///         disputed, expired, or whose underlying work/root is no longer verified).
     function isWorkCovered(uint256 tokenId, uint256 workId, bytes32[] calldata proof)
         external
         view
         returns (bool)
     {
+        if (!_isActive(tokenId)) return false;
         Types.Grant storage g = _grants[tokenId];
-        if (g.status == Types.GrantStatus.None) return false;
         if (g.workId != 0) return g.workId == workId;
         return MerkleProof.verifyCalldata(proof, g.worksRoot, leafFor(workId));
     }
