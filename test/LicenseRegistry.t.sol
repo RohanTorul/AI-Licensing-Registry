@@ -146,6 +146,43 @@ contract LicenseRegistryTest is RegistryTestBase {
         assertEq(g.beneficiary, artist);
     }
 
+    // ------------------------------------------------------------------
+    // L2: locked() reflects current transferability
+    // ------------------------------------------------------------------
+
+    function test_lockedReflectsCurrentTransferability() public {
+        uint256 workId = _registerVerifiedWork();
+
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
+        p.transferable = true;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 activeTransferable = licenseRegistry.totalGrants();
+        assertFalse(licenseRegistry.locked(activeTransferable));
+
+        // future-dated transferable grant is locked until its window opens
+        uint64 nowTs = uint64(block.timestamp);
+        p.validFrom = nowTs + 100;
+        p.validTo = nowTs + 200;
+        p.deedHash = keccak256("future-deed");
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 futureTransferable = licenseRegistry.totalGrants();
+        assertTrue(licenseRegistry.locked(futureTransferable)); // not active yet
+
+        vm.warp(nowTs + 100);
+        assertFalse(licenseRegistry.locked(futureTransferable)); // active window
+
+        vm.warp(nowTs + 201);
+        assertTrue(licenseRegistry.locked(futureTransferable)); // expired -> not transferable
+
+        // revoked transferable grant reports locked
+        vm.prank(artist);
+        licenseRegistry.revoke(activeTransferable);
+        assertTrue(licenseRegistry.locked(activeTransferable));
+    }
+
     function test_exclusiveGrantsConflictUntilRevoked() public {
         uint256 workId = _registerVerifiedWork();
         LicenseRegistry.GrantParams memory p = _grantParams();

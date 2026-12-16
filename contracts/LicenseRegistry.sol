@@ -478,9 +478,12 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     // EIP-5192: soulbound / locked
     // ---------------------------------------------------------------------
 
+    /// @notice True whenever the grant is currently non-transferable: either the
+    ///         token is permanently soulbound, or the grant is not currently active.
+    /// @dev    EIP-5192 semantics: `locked == true` if and only if it cannot be transferred.
     function locked(uint256 tokenId) external view returns (bool) {
         _requireOwned(tokenId);
-        return !_grants[tokenId].transferable;
+        return !(_grants[tokenId].transferable && _isActive(tokenId));
     }
 
     // ---------------------------------------------------------------------
