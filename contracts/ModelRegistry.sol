@@ -35,6 +35,7 @@ contract ModelRegistry is AccessControl {
     event LicensesCleared(uint256 indexed manifestId);
     event LicenseUndeclared(uint256 indexed manifestId, uint256 indexed licenseTokenId);
     event CoverageAttested(uint256 indexed manifestId, bytes32 attestationUid);
+    event CoverageCleared(uint256 indexed manifestId);
 
     struct Manifest {
         address operator;
@@ -93,7 +94,10 @@ contract ModelRegistry is AccessControl {
         m.manifestURI = manifestURI;
         // A material manifest change invalidates any previous coverage opinion AND
         // the license declarations it covered; the operator must re-declare.
-        m.coverageUid = bytes32(0);
+        if (m.coverageUid != bytes32(0)) {
+            m.coverageUid = bytes32(0);
+            emit CoverageCleared(manifestId);
+        }
         _clearLicenses(manifestId);
         emit ManifestUpdated(manifestId, manifestHash, manifestURI);
     }
@@ -128,6 +132,11 @@ contract ModelRegistry is AccessControl {
             _linkedLicenses[manifestId].push(tokenId);
             emit LicenseDeclared(manifestId, tokenId);
         }
+        // Changing the declared set invalidates any existing coverage opinion.
+        if (m.coverageUid != bytes32(0)) {
+            m.coverageUid = bytes32(0);
+            emit CoverageCleared(manifestId);
+        }
     }
 
     /// @notice Withdraw a previously declared license token from a manifest.
@@ -152,6 +161,7 @@ contract ModelRegistry is AccessControl {
         _isLinked[manifestId][licenseTokenId] = false;
         if (m.coverageUid != bytes32(0)) {
             m.coverageUid = bytes32(0);
+            emit CoverageCleared(manifestId);
         }
         emit LicenseUndeclared(manifestId, licenseTokenId);
     }
@@ -187,7 +197,7 @@ contract ModelRegistry is AccessControl {
     function clearCoverage(uint256 manifestId) external onlyRole(AUDITOR_ROLE) {
         Manifest storage m = _manifest(manifestId);
         m.coverageUid = bytes32(0);
-        emit CoverageAttested(manifestId, bytes32(0));
+        emit CoverageCleared(manifestId);
     }
 
     // ---------------------------------------------------------------------
