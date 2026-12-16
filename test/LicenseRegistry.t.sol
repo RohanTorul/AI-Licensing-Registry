@@ -261,7 +261,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         assertTrue(licenseRegistry.wasValidAt(tokenId, nowTs + 1e9));
 
         vm.prank(artist);
-        licenseRegistry.supersede(tokenId);
+        licenseRegistry.supersede(tokenId, successor);
 
         assertFalse(licenseRegistry.wasValidAt(tokenId, nowTs + 1e9));
         assertFalse(licenseRegistry.wasValidAt(tokenId, uint64(block.timestamp)));
@@ -357,17 +357,69 @@ contract LicenseRegistryTest is RegistryTestBase {
     }
 
     function test_supersedeMarksGrantReplaced() public {
-        (, uint256 tokenId) = _issueSimpleGrant();
-
-        vm.expectEmit(true, true, false, true, address(licenseRegistry));
-        emit GrantSuperseded(tokenId, artist);
+        (uint256 workId, uint256 tokenId) = _issueSimpleGrant();
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
         vm.prank(artist);
-        licenseRegistry.supersede(tokenId);
+        licenseRegistry.grant(p);
+        uint256 successor = licenseRegistry.totalGrants();
 
+        vm.expectEmit(true, true, true, true, address(licenseRegistry));
+        emit GrantSuperseded(tokenId, artist, successor);
+        vm.prank(artist);
+        licenseRegistry.supersede(tokenId, successor);
+
+        Types.Grant memory g = licenseRegistry.grantOf(tokenId);
+        assertEq(uint256(g.status), uint256(Types.GrantStatus.Superseded));
+        assertEq(g.supersededBy, successor);
+    }
+
+    function test_supersedeRejectsInvalidSuccessor() public {
+        (uint256 workId, uint256 tokenId) = _issueSimpleGrant();
+
+        // zero and self successor
+        vm.prank(artist);
+        vm.expectRevert(
+            abi.encodeWithSelector(LicenseRegistry.InvalidSuccessor.selector, tokenId, 0)
+        );
+        licenseRegistry.supersede(tokenId, 0);
+
+        vm.prank(artist);
+        vm.expectRevert(
+            abi.encodeWithSelector(LicenseRegistry.InvalidSuccessor.selector, tokenId, tokenId)
+        );
+        licenseRegistry.supersede(tokenId, tokenId);
+
+        // unknown successor
+        vm.prank(artist);
+        vm.expectRevert(
+            abi.encodeWithSelector(LicenseRegistry.InvalidSuccessor.selector, tokenId, 999)
+        );
+        licenseRegistry.supersede(tokenId, 999);
+
+        // successor owned by a different grantor (another artist's verified work)
+        uint256 otherWorkId = _registerVerifiedWork(other, "work-other");
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = otherWorkId;
+        p.holder = other;
+        vm.prank(other);
+        licenseRegistry.grant(p);
+        uint256 otherGrant = licenseRegistry.totalGrants();
+
+        vm.prank(artist);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LicenseRegistry.InvalidSuccessor.selector, tokenId, otherGrant
+            )
+        );
+        licenseRegistry.supersede(tokenId, otherGrant);
+
+        // original grant is still Active after all rejected attempts
         assertEq(
             uint256(licenseRegistry.grantOf(tokenId).status),
-            uint256(Types.GrantStatus.Superseded)
+            uint256(Types.GrantStatus.Active)
         );
+        assertEq(licenseRegistry.grantOf(tokenId).supersededBy, 0);
     }
 
     // ------------------------------------------------------------------

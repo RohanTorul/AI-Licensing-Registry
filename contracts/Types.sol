@@ -56,6 +56,7 @@ library Types {
         bool transferable;
         bool exclusive;
         GrantStatus status;
+        uint256 supersededBy; // successor token id when status == Superseded
     }
 
     /// @dev A standing offer to license a work on fixed terms. Anyone can accept

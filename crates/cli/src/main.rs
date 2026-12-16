@@ -42,6 +42,7 @@ sol! {
         bool transferable;
         bool exclusive;
         uint8 status;
+        uint256 supersededBy;
     }
 
     struct Offer {
@@ -376,6 +377,14 @@ async fn show_grant(
             "(perpetual)".to_string()
         } else {
             g.validTo.to_string()
+        },
+    );
+    line(
+        "supersededBy",
+        if g.supersededBy.is_zero() {
+            "(none)".to_string()
+        } else {
+            g.supersededBy.to_string()
         },
     );
     line("mintedAt", g.mintedAt);

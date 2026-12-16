@@ -50,7 +50,9 @@ abstract contract RegistryTestBase is Test {
     );
     event GrantTransferred(uint256 indexed tokenId, address indexed from, address indexed to);
     event GrantRevoked(uint256 indexed tokenId, address indexed by);
-    event GrantSuperseded(uint256 indexed tokenId, address indexed by);
+    event GrantSuperseded(
+        uint256 indexed tokenId, address indexed by, uint256 indexed supersededBy
+    );
     event GrantAdjudicated(uint256 indexed tokenId, bool voided, address indexed arbiter);
 
     event OfferCreated(
