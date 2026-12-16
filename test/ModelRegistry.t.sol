@@ -90,6 +90,58 @@ contract ModelRegistryTest is RegistryTestBase {
     }
 
     event LicenseUndeclared(uint256 indexed manifestId, uint256 indexed licenseTokenId);
+    event CoverageCleared(uint256 indexed manifestId);
+
+    // ------------------------------------------------------------------
+    // M7: clearing coverage has its own event
+    // ------------------------------------------------------------------
+
+    function test_clearCoverageEmitsDistinctEvent() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        uint256 manifestId = _publishByLab();
+        vm.prank(lab);
+        modelRegistry.declareLicenses(manifestId, _one(tokenId));
+
+        vm.prank(auditor);
+        modelRegistry.attestCoverage(manifestId, keccak256("cov"));
+        assertEq(modelRegistry.getManifest(manifestId).coverageUid, keccak256("cov"));
+
+        vm.expectEmit(true, false, false, true, address(modelRegistry));
+        emit CoverageCleared(manifestId);
+        vm.prank(auditor);
+        modelRegistry.clearCoverage(manifestId);
+        assertEq(modelRegistry.getManifest(manifestId).coverageUid, bytes32(0));
+
+        // update also signals the cleared opinion explicitly
+        vm.prank(auditor);
+        modelRegistry.attestCoverage(manifestId, keccak256("cov-2"));
+        vm.expectEmit(true, false, false, true, address(modelRegistry));
+        emit CoverageCleared(manifestId);
+        vm.prank(lab);
+        modelRegistry.update(manifestId, keccak256("manifest-2"), "ipfs://m2");
+    }
+
+    function test_addingDeclarationInvalidatesExistingCoverage() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        uint256 workId2 = _registerVerifiedWork(artist, "work-extra");
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId2;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 tokenId2 = licenseRegistry.totalGrants();
+
+        uint256 manifestId = _publishByLab();
+        vm.prank(lab);
+        modelRegistry.declareLicenses(manifestId, _one(tokenId));
+        vm.prank(auditor);
+        modelRegistry.attestCoverage(manifestId, keccak256("cov"));
+
+        vm.expectEmit(true, false, false, true, address(modelRegistry));
+        emit CoverageCleared(manifestId);
+        vm.prank(lab);
+        modelRegistry.declareLicenses(manifestId, _one(tokenId2));
+        assertEq(modelRegistry.getManifest(manifestId).coverageUid, bytes32(0));
+    }
 
     // ------------------------------------------------------------------
     // M6: inactive manifests reject mutation/attestation; empty cannot be attested
