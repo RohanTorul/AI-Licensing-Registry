@@ -316,6 +316,9 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         );
         o.acceptedGrantTokenId = tokenId;
 
+        // `price` is the agreed offer price. When the acceptor is also the beneficiary
+        // the self-payment is a no-op and no tokens move, so indexers must not treat
+        // this field as a transfer amount in that case.
         // acceptOffer is nonReentrant and all state effects precede external calls; the
         // event is emitted last so it can include the minted tokenId (audit M2).
         // forge-lint: disable-next-line(reentrancy-events)
