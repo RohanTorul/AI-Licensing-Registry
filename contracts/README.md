@@ -43,7 +43,7 @@ Four registries implementing the protocol described in [`../README.md`](../READM
 
 ```bash
 forge build                                     # compile contracts (Foundry)
-forge test                                      # 97 Foundry tests (unit, fuzz, invariants, demo)
+forge test                                      # full Foundry suite (unit, fuzz, invariants, demo)
 forge test --match-test test_EndToEndDemo -vv   # annotated end-to-end demo
 cargo test --workspace                          # Rust encoding + CLI tests
 ```

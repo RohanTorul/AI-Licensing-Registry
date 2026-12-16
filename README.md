@@ -95,9 +95,9 @@ cd <repo>
 # already cloned without --recursive? run: git submodule update --init --recursive
 
 forge build                          # compile contracts
-forge test                           # 97 Foundry tests (unit, fuzz, invariants, demo)
+forge test                           # full Foundry suite (unit, fuzz, invariants, demo)
 forge test --match-test test_EndToEndDemo -vv   # annotated end-to-end demo
-cargo test --workspace               # Rust: encoding (16) + CLI (5) tests, incl. ABI-drift check (run forge build first)
+cargo test --workspace               # Rust encoding + CLI tests, incl. ABI-drift check (run forge build first)
 cargo build --release                # builds target/release/registry-cli
 ```
 
