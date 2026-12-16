@@ -13,6 +13,10 @@ import {Time} from "./libraries/Time.sol";
 contract ModelRegistry is AccessControl {
     bytes32 public constant AUDITOR_ROLE = keccak256("AUDITOR_ROLE");
 
+    /// @notice Upper bound on declared licences per manifest so the validation /
+    ///         coverage / cleanup loops are always bounded in gas.
+    uint256 public constant MAX_DECLARED_LICENSES = 64;
+
     error ZeroHash();
     error ZeroAddress();
     error UnknownManifest(uint256 manifestId);
@@ -23,6 +27,7 @@ contract ModelRegistry is AccessControl {
     error DeclarationNotLive(uint256 manifestId, uint256 licenseTokenId);
     error ManifestInactive(uint256 manifestId);
     error NoLicensesDeclared(uint256 manifestId);
+    error TooManyDeclaredLicenses(uint256 requested, uint256 maximum);
 
     event ManifestPublished(
         uint256 indexed manifestId, address indexed operator, bytes32 manifestHash, string manifestURI
@@ -112,6 +117,11 @@ contract ModelRegistry is AccessControl {
         Manifest storage m = _manifest(manifestId);
         if (msg.sender != m.operator) revert NotOperator(manifestId, msg.sender);
         if (!m.active) revert ManifestInactive(manifestId);
+
+        uint256 newLength = _linkedLicenses[manifestId].length + licenseTokenIds.length;
+        if (newLength > MAX_DECLARED_LICENSES) {
+            revert TooManyDeclaredLicenses(newLength, MAX_DECLARED_LICENSES);
+        }
 
         for (uint256 i = 0; i < licenseTokenIds.length; ++i) {
             uint256 tokenId = licenseTokenIds[i];
