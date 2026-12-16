@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
+import {LicenseRegistry} from "./LicenseRegistry.sol";
+
+/// @title ModelRegistry
+/// @notice A model operator publishes a manifest (hash of signed canonical JSON
+///         describing the model and its declared licenses) and declares which
+///         license tokens it holds. An auditor attests coverage off-chain and
+///         anchors the attestation UID here.
+contract ModelRegistry is AccessControl {
+    bytes32 public constant AUDITOR_ROLE = keccak256("AUDITOR_ROLE");
+
+    error ZeroHash();
+    error ZeroAddress();
+    error UnknownManifest(uint256 manifestId);
+    error NotOperator(uint256 manifestId, address caller);
+    error LicenseNotHeld(uint256 licenseTokenId, address caller);
+    error AlreadyDeclared(uint256 manifestId, uint256 licenseTokenId);
+
+    event ManifestPublished(
+        uint256 indexed manifestId,
+        address indexed operator,
+        bytes32 manifestHash,
+        string manifestURI
+    );
+    event ManifestUpdated(uint256 indexed manifestId, bytes32 manifestHash, string manifestURI);
+    event ManifestDeactivated(uint256 indexed manifestId);
+    event LicenseDeclared(uint256 indexed manifestId, uint256 indexed licenseTokenId);
+    event CoverageAttested(uint256 indexed manifestId, bytes32 attestationUid);
+
+    struct Manifest {
+        address operator;
+        bytes32 manifestHash;
+        string manifestURI;
+        bytes32 coverageUid; // EAS attestation from the auditor
+        uint64 publishedAt;
+        bool active;
+    }
+
+    LicenseRegistry public immutable licenseRegistry;
+
+    uint256 private _nextId;
+    mapping(uint256 => Manifest) private _manifests;
+    mapping(uint256 => uint256[]) private _linkedLicenses;
+    mapping(uint256 => mapping(uint256 => bool)) private _isLinked;
+
+    constructor(address admin, LicenseRegistry licenseRegistry_) {
+        licenseRegistry = licenseRegistry_;
+        _grantRole(DEFAULT_ADMIN_ROLE, admin);
+        _grantRole(AUDITOR_ROLE, admin);
+    }
+
+    // ---------------------------------------------------------------------
+    // Operator actions
+    // ---------------------------------------------------------------------
+
+    function publish(bytes32 manifestHash, string calldata manifestURI)
+        external
+        returns (uint256 manifestId)
+    {
+        if (manifestHash == bytes32(0)) revert ZeroHash();
+
+        manifestId = ++_nextId;
+        _manifests[manifestId] = Manifest({
+            operator: msg.sender,
+            manifestHash: manifestHash,
+            manifestURI: manifestURI,
+            coverageUid: bytes32(0),
+            publishedAt: uint64(block.timestamp),
+            active: true
+        });
+
+        emit ManifestPublished(manifestId, msg.sender, manifestHash, manifestURI);
+    }
+
+    function update(uint256 manifestId, bytes32 manifestHash, string calldata manifestURI)
+        external
+    {
+        Manifest storage m = _manifest(manifestId);
+        if (msg.sender != m.operator) revert NotOperator(manifestId, msg.sender);
+        if (manifestHash == bytes32(0)) revert ZeroHash();
+
+        m.manifestHash = manifestHash;
+        m.manifestURI = manifestURI;
+        // A material manifest change invalidates any previous coverage opinion.
+        m.coverageUid = bytes32(0);
+        emit ManifestUpdated(manifestId, manifestHash, manifestURI);
+    }
+
+    function deactivate(uint256 manifestId) external {
+        Manifest storage m = _manifest(manifestId);
+        if (msg.sender != m.operator) revert NotOperator(manifestId, msg.sender);
+        m.active = false;
+        emit ManifestDeactivated(manifestId);
+    }
+
+    /// @notice Declare license tokens the operator currently holds or rents.
+    /// @dev    Validates live holders at declaration time. Coverage is later
+    ///         attested by the auditor after off-chain dataset review.
+    function declareLicenses(uint256 manifestId, uint256[] calldata licenseTokenIds)
+        external
+    {
+        Manifest storage m = _manifest(manifestId);
+        if (msg.sender != m.operator) revert NotOperator(manifestId, msg.sender);
+
+        for (uint256 i = 0; i < licenseTokenIds.length; ++i) {
+            uint256 tokenId = licenseTokenIds[i];
+            if (_isLinked[manifestId][tokenId]) {
+                revert AlreadyDeclared(manifestId, tokenId);
+            }
+            if (!licenseRegistry.isAuthorizedUser(tokenId, msg.sender)) {
+                revert LicenseNotHeld(tokenId, msg.sender);
+            }
+            _isLinked[manifestId][tokenId] = true;
+            _linkedLicenses[manifestId].push(tokenId);
+            emit LicenseDeclared(manifestId, tokenId);
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Auditor actions
+    // ---------------------------------------------------------------------
+
+    /// @notice Anchor the off-chain `LicenseCoverage` attestation for a manifest.
+    function attestCoverage(uint256 manifestId, bytes32 attestationUid)
+        external
+        onlyRole(AUDITOR_ROLE)
+    {
+        Manifest storage m = _manifest(manifestId);
+        if (attestationUid == bytes32(0)) revert ZeroHash();
+        m.coverageUid = attestationUid;
+        emit CoverageAttested(manifestId, attestationUid);
+    }
+
+    /// @notice Revoke coverage (mapped to revoking the off-chain attestation too).
+    function clearCoverage(uint256 manifestId) external onlyRole(AUDITOR_ROLE) {
+        Manifest storage m = _manifest(manifestId);
+        m.coverageUid = bytes32(0);
+        emit CoverageAttested(manifestId, bytes32(0));
+    }
+
+    // ---------------------------------------------------------------------
+    // Views
+    // ---------------------------------------------------------------------
+
+    function getManifest(uint256 manifestId) external view returns (Manifest memory) {
+        return _manifest(manifestId);
+    }
+
+    function linkedLicenses(uint256 manifestId) external view returns (uint256[] memory) {
+        _manifest(manifestId);
+        return _linkedLicenses[manifestId];
+    }
+
+    function totalManifests() external view returns (uint256) {
+        return _nextId;
+    }
+
+    function _manifest(uint256 manifestId) private view returns (Manifest storage) {
+        if (manifestId == 0 || manifestId > _nextId) revert UnknownManifest(manifestId);
+        return _manifests[manifestId];
+    }
+}

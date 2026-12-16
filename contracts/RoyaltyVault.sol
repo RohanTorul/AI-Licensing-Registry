@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {Types} from "./Types.sol";
+import {LicenseRegistry} from "./LicenseRegistry.sol";
+
+/// @title RoyaltyVault
+/// @notice Settles metered usage payments against a license token.
+/// @dev    100% of each payment accrues to the grant's `beneficiary`; there is
+///         no protocol fee, no admin and no upgrade path. Optional third parties
+///         (collectives, guilds, auditors) can be set as `beneficiary` when the
+///         grant is issued.
+///
+///         The ledger records the entitlement; a payment processor may off-ramp
+///         the same events to fiat instead of forcing artists on-chain.
+contract RoyaltyVault is ReentrancyGuard {
+    using SafeERC20 for IERC20;
+
+    error ZeroAmount();
+    error ZeroAddress();
+    error InvalidPeriod();
+    error UnknownLicense(uint256 tokenId);
+    error NothingToWithdraw();
+
+    event UsagePaid(
+        uint256 indexed licenseTokenId,
+        address indexed payer,
+        address indexed beneficiary,
+        uint256 amount,
+        uint64 periodStart,
+        uint64 periodEnd,
+        uint256 units,
+        bytes32 reportHash
+    );
+    event Withdrawn(address indexed account, uint256 amount);
+
+    IERC20 public immutable paymentToken;
+    LicenseRegistry public immutable licenseRegistry;
+
+    mapping(address => uint256) public accrued;
+    mapping(uint256 => uint256) public totalPaid;
+    mapping(uint256 => uint256) public totalUnits;
+    mapping(uint256 => uint256) public reportCount;
+
+    constructor(IERC20 paymentToken_, LicenseRegistry licenseRegistry_) {
+        if (address(paymentToken_) == address(0)) revert ZeroAddress();
+        if (address(licenseRegistry_) == address(0)) revert ZeroAddress();
+        paymentToken = paymentToken_;
+        licenseRegistry = licenseRegistry_;
+    }
+
+    /// @notice Pay for metered usage under a license, with a report commitment.
+    /// @param licenseTokenId license token the usage is attributed to
+    /// @param amount total payment in `paymentToken` base units
+    /// @param periodStart inclusive period start (unix seconds)
+    /// @param periodEnd exclusive period end (unix seconds)
+    /// @param units metered usage (e.g. characters, minutes, model calls)
+    /// @param reportHash keccak256 of the signed usage report JSON
+    function payLicense(
+        uint256 licenseTokenId,
+        uint256 amount,
+        uint64 periodStart,
+        uint64 periodEnd,
+        uint256 units,
+        bytes32 reportHash
+    ) external nonReentrant {
+        if (amount == 0) revert ZeroAmount();
+        if (periodEnd <= periodStart) revert InvalidPeriod();
+
+        Types.Grant memory g = licenseRegistry.grantOf(licenseTokenId);
+        if (g.status == Types.GrantStatus.None) revert UnknownLicense(licenseTokenId);
+
+        paymentToken.safeTransferFrom(msg.sender, address(this), amount);
+
+        accrued[g.beneficiary] += amount;
+        totalPaid[licenseTokenId] += amount;
+        totalUnits[licenseTokenId] += units;
+        reportCount[licenseTokenId] += 1;
+
+        emit UsagePaid(
+            licenseTokenId,
+            msg.sender,
+            g.beneficiary,
+            amount,
+            periodStart,
+            periodEnd,
+            units,
+            reportHash
+        );
+    }
+
+    function withdraw() external nonReentrant {
+        uint256 amount = accrued[msg.sender];
+        if (amount == 0) revert NothingToWithdraw();
+
+        accrued[msg.sender] = 0;
+        paymentToken.safeTransfer(msg.sender, amount);
+        emit Withdrawn(msg.sender, amount);
+    }
+}

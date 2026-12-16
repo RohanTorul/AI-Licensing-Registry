@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
+import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
+import {Types} from "./Types.sol";
+
+/// @title WorkRegistry
+/// @notice Permissionless claims over creative works, gated to `Verified` by an
+///         off-chain verifier attestation before any license can be issued.
+/// @dev    Work tokens are soulbound: a claim belongs to the claiming key.
+contract WorkRegistry is ERC721, AccessControl {
+    bytes32 public constant VERIFIER_ROLE = keccak256("VERIFIER_ROLE");
+    bytes32 public constant ARBITER_ROLE = keccak256("ARBITER_ROLE");
+
+    error ZeroHash();
+    error UnknownWork(uint256 workId);
+    error InvalidWorkStatus(uint256 workId, Types.WorkStatus status);
+    error WorkNotTransferable(uint256 tokenId);
+    error NotClaimant(uint256 workId, address caller);
+
+    event WorkClaimed(
+        uint256 indexed workId,
+        address indexed claimant,
+        bytes32 contentHash,
+        string metadataURI
+    );
+    event WorkMetadataUpdated(uint256 indexed workId, string metadataURI);
+    event WorkVerified(uint256 indexed workId, bytes32 attestationUid);
+    event WorkDisputed(uint256 indexed workId, address indexed by);
+    event WorkAdjudicated(uint256 indexed workId, bool voided, address indexed arbiter);
+
+    uint256 private _nextId;
+    mapping(uint256 => Types.Work) private _works;
+
+    constructor(address admin) ERC721("WorkClaim", "WORK") {
+        _grantRole(DEFAULT_ADMIN_ROLE, admin);
+        _grantRole(VERIFIER_ROLE, admin);
+        _grantRole(ARBITER_ROLE, admin);
+    }
+
+    // ---------------------------------------------------------------------
+    // Artist actions
+    // ---------------------------------------------------------------------
+
+    /// @notice Claim authorship of a work. Permissionless: anyone may file a claim,
+    ///         but only a verifier attestation makes it licensable.
+    function claimWork(bytes32 contentHash, string calldata metadataURI)
+        external
+        returns (uint256 workId)
+    {
+        if (contentHash == bytes32(0)) revert ZeroHash();
+
+        workId = ++_nextId;
+        _works[workId] = Types.Work({
+            claimant: msg.sender,
+            contentHash: contentHash,
+            metadataURI: metadataURI,
+            verificationUid: bytes32(0),
+            status: Types.WorkStatus.Claimed,
+            claimedAt: uint64(block.timestamp)
+        });
+
+        _safeMint(msg.sender, workId);
+        emit WorkClaimed(workId, msg.sender, contentHash, metadataURI);
+    }
+
+    /// @notice The claimant may update the metadata pointer while the claim is live.
+    function updateMetadata(uint256 workId, string calldata metadataURI) external {
+        Types.Work storage w = _work(workId);
+        if (msg.sender != w.claimant) revert NotClaimant(workId, msg.sender);
+        if (w.status == Types.WorkStatus.Voided) {
+            revert InvalidWorkStatus(workId, w.status);
+        }
+        w.metadataURI = metadataURI;
+        emit WorkMetadataUpdated(workId, metadataURI);
+    }
+
+    // ---------------------------------------------------------------------
+    // Verifier / arbiter actions
+    // ---------------------------------------------------------------------
+
+    /// @notice Attach a verifier attestation and mark the claim licensable.
+    function verifyWork(uint256 workId, bytes32 attestationUid)
+        external
+        onlyRole(VERIFIER_ROLE)
+    {
+        Types.Work storage w = _work(workId);
+        if (
+            w.status != Types.WorkStatus.Claimed &&
+            w.status != Types.WorkStatus.Disputed
+        ) revert InvalidWorkStatus(workId, w.status);
+
+        if (attestationUid == bytes32(0)) revert ZeroHash();
+        w.verificationUid = attestationUid;
+        w.status = Types.WorkStatus.Verified;
+        emit WorkVerified(workId, attestationUid);
+    }
+
+    /// @notice Flag a claim as contested (e.g. a rightsholder challenge was filed).
+    function disputeWork(uint256 workId) external onlyRole(VERIFIER_ROLE) {
+        Types.Work storage w = _work(workId);
+        if (
+            w.status != Types.WorkStatus.Claimed &&
+            w.status != Types.WorkStatus.Verified
+        ) revert InvalidWorkStatus(workId, w.status);
+
+        w.status = Types.WorkStatus.Disputed;
+        emit WorkDisputed(workId, msg.sender);
+    }
+
+    /// @notice Resolve a dispute. Arbiter can void the claim or reinstate it.
+    function adjudicate(uint256 workId, bool voidWork) external onlyRole(ARBITER_ROLE) {
+        Types.Work storage w = _work(workId);
+        if (w.status != Types.WorkStatus.Disputed) {
+            revert InvalidWorkStatus(workId, w.status);
+        }
+
+        w.status = voidWork ? Types.WorkStatus.Voided : Types.WorkStatus.Verified;
+        emit WorkAdjudicated(workId, voidWork, msg.sender);
+    }
+
+    // ---------------------------------------------------------------------
+    // Views
+    // ---------------------------------------------------------------------
+
+    function getWork(uint256 workId) external view returns (Types.Work memory) {
+        return _work(workId);
+    }
+
+    function claimantOf(uint256 workId) external view returns (address) {
+        if (_nextId < workId) revert UnknownWork(workId);
+        return _works[workId].claimant;
+    }
+
+    /// @notice Only `Verified` works may be licensed.
+    function isLicensable(uint256 workId) external view returns (bool) {
+        return _works[workId].status == Types.WorkStatus.Verified;
+    }
+
+    function exists(uint256 workId) external view returns (bool) {
+        return _nextId >= workId && workId != 0;
+    }
+
+    function totalClaims() external view returns (uint256) {
+        return _nextId;
+    }
+
+    // ---------------------------------------------------------------------
+    // Internals
+    // ---------------------------------------------------------------------
+
+    function _work(uint256 workId) private view returns (Types.Work storage) {
+        if (workId == 0 || workId > _nextId) revert UnknownWork(workId);
+        return _works[workId];
+    }
+
+    /// @dev Soulbound: transfers between non-zero addresses are rejected.
+    function _update(address to, uint256 tokenId, address auth)
+        internal
+        override
+        returns (address from)
+    {
+        from = super._update(to, tokenId, auth);
+        if (from != address(0) && to != address(0)) {
+            revert WorkNotTransferable(tokenId);
+        }
+    }
+
+    function supportsInterface(bytes4 interfaceId)
+        public
+        view
+        override(ERC721, AccessControl)
+        returns (bool)
+    {
+        return super.supportsInterface(interfaceId);
+    }
+}

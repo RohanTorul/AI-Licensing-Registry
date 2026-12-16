@@ -1,0 +1,28 @@
+{
+  "name": "open-ai-licensing-registry",
+  "version": "0.1.0",
+  "description": "Open-source, self-deployable registry for licensing creative works and voices to AI models — public evidence, no company, no token, no protocol fee.",
+  "main": "index.js",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "demo": "hardhat run scripts/demo.js",
+    "deploy": "hardhat run scripts/deploy.js",
+    "compile:solc": "node scripts/compile.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "@openzeppelin/contracts": "^5.0.2",
+    "solc": "^0.8.26"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-chai-matchers": "^2.0.8",
+    "@nomicfoundation/hardhat-ethers": "^3.0.8",
+    "chai": "^4.5.0",
+    "ethers": "^6.13.4",
+    "hardhat": "^2.22.17"
+  }
+}
