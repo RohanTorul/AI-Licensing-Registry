@@ -239,6 +239,43 @@ contract LicenseOffersTest is RegistryTestBase {
         licenseRegistry.acceptOffer(offerId);
     }
 
+    // ------------------------------------------------------------------
+    // H5: offers cannot sell an already-expired license window
+    // ------------------------------------------------------------------
+
+    function test_offerWithExpiredWindowRejectedAndAcceptAfterWindowReverts() public {
+        uint256 workId = _registerVerifiedWork();
+        uint64 nowTs = uint64(block.timestamp);
+        LicenseRegistry.OfferParams memory o = _offerParams();
+        o.workId = workId;
+
+        // publishing an already-expired license window fails
+        o.licenseValidFrom = nowTs - 100;
+        o.licenseValidTo = nowTs - 10;
+        vm.prank(artist);
+        vm.expectRevert(LicenseRegistry.InvalidWindow.selector);
+        licenseRegistry.createOffer(o);
+
+        // valid at creation, but acceptance happens after the licence expired
+        o.licenseValidFrom = nowTs;
+        o.licenseValidTo = nowTs + 100;
+        vm.prank(artist);
+        licenseRegistry.createOffer(o);
+        uint256 offerId = licenseRegistry.totalOffers();
+
+        vm.warp(nowTs + 200);
+        vm.prank(lab);
+        vm.expectRevert(LicenseRegistry.InvalidWindow.selector);
+        licenseRegistry.acceptOffer(offerId);
+
+        // the failed acceptance leaves the offer open and mints nothing
+        assertEq(
+            uint256(licenseRegistry.offerOf(offerId).status),
+            uint256(Types.OfferStatus.Open)
+        );
+        assertEq(licenseRegistry.totalGrants(), 0);
+    }
+
     function test_supportsCollectiveMerkleRootOffers() public {
         bytes32 root = keccak256("collective-root");
         _registerVerifiedRoot(root);
