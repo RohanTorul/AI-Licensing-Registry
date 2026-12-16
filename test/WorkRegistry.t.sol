@@ -89,6 +89,24 @@ contract WorkRegistryTest is RegistryTestBase {
     }
 
     // ------------------------------------------------------------------
+    // M8: unknown work views revert instead of silently returning defaults
+    // ------------------------------------------------------------------
+
+    function test_unknownWorkViewsRevert() public {
+        vm.expectRevert(abi.encodeWithSelector(WorkRegistry.UnknownWork.selector, 0));
+        workRegistry.claimantOf(0);
+        vm.expectRevert(abi.encodeWithSelector(WorkRegistry.UnknownWork.selector, 0));
+        workRegistry.isLicensable(0);
+        vm.expectRevert(abi.encodeWithSelector(WorkRegistry.UnknownWork.selector, 999));
+        workRegistry.claimantOf(999);
+        vm.expectRevert(abi.encodeWithSelector(WorkRegistry.UnknownWork.selector, 999));
+        workRegistry.isLicensable(999);
+
+        assertFalse(workRegistry.exists(0));
+        assertFalse(workRegistry.exists(999));
+    }
+
+    // ------------------------------------------------------------------
     // C5: a verifier cannot silently overturn an arbiter dispute
     // ------------------------------------------------------------------
 
