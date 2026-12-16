@@ -16,6 +16,11 @@ import {LicenseRegistry} from "./LicenseRegistry.sol";
 ///
 ///         The ledger records the entitlement; a payment processor may off-ramp
 ///         the same events to fiat instead of forcing artists on-chain.
+///
+///         Beneficiaries receive accrued funds via `withdraw()` or `withdrawTo(to)`.
+///         There is deliberately no admin rescue function: ERC-20 tokens sent directly
+///         to this contract (not through `payLicense`) cannot be recovered, so grant
+///         beneficiaries must be addresses/contracts able to call withdraw/withdrawTo.
 contract RoyaltyVault is ReentrancyGuard {
     using SafeERC20 for IERC20;
 
@@ -42,6 +47,7 @@ contract RoyaltyVault is ReentrancyGuard {
         bytes32 reportHash
     );
     event Withdrawn(address indexed account, uint256 amount);
+    event WithdrawnTo(address indexed account, address indexed to, uint256 amount);
 
     IERC20 public immutable paymentToken;
     LicenseRegistry public immutable licenseRegistry;
@@ -121,5 +127,16 @@ contract RoyaltyVault is ReentrancyGuard {
         accrued[msg.sender] = 0;
         paymentToken.safeTransfer(msg.sender, amount);
         emit Withdrawn(msg.sender, amount);
+    }
+
+    /// @notice Withdraw accrued funds to a different address (e.g. a treasury or multisig).
+    function withdrawTo(address to) external nonReentrant {
+        if (to == address(0)) revert ZeroAddress();
+        uint256 amount = accrued[msg.sender];
+        if (amount == 0) revert NothingToWithdraw();
+
+        accrued[msg.sender] = 0;
+        paymentToken.safeTransfer(to, amount);
+        emit WithdrawnTo(msg.sender, to, amount);
     }
 }
