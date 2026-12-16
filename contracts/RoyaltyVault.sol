@@ -32,6 +32,7 @@ contract RoyaltyVault is ReentrancyGuard {
     error LicenseNotActive(uint256 tokenId);
     error NotAuthorizedPayer(uint256 tokenId, address caller);
     error PeriodOutsideGrant(uint256 tokenId);
+    error SourceNotVerifiedAtPeriod(uint256 tokenId);
     error ZeroUnits();
     error ZeroReportHash();
     error FuturePeriod();
@@ -91,15 +92,24 @@ contract RoyaltyVault is ReentrancyGuard {
 
         Types.Grant memory g = licenseRegistry.grantOf(licenseTokenId);
         if (g.status == Types.GrantStatus.None) revert UnknownLicense(licenseTokenId);
-        // Only currently active grants can settle royalties (revoked, disputed, voided,
-        // expired, or work-voided grants are rejected).
-        if (!licenseRegistry.isActive(licenseTokenId)) revert LicenseNotActive(licenseTokenId);
-        // Only the current holder or an active renter can settle usage.
-        if (!licenseRegistry.isAuthorizedUser(licenseTokenId, msg.sender)) {
-            revert NotAuthorizedPayer(licenseTokenId, msg.sender);
-        }
+        // Voided grants are treated as never valid. Other terminated/expired grants may
+        // still settle usage accrued inside their validity window (arrears invoicing).
+        if (g.status == Types.GrantStatus.Voided) revert LicenseNotActive(licenseTokenId);
         if (periodStart < g.validFrom || (g.validTo != 0 && periodEnd > g.validTo)) {
             revert PeriodOutsideGrant(licenseTokenId);
+        }
+        // A grant terminated at or before the period start could not license that usage.
+        if (g.revokedAt != 0 && g.revokedAt <= periodStart) {
+            revert LicenseNotActive(licenseTokenId);
+        }
+        // The current holder, or a recorded renter whose rental covered the whole period,
+        // may settle. Renters can still pay in arrears after the rental expires.
+        if (!licenseRegistry.wasAuthorizedUserFor(licenseTokenId, msg.sender, periodStart, periodEnd)) {
+            revert NotAuthorizedPayer(licenseTokenId, msg.sender);
+        }
+        // The source work/root must have been Verified at the period start.
+        if (!licenseRegistry.wasLicensedAt(licenseTokenId, periodStart)) {
+            revert SourceNotVerifiedAtPeriod(licenseTokenId);
         }
 
         // Credit the amount actually received, so transfer-fee tokens cannot over-count.

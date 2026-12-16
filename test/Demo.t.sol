@@ -21,6 +21,8 @@ contract DemoTest is RegistryTestBase {
         _stepDeploy();
         uint256 workId = _step1Claim();
         _step2Verify(workId);
+        // advance one month so the demo can settle a full metered period in arrears
+        vm.warp(_nowTs() + 30 days);
         uint256 offerId = _step3Offer(workId);
         uint256 tokenId = _step4Accept(offerId);
         uint256 manifestId = _step5Manifest(tokenId);

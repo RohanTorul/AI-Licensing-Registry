@@ -114,64 +114,70 @@ contract RoyaltyVaultTest is RegistryTestBase {
     // H1: only active grants settle, and only inside the grant window
     // ------------------------------------------------------------------
 
-    function test_rejectsInactiveGrants() public {
-        (, uint256 revokedToken) = _issueSimpleGrant();
-        vm.prank(artist);
-        licenseRegistry.revoke(revokedToken);
+    function test_rejectsVoidedAndTerminatedBeforePeriod() public {
         _fundLab(1_000);
+
+        // voided grant is never settleable
+        (, uint256 voidedToken) = _issueSimpleGrant();
+        vm.prank(arbiter);
+        licenseRegistry.voidGrant(voidedToken);
         vm.warp(T0 + 10);
         vm.prank(lab);
-        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.LicenseNotActive.selector, revokedToken));
-        vault.payLicense(revokedToken, 100, T0 + 1, T0 + 5, 10, keccak256("r"));
+        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.LicenseNotActive.selector, voidedToken));
+        vault.payLicense(voidedToken, 100, T0 + 1, T0 + 5, 10, keccak256("r"));
 
-        // disputed grant
-        uint256 workId2 = _registerVerifiedWork(artist, "work-2");
+        // revoked grant: a period starting at/after revocation is rejected
+        uint256 workId2 = _registerVerifiedWork(artist, "work-r3-revoked");
         LicenseRegistry.GrantParams memory p = _grantParams();
         p.workId = workId2;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 revokedToken = licenseRegistry.totalGrants();
+        vm.warp(T0 + 20);
+        vm.prank(artist);
+        licenseRegistry.revoke(revokedToken);
+        vm.warp(T0 + 30);
+        vm.prank(lab);
+        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.LicenseNotActive.selector, revokedToken));
+        vault.payLicense(revokedToken, 100, T0 + 21, T0 + 25, 10, keccak256("r"));
+
+        // disputed grant: a period starting at/after the dispute is rejected
+        uint256 workId3 = _registerVerifiedWork(artist, "work-r3-disputed");
+        p = _grantParams();
+        p.workId = workId3;
         vm.prank(artist);
         licenseRegistry.grant(p);
         uint256 disputedToken = licenseRegistry.totalGrants();
         vm.prank(disputer);
         licenseRegistry.dispute(disputedToken);
+        vm.warp(T0 + 40);
         vm.prank(lab);
         vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.LicenseNotActive.selector, disputedToken));
-        vault.payLicense(disputedToken, 100, T0 + 1, T0 + 5, 10, keccak256("r"));
+        vault.payLicense(disputedToken, 100, T0 + 31, T0 + 35, 10, keccak256("r"));
 
-        // work voided after grant
-        uint256 workId3 = _registerVerifiedWork(artist, "work-3");
-        p = _grantParams();
-        p.workId = workId3;
-        vm.prank(artist);
-        licenseRegistry.grant(p);
-        uint256 voidedToken = licenseRegistry.totalGrants();
-        vm.prank(verifier);
-        workRegistry.disputeWork(workId3);
-        vm.prank(arbiter);
-        workRegistry.adjudicate(workId3, true);
-        vm.prank(lab);
-        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.LicenseNotActive.selector, voidedToken));
-        vault.payLicense(voidedToken, 100, T0 + 1, T0 + 5, 10, keccak256("r"));
-
-        // expired grant
-        uint256 workId4 = _registerVerifiedWork(artist, "work-4");
+        // work voided before the period start cannot back a settlement
+        uint256 workId4 = _registerVerifiedWork(artist, "work-r3-void-work");
         p = _grantParams();
         p.workId = workId4;
-        p.validFrom = uint64(T0 + 10);
-        p.validTo = uint64(T0 + 20);
         vm.prank(artist);
         licenseRegistry.grant(p);
-        uint256 expiredToken = licenseRegistry.totalGrants();
-        vm.warp(T0 + 30);
+        uint256 workVoidedToken = licenseRegistry.totalGrants();
+        vm.warp(T0 + 50);
+        vm.prank(verifier);
+        workRegistry.disputeWork(workId4);
+        vm.prank(arbiter);
+        workRegistry.adjudicate(workId4, true);
+        vm.warp(T0 + 60);
         vm.prank(lab);
-        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.LicenseNotActive.selector, expiredToken));
-        vault.payLicense(expiredToken, 100, T0 + 11, T0 + 15, 10, keccak256("r"));
+        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.SourceNotVerifiedAtPeriod.selector, workVoidedToken));
+        vault.payLicense(workVoidedToken, 100, T0 + 51, T0 + 55, 10, keccak256("r"));
     }
 
     // ------------------------------------------------------------------
     // H2: payer authorization and report validation
     // ------------------------------------------------------------------
 
-    function test_onlyHolderOrActiveRenterCanPay() public {
+    function test_onlyHolderOrRenterCoveringPeriodCanPay() public {
         (, uint256 tokenId) = _issueSimpleGrant();
         vm.warp(T0 + 10);
         _fundLab(1_000);
@@ -183,20 +189,22 @@ contract RoyaltyVaultTest is RegistryTestBase {
         vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.NotAuthorizedPayer.selector, tokenId, other));
         vault.payLicense(tokenId, 100, T0 + 1, T0 + 5, 10, keccak256("r"));
 
-        // an active ERC-4907 renter is authorized
+        // renter starts at T0+10, expires at T0+100
         vm.prank(lab);
         licenseRegistry.setUser(tokenId, renter, uint64(T0 + 100));
         usdc.mint(renter, 1_000);
         _approveUsdc(renter, address(vault), 1_000);
+
+        // a period inside the rental window succeeds (even after rental expiry)
+        vm.warp(T0 + 150);
         vm.prank(renter);
-        vault.payLicense(tokenId, 100, T0 + 1, T0 + 5, 10, keccak256("r"));
+        vault.payLicense(tokenId, 100, T0 + 20, T0 + 80, 10, keccak256("r"));
         assertEq(vault.accrued(artist), 100);
 
-        // once the rental expires the renter can no longer pay
-        vm.warp(T0 + 200);
+        // a period not fully covered by the rental window is rejected
         vm.prank(renter);
         vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.NotAuthorizedPayer.selector, tokenId, renter));
-        vault.payLicense(tokenId, 100, T0 + 1, T0 + 5, 10, keccak256("r"));
+        vault.payLicense(tokenId, 100, T0 + 5, T0 + 15, 10, keccak256("r"));
     }
 
     function test_reportValidation() public {
@@ -217,6 +225,70 @@ contract RoyaltyVaultTest is RegistryTestBase {
         vm.prank(lab);
         vm.expectRevert(RoyaltyVault.FuturePeriod.selector);
         vault.payLicense(tokenId, 100, nowTs, nowTs + 1, 10, keccak256("r"));
+    }
+
+    // ------------------------------------------------------------------
+    // R3: in-arrears settlement for expired / terminated grants
+    // ------------------------------------------------------------------
+
+    function test_settlesInArrearsAfterLicenseExpiry() public {
+        uint64 start = _nowTs();
+        uint256 workId = _registerVerifiedWork();
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
+        p.validFrom = start;
+        p.validTo = start + 100;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 tokenId = licenseRegistry.totalGrants();
+        _fundLab(1_000);
+
+        vm.warp(start + 200);
+        assertFalse(licenseRegistry.isActive(tokenId));
+
+        vm.prank(lab);
+        vault.payLicense(tokenId, 100, start + 10, start + 90, 10, keccak256("arrears"));
+        assertEq(vault.accrued(artist), 100);
+    }
+
+    function test_revokedGrantSettlesPreTerminationUsage() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        _fundLab(1_000);
+        vm.warp(T0 + 10);
+        vm.prank(artist);
+        licenseRegistry.revoke(tokenId);
+        vm.warp(T0 + 20);
+
+        // usage before revocation settles
+        vm.prank(lab);
+        vault.payLicense(tokenId, 100, T0 + 1, T0 + 5, 10, keccak256("pre"));
+        assertEq(vault.accrued(artist), 100);
+
+        // usage starting at/after revocation does not
+        vm.prank(lab);
+        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.LicenseNotActive.selector, tokenId));
+        vault.payLicense(tokenId, 100, T0 + 10, T0 + 15, 10, keccak256("post"));
+    }
+
+    function test_workVoidedAfterPeriodStillSettlesPreVoidUsage() public {
+        (uint256 workId, uint256 tokenId) = _issueSimpleGrant();
+        _fundLab(1_000);
+        vm.warp(T0 + 10);
+        vm.prank(verifier);
+        workRegistry.disputeWork(workId);
+        vm.prank(arbiter);
+        workRegistry.adjudicate(workId, true);
+        vm.warp(T0 + 20);
+
+        // usage before the void settles
+        vm.prank(lab);
+        vault.payLicense(tokenId, 100, T0 + 1, T0 + 5, 10, keccak256("pre-void"));
+        assertEq(vault.accrued(artist), 100);
+
+        // usage after the void does not
+        vm.prank(lab);
+        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.SourceNotVerifiedAtPeriod.selector, tokenId));
+        vault.payLicense(tokenId, 100, T0 + 11, T0 + 15, 10, keccak256("post-void"));
     }
 
     // ------------------------------------------------------------------
