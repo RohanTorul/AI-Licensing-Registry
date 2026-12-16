@@ -99,6 +99,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     uint256 private _nextId;
     mapping(uint256 => Types.Grant) private _grants;
     mapping(uint256 => address) private _users;
+    mapping(uint256 => uint64) private _userSince;
     mapping(uint256 => uint64) private _userExpires;
     mapping(uint256 => uint256) private _exclusiveGrant; // workId => exclusive tokenId
     uint256 private _nextOfferId;
@@ -448,6 +449,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         if (user != address(0) && expires <= Time.nowTs()) revert InvalidExpiry();
 
         _users[tokenId] = user;
+        _userSince[tokenId] = user == address(0) ? 0 : Time.nowTs();
         _userExpires[tokenId] = expires;
         emit UpdateUser(tokenId, user, expires);
     }
@@ -462,6 +464,34 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
 
     function userExpires(uint256 tokenId) external view returns (uint256) {
         return _userExpires[tokenId];
+    }
+
+    /// @notice Raw rental record, retained after expiry so past renters can settle usage
+    ///         accrued during their rental (arrears invoicing).
+    function rentalOf(uint256 tokenId) external view returns (address user, uint64 since, uint64 expires) {
+        return (_users[tokenId], _userSince[tokenId], _userExpires[tokenId]);
+    }
+
+    /// @notice True if `who` may settle usage for the period [periodStart, periodEnd):
+    ///         the current holder, or a recorded renter whose rental window covered
+    ///         the entire period.
+    function wasAuthorizedUserFor(uint256 tokenId, address who, uint64 periodStart, uint64 periodEnd)
+        public
+        view
+        returns (bool)
+    {
+        if (_ownerOf(tokenId) == who) return true;
+        if (who == address(0) || _users[tokenId] != who) return false;
+        uint64 since = _userSince[tokenId];
+        return since != 0 && periodStart >= since && periodEnd <= _userExpires[tokenId];
+    }
+
+    /// @notice True if the grant's underlying work or collective root was Verified at `ts`.
+    function wasLicensedAt(uint256 tokenId, uint64 ts) external view returns (bool) {
+        Types.Grant storage g = _grants[tokenId];
+        if (g.status == Types.GrantStatus.None) return false;
+        if (g.workId != 0) return workRegistry.wasVerifiedAt(g.workId, ts);
+        return workRegistry.wasWorksRootVerifiedAt(g.worksRoot, ts);
     }
 
     // ---------------------------------------------------------------------
@@ -609,6 +639,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     function _clearUser(uint256 tokenId) private {
         if (_users[tokenId] != address(0) || _userExpires[tokenId] != 0) {
             delete _users[tokenId];
+            delete _userSince[tokenId];
             delete _userExpires[tokenId];
             emit UpdateUser(tokenId, address(0), 0);
         }
