@@ -454,13 +454,19 @@ mod tests {
 
     #[test]
     fn hash_domains_are_separated() {
-        // same payload, different roles -> different digests (and neither is raw keccak)
-        let payload = "same-payload";
-        let deed = deed_hash(payload);
-        assert_ne!(deed, hash_utf8(payload));
-        let as_scope = scope_hash(&json!(payload)).unwrap();
-        let as_manifest = manifest_hash(&json!(payload)).unwrap();
-        let as_report = report_hash(&json!(payload)).unwrap();
+        // Use byte-identical payloads: the canonical JSON of the string "same-payload"
+        // is `"same-payload"` (with quotes), so pass that exact text to deed_hash too.
+        let canonical_payload = "\"same-payload\"";
+        let deed = deed_hash(canonical_payload);
+        let as_scope = scope_hash(&json!("same-payload")).unwrap();
+        let as_manifest = manifest_hash(&json!("same-payload")).unwrap();
+        let as_report = report_hash(&json!("same-payload")).unwrap();
+
+        // Without domain prefixes these digests would all equal raw keccak256 of the payload.
+        assert_ne!(deed, hash_utf8(canonical_payload));
+        assert_ne!(as_scope, hash_utf8(canonical_payload));
+        assert_ne!(as_manifest, hash_utf8(canonical_payload));
+        assert_ne!(as_report, hash_utf8(canonical_payload));
         assert_ne!(deed, as_scope);
         assert_ne!(as_scope, as_manifest);
         assert_ne!(as_manifest, as_report);
