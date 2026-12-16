@@ -132,6 +132,17 @@ abstract contract RegistryTestBase is Test {
         return _registerVerifiedWork(artist, "work-1");
     }
 
+    function _registerVerifiedRoot(bytes32 root, address owner) internal {
+        vm.prank(owner);
+        workRegistry.registerWorksRoot(root, "ipfs://works-root");
+        vm.prank(verifier);
+        workRegistry.verifyWorksRoot(root, keccak256(abi.encode("root-att", root)));
+    }
+
+    function _registerVerifiedRoot(bytes32 root) internal {
+        _registerVerifiedRoot(root, artist);
+    }
+
     function _grantParams() internal view returns (LicenseRegistry.GrantParams memory p) {
         p = LicenseRegistry.GrantParams({
             workId: 0,

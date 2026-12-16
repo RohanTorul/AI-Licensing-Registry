@@ -87,4 +87,54 @@ contract WorkRegistryTest is RegistryTestBase {
         _expectUnauthorized(other, arbiterRole);
         workRegistry.adjudicate(workId, true);
     }
+
+    // ------------------------------------------------------------------
+    // C1: collective works roots lifecycle
+    // ------------------------------------------------------------------
+
+    function test_worksRootLifecycle() public {
+        bytes32 root = keccak256("root-1");
+
+        vm.prank(artist);
+        workRegistry.registerWorksRoot(root, "ipfs://root");
+        assertEq(workRegistry.worksRootOwner(root), artist);
+        assertFalse(workRegistry.isWorksRootLicensable(root));
+
+        // cannot register the same root twice
+        vm.prank(other);
+        vm.expectRevert(
+            abi.encodeWithSelector(WorkRegistry.WorksRootAlreadyRegistered.selector, root)
+        );
+        workRegistry.registerWorksRoot(root, "ipfs://other");
+
+        vm.prank(verifier);
+        workRegistry.verifyWorksRoot(root, keccak256("root-att"));
+        assertTrue(workRegistry.isWorksRootLicensable(root));
+
+        vm.prank(verifier);
+        workRegistry.disputeWorksRoot(root);
+        assertFalse(workRegistry.isWorksRootLicensable(root));
+
+        vm.prank(arbiter);
+        workRegistry.adjudicateWorksRoot(root, true);
+        assertFalse(workRegistry.isWorksRootLicensable(root));
+        assertEq(
+            uint256(workRegistry.getWorksRoot(root).status),
+            uint256(Types.WorkStatus.Voided)
+        );
+    }
+
+    function test_unverifiedWorksRootCannotBeReinstated() public {
+        bytes32 root = keccak256("root-unverified");
+        vm.prank(artist);
+        workRegistry.registerWorksRoot(root, "ipfs://root");
+        vm.prank(verifier);
+        workRegistry.disputeWorksRoot(root);
+
+        vm.prank(arbiter);
+        vm.expectRevert(
+            abi.encodeWithSelector(WorkRegistry.CannotReinstateUnverifiedWorksRoot.selector, root)
+        );
+        workRegistry.adjudicateWorksRoot(root, false);
+    }
 }

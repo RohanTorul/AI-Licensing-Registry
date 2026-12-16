@@ -32,6 +32,16 @@ library Types {
         uint64 claimedAt;
     }
 
+    /// @notice A collective (Merkle-root) grant source. Roots must be registered by their
+    ///         owner and verifier-attested before any collective grant/offer can reference them.
+    struct WorksRootClaim {
+        address owner;
+        bytes32 attestationUid;
+        string metadataURI;
+        WorkStatus status;
+        uint64 claimedAt;
+    }
+
     struct Grant {
         uint256 workId; // single-work grant (0 when worksRoot is used)
         bytes32 worksRoot; // collective / Merkle-root grant (0 when workId is used)
