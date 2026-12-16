@@ -1,44 +1,48 @@
 # Contracts
 
-Four registries implementing the protocol described in [`../README.md`](../README.md).
+Four registries implementing the protocol described in [`../README.md`](../README.md). Audit findings from [`../AUDIT.md`](../AUDIT.md) are remediated in the git history (one branch per finding).
 
 | File | Role |
 |---|---|
-| `Types.sol` | shared enums / structs (`Work`, `Grant`, `Offer`) |
-| `WorkRegistry.sol` | permissionless claims, verifier attestation gate, dispute/adjudication; soulbound |
-| `LicenseRegistry.sol` | one NFT per license grant; standing offers (`createOffer` / `acceptOffer`), EIP-5192 lock, ERC-4907 rental, revoke/void/supersede, Merkle-root collective grants, historical validity |
-| `ModelRegistry.sol` | operator manifests + declared license tokens; auditor coverage attestation anchor |
-| `RoyaltyVault.sol` | metered usage payments split; **100% to the grant beneficiary, no fee, no admin** |
-| `mocks/MockUSDC.sol` | test-only ERC-20 |
+| `Types.sol` | shared enums / structs (`Work`, `WorksRootClaim`, `Grant`, `Offer`) |
+| `WorkRegistry.sol` | permissionless soulbound work claims; verifier gate (`Claimed → Verified`); disputes/adjudication; registered + verifier-attested collective `worksRoot`s; metadata editable only while `Claimed` |
+| `LicenseRegistry.sol` | one ERC-721 per grant; standing offers; EIP-5192 lock, ERC-4907 rental, revoke/supersede/dispute/void, Merkle-root collective grants, live/historical views |
+| `ModelRegistry.sol` | manifests + declared licenses + coverage attestations; unlink; live/revalidation views |
+| `RoyaltyVault.sol` | metered usage settlement; **100% to the beneficiary, no fee, no admin, no upgrade** |
+| `mocks/MockUSDC.sol` | test-only ERC-20 (deploy script requires explicit `ALLOW_MOCK_USDC=true` opt-in) |
 
 ## Core rules encoded
 
-1. **Nothing is licensable until a verifier attests the claim** (`WorkRegistry.isLicensable`).
-2. **Only the claimant can grant** on a work; grants for works via a Merkle root are open (collective grants).
-3. **Standing offers let a lab buy a license without the artist being online**: `createOffer` publishes terms + upfront price; `acceptOffer` pays the offer beneficiary directly and mints the grant.
-4. **The legal text is never stored on-chain** — only `deedHash` / `scopeHash` (content commitments).
-5. **State is append-only**: revoke / dispute / void / supersede change status and emit events; tokens and history are never deleted.
-6. **Soulbound is enforced at the token level**: `transferable == false` ⇒ transfer reverts and `locked(tokenId) == true`.
-7. **Exclusive grants must be soulbound**, and a second live exclusive on the same work reverts (`ExclusiveConflict`).
-8. **Forged mints are containable**: `dispute` → `adjudicate(tokenId, true)` voids the grant and kills `isActive` / `isAuthorizedUser` / `wasValidAt`, without touching the event history.
-9. **Rentals carry the right, not title**: `setUser` (ERC-4907) lets a lab grant a time-bounded renter; transfer / revoke / void clears it.
-10. **Royalties follow `beneficiary`** (defaults to grantor) and are pull-withdrawn. A manifest change invalidates its previous coverage opinion.
+1. **Nothing is licensable until a verifier attests the claim** (`WorkRegistry.isLicensable`). Claims and works roots are verified only from `Claimed`; a verifier can never verify a `Disputed` claim, and an arbiter cannot reinstate an unverified claim/root.
+2. **Collective grants/offers require an anchored root**: the root must be registered in `WorkRegistry` by the grantor and verifier-attested before `LicenseRegistry` accepts it; a non-owner cannot use it.
+3. **Standing offers**: `createOffer` validates terms (exclusive must be soulbound and single-work; windows must not already be expired; price requires a token). `acceptOffer` pays the beneficiary directly, measures the actual received amount (fee-on-transfer tokens revert `PriceTransferMismatch`), and mints the grant to the acceptor.
+4. **The legal text is never stored on-chain** — only `deedHash` / `scopeHash` commitments, domain-separated and canonicalised by `crates/encoding`.
+5. **State is append-only**: revoke / supersede / dispute / void change status and emit events; tokens and history are never deleted. `revokedAt` is set by revoke, supersede and dispute (cleared on reinstatement). `Voided` grants are treated as never valid by `wasValidAt`.
+6. **Soulbound is enforced**: `transferable == false` ⇒ transfer reverts and `locked(tokenId) == true`. `locked()` reports current transferability (permanently soulbound, or not currently active).
+7. **Exclusivity is strict**: exclusive grants must be non-transferable and **cannot be rented** (ERC-4907). Conflicts are checked against any live exclusive (including future-dated ones); reinstating a disputed exclusive conflicts with a newer live exclusive. The exclusive marker is written before minting and state-changing entry points share a reentrancy guard.
+8. **A grant is live only while its source is valid**: `isActive` requires `Active` status, an open window, and the underlying work (or collective root) still `Verified` in `WorkRegistry`. Transfers require liveness. A work/root dispute suspends all its grants; a void kills them.
+9. **Forged mints are containable**: `dispute` pauses a grant and sets `revokedAt`; `adjudicate(tokenId, true)` / `voidGrant` voids it permanently; history is preserved.
+10. **Rentals**: ERC-4907 `setUser` can only be called by the current holder (not by ERC-721 approvals/operators), is blocked for exclusive grants, expires at `expires <= now` (standard semantics), and is cleared by transfer/revoke/void/dispute.
+11. **Royalty settlement**: `payLicense` only settles `Active` grants inside their validity window, only from the holder or an active renter, requires non-zero `amount`, `units` and `reportHash`, rejects future periods, credits the **amount actually received** (fee-on-transfer safe) to the grant `beneficiary`, and is final (no admin or reversal). `withdraw` / `withdrawTo` are available.
+12. **Manifests can be updated, unlinked and revalidated**: update clears declarations and coverage; `unlinkLicense` removes a declaration (clearing coverage); inactive manifests reject update/declare/unlink/attest; `attestCoverage` requires a non-empty set of live declarations; `CoverageCleared` is a distinct event; `isDeclarationLive` / `isCoverageValid` revalidate dynamically (a renter's declaration lapses with the rental).
+13. **Supersede points forward**: `supersede(tokenId, successorTokenId)` requires a successor owned by the same grantor and records `supersededBy`.
 
 ## Known limits (read before mainnet)
 
-- `wasValidAt` is a **lightweight** check. Exact reconstruction of who held what and when (transfers, dispute windows) must replay events through an indexer.
-- **Merkle-root grants do not split royalties** on-chain — one `beneficiary`; a collective settles internally.
+- **Unaudited externally.** Internal audit remediation only; see `AUDIT.md`.
+- **Verifier/arbiter/disputer/auditor roles are trusted keys.** They can verify claims, suspend/void grants, and anchor coverage; they cannot move funds, change hashes or delete history. `DEFAULT_ADMIN_ROLE` can regrant roles. Hand roles to independent holders or renounce.
 - **No on-chain duplicate-content detection**: the same asset can be claimed twice by different keys. The verifier gate is the only defence.
-- **Verifier / arbiter / auditor roles are trusted keys** (`VERIFIER_ROLE`, `ARBITER_ROLE`, `DISPUTER_ROLE`, `AUDITOR_ROLE`). Governance of those keys is the real security surface.
-- `ModelRegistry.declareLicenses` validates holdings **at declaration time**. Ongoing enforcement is the auditor's off-chain job (and the `LicenseCoverage` attestation).
-- Artifact-level binding (C2PA-style manifest attached to the model file) is off-chain and not in these contracts.
-- **Unaudited.**
+- **`wasValidAt` is lightweight.** Exact reconstruction (transfers, dispute windows) requires replaying events through an indexer.
+- **Merkle-root grants do not split royalties** on-chain — one `beneficiary`; a collective settles internally.
+- **Scope terms are not enforced on-chain** (`uses`, `territory`, `sublicensing` live in the hashed scope JSON; exclusive rental is blocked, everything else is an audit/off-chain matter).
+- **Payments are final and non-rescuable.** Direct ERC-20 transfers to the vault are unrecoverable; beneficiaries must be able to call `withdraw`/`withdrawTo`.
+- **Artifact-level binding** (C2PA-style manifest attached to the model file) is off-chain and not in these contracts.
 
 ## Run
 
 ```bash
 forge build                                     # compile contracts (Foundry)
-forge test                                      # 47 Foundry tests
+forge test                                      # 97 Foundry tests (unit, fuzz, invariants, demo)
 forge test --match-test test_EndToEndDemo -vv   # annotated end-to-end demo
-cargo test --workspace                          # Rust encoding golden vectors
+cargo test --workspace                          # Rust encoding + CLI tests
 ```
