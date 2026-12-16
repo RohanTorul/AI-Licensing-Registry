@@ -19,6 +19,7 @@ contract WorkRegistry is ERC721, AccessControl {
     error InvalidWorkStatus(uint256 workId, Types.WorkStatus status);
     error InvalidWorksRootStatus(bytes32 root, Types.WorkStatus status);
     error WorksRootAlreadyRegistered(bytes32 root);
+    error CannotReinstateUnverifiedWork(uint256 workId);
     error CannotReinstateUnverifiedWorksRoot(bytes32 root);
     error WorkNotTransferable(uint256 tokenId);
     error NotClaimant(uint256 workId, address caller);
@@ -147,7 +148,14 @@ contract WorkRegistry is ERC721, AccessControl {
             revert InvalidWorkStatus(workId, w.status);
         }
 
-        w.status = voidWork ? Types.WorkStatus.Voided : Types.WorkStatus.Verified;
+        if (voidWork) {
+            w.status = Types.WorkStatus.Voided;
+        } else {
+            // An unverified claim can only be voided. Reinstating requires an existing
+            // verifier attestation so an arbiter alone cannot create a licensable claim.
+            if (w.verificationUid == bytes32(0)) revert CannotReinstateUnverifiedWork(workId);
+            w.status = Types.WorkStatus.Verified;
+        }
         emit WorkAdjudicated(workId, voidWork, msg.sender);
     }
 
