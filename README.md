@@ -64,8 +64,10 @@ contracts/
   libraries/Time.sol     safe block.timestamp -> uint64 helper
   mocks/MockUSDC.sol     test-only ERC-20
 test/                    Foundry tests: unit, fuzz, invariants, end-to-end demo, reentrancy/constructor guards
-AUDIT.md                 security audit report (remediated finding-by-finding in git history)
-SECURITY.md              vulnerability reporting, audit status, CI checks, deployment checklist
+AUDIT.md                 initial audit report (C/H/M/L findings)
+AUDIT-FOLLOWUP.md        follow-up review of the C/H/M/L fixes (R1–R17)
+AUDIT-FOLLOWUP-2.md      merge review of the R fixes (S1–S10)
+SECURITY.md              vulnerability reporting, audit trail, CI checks, deployment checklist
 .env.example             deploy / RPC / verification environment template
 .github/workflows/ci.yml Solidity + Rust CI (fmt, clippy, lint -D warnings, tests, deploy smoke)
 script/
@@ -243,9 +245,9 @@ Each digest is **domain-separated** with a versioned prefix (`ailr:v1:<type>:`),
 
 ## Security
 
-**This code has had an internal audit remediation pass (see [`AUDIT.md`](AUDIT.md)), but has not been independently audited. Do not deploy it with real money or real artists' rights until an external review is done.**
+**This code has had three internal audit/remediation passes (see [`AUDIT.md`](AUDIT.md), [`AUDIT-FOLLOWUP.md`](AUDIT-FOLLOWUP.md), [`AUDIT-FOLLOWUP-2.md`](AUDIT-FOLLOWUP-2.md)), but has not been independently audited. Do not deploy it with real money or real artists' rights until an external review is done.**
 
-Hardening already applied (one branch per finding in the git history): collective grants require a registered, verifier-attested works root owned by the grantor; grant state is written before minting and all state-changing entry points share a reentrancy guard; disputes/voids of a work or root suspend its grants; arbiters cannot reinstate unverified claims and verifiers cannot overturn disputes; `wasValidAt`/`isWorkCovered` reflect status, windows, work/root timelines and termination while `locked` is the permanent soulbound status; the vault settles periods inside the grant window from the holder or a renter who covered the period (including in arrears after expiry/termination), with non-zero `units`/`reportHash` and no future periods, rejecting voided grants and any period that straddles/is after a termination, and credits the amount actually received; offers/grants reject expired windows; manifest updates/unlinks clear declarations and coverage, and coverage requires live declarations; deploy script and CLI input/endpoint/error handling hardened.
+Hardening already applied (one branch per finding in the git history): collective grants require a registered, verifier-attested works root owned by the grantor; grant state is written before minting and all state-changing entry points share a reentrancy guard (including WorkRegistry); disputes/voids of a work or root suspend its grants; arbiters cannot reinstate unverified claims and verifiers cannot overturn disputes; work/root verification is recorded as append-only interval history so `wasValidAt`/`wasVerifiedAt` answers for a past timestamp never change and pre-dispute arrears remain settleable after reinstatement; ownership and rental histories are append-only intervals so former owners/renters can settle their periods while new holders cannot settle pre-acquisition periods; the vault settles periods inside the grant window (including in arrears after expiry/revocation/dispute), requires the source verified throughout and the period ending at/before any termination, with non-zero `units`/`reportHash` and no future periods, rejecting voided grants, and credits the amount actually received; offers/grants reject expired windows; manifest updates/unlinks clear declarations and coverage, coverage requires live declarations, and declarations are capped at 64; deploy script and CLI input/endpoint/error handling hardened.
 
 Remaining limits, deliberately accepted for v0:
 
