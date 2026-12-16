@@ -29,11 +29,13 @@ contract WorkRegistry is ERC721, AccessControl {
     event WorkClaimed(uint256 indexed workId, address indexed claimant, bytes32 contentHash, string metadataURI);
     event WorkMetadataUpdated(uint256 indexed workId, string metadataURI);
     event WorkVerified(uint256 indexed workId, bytes32 attestationUid);
+    event WorkAttestationUpdated(uint256 indexed workId, bytes32 attestationUid);
     event WorkDisputed(uint256 indexed workId, address indexed by);
     event WorkAdjudicated(uint256 indexed workId, bool voided, address indexed arbiter);
 
     event WorksRootClaimed(bytes32 indexed root, address indexed owner, string metadataURI);
     event WorksRootVerified(bytes32 indexed root, bytes32 attestationUid);
+    event WorksRootAttestationUpdated(bytes32 indexed root, bytes32 attestationUid);
     event WorksRootDisputed(bytes32 indexed root, address indexed by);
     event WorksRootAdjudicated(bytes32 indexed root, bool voided, address indexed arbiter);
 
@@ -130,6 +132,19 @@ contract WorkRegistry is ERC721, AccessControl {
         emit WorkVerified(workId, attestationUid);
     }
 
+    /// @notice Rotate or correct the verifier attestation UID of a `Verified` claim
+    ///         without changing its status or verification timestamp.
+    function updateWorkAttestation(uint256 workId, bytes32 attestationUid) external onlyRole(VERIFIER_ROLE) {
+        Types.Work storage w = _work(workId);
+        if (w.status != Types.WorkStatus.Verified) {
+            revert InvalidWorkStatus(workId, w.status);
+        }
+        if (attestationUid == bytes32(0)) revert ZeroHash();
+
+        w.verificationUid = attestationUid;
+        emit WorkAttestationUpdated(workId, attestationUid);
+    }
+
     /// @notice Flag a claim as contested (e.g. a rightsholder challenge was filed).
     function disputeWork(uint256 workId) external onlyRole(VERIFIER_ROLE) {
         Types.Work storage w = _work(workId);
@@ -181,6 +196,18 @@ contract WorkRegistry is ERC721, AccessControl {
         r.verifiedAt = Time.nowTs();
         r.terminatedAt = 0;
         emit WorksRootVerified(root, attestationUid);
+    }
+
+    /// @notice Rotate or correct the attestation UID of a `Verified` collective root.
+    function updateWorksRootAttestation(bytes32 root, bytes32 attestationUid) external onlyRole(VERIFIER_ROLE) {
+        Types.WorksRootClaim storage r = _worksRoot(root);
+        if (r.status != Types.WorkStatus.Verified) {
+            revert InvalidWorksRootStatus(root, r.status);
+        }
+        if (attestationUid == bytes32(0)) revert ZeroHash();
+
+        r.attestationUid = attestationUid;
+        emit WorksRootAttestationUpdated(root, attestationUid);
     }
 
     function disputeWorksRoot(bytes32 root) external onlyRole(VERIFIER_ROLE) {
