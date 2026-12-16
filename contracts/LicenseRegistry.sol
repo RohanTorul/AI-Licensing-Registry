@@ -44,6 +44,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     error ExclusiveRequiresWork();
     error ExclusiveNotRentable();
     error InvalidExpiry();
+    error InvalidSuccessor(uint256 tokenId, uint256 successorTokenId);
     error NotDisputed(uint256 tokenId, Types.GrantStatus status);
     error UnknownOffer(uint256 offerId);
     error OfferNotOpen(uint256 offerId, Types.OfferStatus status);
@@ -65,7 +66,11 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         address indexed to
     );
     event GrantRevoked(uint256 indexed tokenId, address indexed by);
-    event GrantSuperseded(uint256 indexed tokenId, address indexed by);
+    event GrantSuperseded(
+        uint256 indexed tokenId,
+        address indexed by,
+        uint256 indexed supersededBy
+    );
     event GrantDisputed(uint256 indexed tokenId, address indexed by);
     event GrantAdjudicated(uint256 indexed tokenId, bool voided, address indexed arbiter);
     event OfferCreated(uint256 indexed offerId, address indexed grantor, uint256 indexed workId, uint256 price);
@@ -184,7 +189,8 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
             revokedAt: 0,
             transferable: p.transferable,
             exclusive: p.exclusive,
-            status: Types.GrantStatus.Active
+            status: Types.GrantStatus.Active,
+            supersededBy: 0
         });
 
         // State is final before any external interaction (including ERC-721 receiver hooks).
@@ -346,19 +352,28 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     }
 
     /// @notice Grantor marks a grant as replaced by a new agreement.
-    function supersede(uint256 tokenId) external nonReentrant {
+    /// @notice Grantor marks a grant as replaced by a specific successor grant.
+    function supersede(uint256 tokenId, uint256 successorTokenId) external nonReentrant {
         Types.Grant storage g = _grants[tokenId];
         if (g.status == Types.GrantStatus.None) revert UnknownGrant(tokenId);
         if (msg.sender != g.grantor) revert NotGrantor(tokenId, msg.sender);
         if (g.status != Types.GrantStatus.Active) {
             revert InvalidStatus(tokenId, g.status);
         }
+        if (successorTokenId == 0 || successorTokenId == tokenId) {
+            revert InvalidSuccessor(tokenId, successorTokenId);
+        }
+        Types.Grant storage successor = _grants[successorTokenId];
+        if (successor.status == Types.GrantStatus.None || successor.grantor != msg.sender) {
+            revert InvalidSuccessor(tokenId, successorTokenId);
+        }
 
         g.status = Types.GrantStatus.Superseded;
         g.revokedAt = uint64(block.timestamp);
+        g.supersededBy = successorTokenId;
         _clearExclusive(tokenId, g.workId);
         _clearUser(tokenId);
-        emit GrantSuperseded(tokenId, msg.sender);
+        emit GrantSuperseded(tokenId, msg.sender, successorTokenId);
     }
 
     /// @notice Verifier / arbiter flags a grant as contested (e.g. forged mint).
