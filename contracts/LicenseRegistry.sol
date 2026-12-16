@@ -524,6 +524,12 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         if (ts < g.validFrom || ts < g.mintedAt) return false;
         if (g.validTo != 0 && ts > g.validTo) return false;
         if (g.revokedAt != 0 && ts >= g.revokedAt) return false;
+        // The grant is only historically valid while its source was Verified.
+        if (g.workId != 0) {
+            if (!workRegistry.wasVerifiedAt(g.workId, ts)) return false;
+        } else {
+            if (!workRegistry.wasWorksRootVerifiedAt(g.worksRoot, ts)) return false;
+        }
         return true;
     }
 

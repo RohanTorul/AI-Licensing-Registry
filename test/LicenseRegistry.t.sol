@@ -272,6 +272,62 @@ contract LicenseRegistryTest is RegistryTestBase {
     }
 
     // ------------------------------------------------------------------
+    // R2: wasValidAt respects work/root dispute and void timelines
+    // ------------------------------------------------------------------
+
+    function test_wasValidAtRespectsWorkDisputeAndVoid() public {
+        (uint256 workId, uint256 tokenId) = _issueSimpleGrant();
+        uint64 verifiedAt = _nowTs();
+
+        vm.warp(verifiedAt + 10);
+        vm.prank(verifier);
+        workRegistry.disputeWork(workId);
+
+        assertTrue(licenseRegistry.wasValidAt(tokenId, verifiedAt + 5)); // before dispute
+        assertFalse(licenseRegistry.wasValidAt(tokenId, verifiedAt + 10)); // at dispute
+        assertFalse(licenseRegistry.wasValidAt(tokenId, verifiedAt + 1e9)); // after
+
+        // reinstatement starts a new verified period
+        vm.warp(verifiedAt + 20);
+        vm.prank(arbiter);
+        workRegistry.adjudicate(workId, false);
+        assertFalse(licenseRegistry.wasValidAt(tokenId, verifiedAt + 5)); // before reinstatement
+        assertTrue(licenseRegistry.wasValidAt(tokenId, verifiedAt + 25)); // after reinstatement
+
+        // a later void terminates the reinstated period
+        vm.prank(verifier);
+        workRegistry.disputeWork(workId);
+        vm.warp(verifiedAt + 30);
+        vm.prank(arbiter);
+        workRegistry.adjudicate(workId, true);
+        assertFalse(licenseRegistry.wasValidAt(tokenId, verifiedAt + 25));
+        assertFalse(licenseRegistry.wasValidAt(tokenId, verifiedAt + 1e9));
+    }
+
+    function test_wasValidAtRespectsRootDisputeAndVoid() public {
+        bytes32 root = ROOT_7_9;
+        _registerVerifiedRoot(root);
+        uint64 verifiedAt = _nowTs();
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.worksRoot = root;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 tokenId = licenseRegistry.totalGrants();
+
+        vm.warp(verifiedAt + 10);
+        vm.prank(verifier);
+        workRegistry.disputeWorksRoot(root);
+        assertTrue(licenseRegistry.wasValidAt(tokenId, verifiedAt + 5));
+        assertFalse(licenseRegistry.wasValidAt(tokenId, verifiedAt + 10));
+        assertFalse(licenseRegistry.wasValidAt(tokenId, verifiedAt + 1e9));
+
+        vm.warp(verifiedAt + 20);
+        vm.prank(arbiter);
+        workRegistry.adjudicateWorksRoot(root, true);
+        assertFalse(licenseRegistry.wasValidAt(tokenId, verifiedAt + 25));
+    }
+
+    // ------------------------------------------------------------------
     // C6: wasValidAt for superseded / disputed / reinstated grants
     // ------------------------------------------------------------------
 

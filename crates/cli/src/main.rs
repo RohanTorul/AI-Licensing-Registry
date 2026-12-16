@@ -26,6 +26,8 @@ sol! {
         bytes32 verificationUid;
         uint8 status;
         uint64 claimedAt;
+        uint64 verifiedAt;
+        uint64 terminatedAt;
     }
 
     struct Grant {
@@ -371,6 +373,8 @@ async fn show_work(rpc_url: Option<String>, dir: PathBuf, chain_id: u64, id: U25
     line("metadataURI", w.metadataURI);
     line("attestationUid", w.verificationUid);
     line("claimedAt", w.claimedAt);
+    line("verifiedAt", w.verifiedAt);
+    line("terminatedAt", w.terminatedAt);
     Ok(())
 }
 

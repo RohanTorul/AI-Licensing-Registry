@@ -64,7 +64,9 @@ contract WorkRegistry is ERC721, AccessControl {
             metadataURI: metadataURI,
             verificationUid: bytes32(0),
             status: Types.WorkStatus.Claimed,
-            claimedAt: Time.nowTs()
+            claimedAt: Time.nowTs(),
+            verifiedAt: 0,
+            terminatedAt: 0
         });
 
         emit WorkClaimed(workId, msg.sender, contentHash, metadataURI);
@@ -100,7 +102,9 @@ contract WorkRegistry is ERC721, AccessControl {
             attestationUid: bytes32(0),
             metadataURI: metadataURI,
             status: Types.WorkStatus.Claimed,
-            claimedAt: Time.nowTs()
+            claimedAt: Time.nowTs(),
+            verifiedAt: 0,
+            terminatedAt: 0
         });
         emit WorksRootClaimed(root, msg.sender, metadataURI);
     }
@@ -121,6 +125,8 @@ contract WorkRegistry is ERC721, AccessControl {
         if (attestationUid == bytes32(0)) revert ZeroHash();
         w.verificationUid = attestationUid;
         w.status = Types.WorkStatus.Verified;
+        w.verifiedAt = Time.nowTs();
+        w.terminatedAt = 0;
         emit WorkVerified(workId, attestationUid);
     }
 
@@ -131,6 +137,9 @@ contract WorkRegistry is ERC721, AccessControl {
             revert InvalidWorkStatus(workId, w.status);
         }
 
+        if (w.status == Types.WorkStatus.Verified) {
+            w.terminatedAt = Time.nowTs();
+        }
         w.status = Types.WorkStatus.Disputed;
         emit WorkDisputed(workId, msg.sender);
     }
@@ -143,12 +152,15 @@ contract WorkRegistry is ERC721, AccessControl {
         }
 
         if (voidWork) {
+            if (w.terminatedAt == 0) w.terminatedAt = Time.nowTs();
             w.status = Types.WorkStatus.Voided;
         } else {
             // An unverified claim can only be voided. Reinstating requires an existing
             // verifier attestation so an arbiter alone cannot create a licensable claim.
             if (w.verificationUid == bytes32(0)) revert CannotReinstateUnverifiedWork(workId);
             w.status = Types.WorkStatus.Verified;
+            w.verifiedAt = Time.nowTs();
+            w.terminatedAt = 0;
         }
         emit WorkAdjudicated(workId, voidWork, msg.sender);
     }
@@ -166,6 +178,8 @@ contract WorkRegistry is ERC721, AccessControl {
 
         r.attestationUid = attestationUid;
         r.status = Types.WorkStatus.Verified;
+        r.verifiedAt = Time.nowTs();
+        r.terminatedAt = 0;
         emit WorksRootVerified(root, attestationUid);
     }
 
@@ -175,6 +189,9 @@ contract WorkRegistry is ERC721, AccessControl {
             revert InvalidWorksRootStatus(root, r.status);
         }
 
+        if (r.status == Types.WorkStatus.Verified) {
+            r.terminatedAt = Time.nowTs();
+        }
         r.status = Types.WorkStatus.Disputed;
         emit WorksRootDisputed(root, msg.sender);
     }
@@ -186,12 +203,15 @@ contract WorkRegistry is ERC721, AccessControl {
         }
 
         if (voidRoot) {
+            if (r.terminatedAt == 0) r.terminatedAt = Time.nowTs();
             r.status = Types.WorkStatus.Voided;
         } else {
             if (r.attestationUid == bytes32(0)) {
                 revert CannotReinstateUnverifiedWorksRoot(root);
             }
             r.status = Types.WorkStatus.Verified;
+            r.verifiedAt = Time.nowTs();
+            r.terminatedAt = 0;
         }
         emit WorksRootAdjudicated(root, voidRoot, msg.sender);
     }
@@ -233,6 +253,23 @@ contract WorkRegistry is ERC721, AccessControl {
     /// @notice Only verifier-attested roots may back collective grants. Reverts for unknown roots.
     function isWorksRootLicensable(bytes32 root) external view returns (bool) {
         return _worksRoot(root).status == Types.WorkStatus.Verified;
+    }
+
+    /// @notice True if the work was `Verified` at timestamp `ts` (between its most
+    ///         recent verification/reinstatement and any later dispute/void).
+    function wasVerifiedAt(uint256 workId, uint64 ts) public view returns (bool) {
+        Types.Work storage w = _work(workId);
+        if (w.verifiedAt == 0 || ts < w.verifiedAt) return false;
+        if (w.terminatedAt != 0 && ts >= w.terminatedAt) return false;
+        return true;
+    }
+
+    /// @notice Root counterpart of `wasVerifiedAt`.
+    function wasWorksRootVerifiedAt(bytes32 root, uint64 ts) public view returns (bool) {
+        Types.WorksRootClaim storage r = _worksRoot(root);
+        if (r.verifiedAt == 0 || ts < r.verifiedAt) return false;
+        if (r.terminatedAt != 0 && ts >= r.terminatedAt) return false;
+        return true;
     }
 
     // ---------------------------------------------------------------------
