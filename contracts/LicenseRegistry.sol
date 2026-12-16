@@ -360,7 +360,12 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
             revert InvalidSuccessor(tokenId, successorTokenId);
         }
         Types.Grant storage successor = _grants[successorTokenId];
-        if (successor.status == Types.GrantStatus.None || successor.grantor != msg.sender) {
+        // The replacement must be a live (Active, non-expired) grant by the same grantor
+        // over the same work/root.
+        if (
+            successor.status == Types.GrantStatus.None || successor.grantor != msg.sender || !_isLive(successorTokenId)
+                || successor.workId != g.workId || successor.worksRoot != g.worksRoot
+        ) {
             revert InvalidSuccessor(tokenId, successorTokenId);
         }
 
