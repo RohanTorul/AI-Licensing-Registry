@@ -320,19 +320,21 @@ contract LicenseRegistryTest is RegistryTestBase {
         assertFalse(licenseRegistry.wasValidAt(tokenId, verifiedAt + 10)); // at dispute
         assertFalse(licenseRegistry.wasValidAt(tokenId, verifiedAt + 1e9)); // after
 
-        // reinstatement starts a new verified period
+        // reinstatement starts a new verified period but must NOT erase history
         vm.warp(verifiedAt + 20);
         vm.prank(arbiter);
         workRegistry.adjudicate(workId, false);
-        assertFalse(licenseRegistry.wasValidAt(tokenId, verifiedAt + 5)); // before reinstatement
+        assertTrue(licenseRegistry.wasValidAt(tokenId, verifiedAt + 5)); // pre-dispute history preserved
+        assertFalse(licenseRegistry.wasValidAt(tokenId, verifiedAt + 15)); // dispute gap stays invalid
         assertTrue(licenseRegistry.wasValidAt(tokenId, verifiedAt + 25)); // after reinstatement
 
-        // a later void terminates the reinstated period
+        // a later void terminates the reinstated period; past answers remain unchanged
         vm.prank(verifier);
         workRegistry.disputeWork(workId);
         vm.warp(verifiedAt + 30);
         vm.prank(arbiter);
         workRegistry.adjudicate(workId, true);
+        assertTrue(licenseRegistry.wasValidAt(tokenId, verifiedAt + 5));
         assertFalse(licenseRegistry.wasValidAt(tokenId, verifiedAt + 25));
         assertFalse(licenseRegistry.wasValidAt(tokenId, verifiedAt + 1e9));
     }

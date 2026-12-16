@@ -228,6 +228,39 @@ contract RoyaltyVaultTest is RegistryTestBase {
     }
 
     // ------------------------------------------------------------------
+    // S1: reinstatement preserves pre-dispute history and arrears settlement
+    // ------------------------------------------------------------------
+
+    function test_reinstatementPreservesArrearsAndHistory() public {
+        (uint256 workId, uint256 tokenId) = _issueSimpleGrant();
+        uint64 start = _nowTs();
+        _fundLab(1_000);
+
+        vm.warp(start + 10);
+        vm.prank(verifier);
+        workRegistry.disputeWork(workId);
+        vm.warp(start + 20);
+        vm.prank(arbiter);
+        workRegistry.adjudicate(workId, false);
+
+        // historical answers are stable across reinstatement
+        assertTrue(licenseRegistry.wasValidAt(tokenId, start + 5));
+        assertFalse(licenseRegistry.wasValidAt(tokenId, start + 15)); // disputed gap
+        vm.warp(start + 30);
+        assertTrue(licenseRegistry.wasValidAt(tokenId, start + 25));
+
+        // pre-dispute usage settles in arrears after reinstatement
+        vm.prank(lab);
+        vault.payLicense(tokenId, 100, start + 1, start + 5, 10, keccak256("pre-dispute"));
+        assertEq(vault.accrued(artist), 100);
+
+        // usage during the disputed gap cannot settle
+        vm.prank(lab);
+        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.SourceNotVerifiedAtPeriod.selector, tokenId));
+        vault.payLicense(tokenId, 100, start + 11, start + 15, 10, keccak256("gap"));
+    }
+
+    // ------------------------------------------------------------------
     // R3: in-arrears settlement for expired / terminated grants
     // ------------------------------------------------------------------
 

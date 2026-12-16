@@ -107,8 +107,8 @@ contract RoyaltyVault is ReentrancyGuard {
         if (!licenseRegistry.wasAuthorizedUserFor(licenseTokenId, msg.sender, periodStart, periodEnd)) {
             revert NotAuthorizedPayer(licenseTokenId, msg.sender);
         }
-        // The source work/root must have been Verified at the period start.
-        if (!licenseRegistry.wasLicensedAt(licenseTokenId, periodStart)) {
+        // The source work/root must have been Verified for the whole period.
+        if (!licenseRegistry.wasLicensedThroughout(licenseTokenId, periodStart, periodEnd)) {
             revert SourceNotVerifiedAtPeriod(licenseTokenId);
         }
 
