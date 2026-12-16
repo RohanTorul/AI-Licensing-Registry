@@ -175,18 +175,42 @@ contract ModelRegistryTest is RegistryTestBase {
     // R10: declared licences are capped so loops are bounded
     // ------------------------------------------------------------------
 
-    function test_declareEnforcesDeclarationCap() public {
-        uint256 manifestId = _publishByLab();
-        uint256[] memory tooMany = new uint256[](65);
-        for (uint256 i = 0; i < 65; ++i) {
-            tooMany[i] = i + 1;
+    function test_declareCapRespectsDuplicatePrecedence() public {
+        uint256 workId = _registerVerifiedWork();
+        uint256[] memory ids = new uint256[](64);
+        for (uint256 i = 0; i < 64; ++i) {
+            LicenseRegistry.GrantParams memory p = _grantParams();
+            p.workId = workId;
+            p.deedHash = keccak256(abi.encode("cap-grant", i));
+            vm.prank(artist);
+            licenseRegistry.grant(p);
+            ids[i] = licenseRegistry.totalGrants();
         }
-
+        uint256 manifestId = _publishByLab();
         uint256 cap = modelRegistry.MAX_DECLARED_LICENSES();
         vm.prank(lab);
+        modelRegistry.declareLicenses(manifestId, ids);
+        assertEq(modelRegistry.linkedLicenses(manifestId).length, cap);
+
+        // duplicate at the cap reports AlreadyDeclared, not TooManyDeclaredLicenses
+        uint256[] memory dup = new uint256[](1);
+        dup[0] = ids[0];
+        vm.prank(lab);
+        vm.expectRevert(abi.encodeWithSelector(ModelRegistry.AlreadyDeclared.selector, manifestId, ids[0]));
+        modelRegistry.declareLicenses(manifestId, dup);
+
+        // a new 65th license reports the cap error
+        LicenseRegistry.GrantParams memory extra = _grantParams();
+        extra.workId = workId;
+        extra.deedHash = keccak256("cap-extra");
+        vm.prank(artist);
+        licenseRegistry.grant(extra);
+        uint256[] memory extraArr = new uint256[](1);
+        extraArr[0] = licenseRegistry.totalGrants();
+        vm.prank(lab);
         vm.expectRevert(abi.encodeWithSelector(ModelRegistry.TooManyDeclaredLicenses.selector, uint256(65), cap));
-        modelRegistry.declareLicenses(manifestId, tooMany);
-        assertEq(modelRegistry.linkedLicenses(manifestId).length, 0);
+        modelRegistry.declareLicenses(manifestId, extraArr);
+        assertEq(modelRegistry.linkedLicenses(manifestId).length, cap);
     }
 
     function test_attestCoverageRejectsEmptyManifest() public {
