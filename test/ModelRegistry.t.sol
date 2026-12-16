@@ -89,6 +89,69 @@ contract ModelRegistryTest is RegistryTestBase {
         modelRegistry.declareLicenses(manifestId, _one(tokenId));
     }
 
+    event LicenseUndeclared(uint256 indexed manifestId, uint256 indexed licenseTokenId);
+
+    // ------------------------------------------------------------------
+    // H7: declarations can be unlinked and are dynamically revalidated
+    // ------------------------------------------------------------------
+
+    function test_unlinkRemovesDeclarationAndInvalidatesCoverage() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        uint256 manifestId = _publishByLab();
+        vm.prank(lab);
+        modelRegistry.declareLicenses(manifestId, _one(tokenId));
+
+        vm.prank(auditor);
+        modelRegistry.attestCoverage(manifestId, keccak256("cov"));
+        assertTrue(modelRegistry.isDeclarationLive(manifestId, tokenId));
+        assertTrue(modelRegistry.isCoverageValid(manifestId));
+
+        // only the operator can unlink
+        vm.prank(other);
+        vm.expectRevert(
+            abi.encodeWithSelector(ModelRegistry.NotOperator.selector, manifestId, other)
+        );
+        modelRegistry.unlinkLicense(manifestId, tokenId);
+
+        // unlinking an undeclared token reverts
+        vm.prank(lab);
+        vm.expectRevert(
+            abi.encodeWithSelector(ModelRegistry.LicenseNotDeclared.selector, manifestId, 999)
+        );
+        modelRegistry.unlinkLicense(manifestId, 999);
+
+        vm.expectEmit(true, true, false, true, address(modelRegistry));
+        emit LicenseUndeclared(manifestId, tokenId);
+        vm.prank(lab);
+        modelRegistry.unlinkLicense(manifestId, tokenId);
+
+        assertEq(modelRegistry.linkedLicenses(manifestId).length, 0);
+        assertFalse(modelRegistry.isDeclarationLive(manifestId, tokenId));
+        assertFalse(modelRegistry.isCoverageValid(manifestId));
+        assertEq(modelRegistry.getManifest(manifestId).coverageUid, bytes32(0));
+
+        // can be re-declared afterwards
+        vm.prank(lab);
+        modelRegistry.declareLicenses(manifestId, _one(tokenId));
+        assertTrue(modelRegistry.isDeclarationLive(manifestId, tokenId));
+    }
+
+    function test_coverageValidityFollowsLicenseRevocation() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        uint256 manifestId = _publishByLab();
+        vm.prank(lab);
+        modelRegistry.declareLicenses(manifestId, _one(tokenId));
+        vm.prank(auditor);
+        modelRegistry.attestCoverage(manifestId, keccak256("cov"));
+        assertTrue(modelRegistry.isCoverageValid(manifestId));
+        assertTrue(modelRegistry.isDeclarationLive(manifestId, tokenId));
+
+        vm.prank(artist);
+        licenseRegistry.revoke(tokenId);
+        assertFalse(modelRegistry.isDeclarationLive(manifestId, tokenId));
+        assertFalse(modelRegistry.isCoverageValid(manifestId));
+    }
+
     // ------------------------------------------------------------------
     // H6: updating a manifest clears its stale license declarations
     // ------------------------------------------------------------------
