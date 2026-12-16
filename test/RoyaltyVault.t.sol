@@ -94,6 +94,7 @@ contract RoyaltyVaultTest is RegistryTestBase {
 
     function testfuzz_paymentCreditsExactlyTheAmount(uint96 amount, uint64 units) public {
         vm.assume(amount > 0);
+        vm.assume(units > 0);
         (, uint256 tokenId) = _issueSimpleGrant();
         vm.warp(T0 + 30 days);
         usdc.mint(lab, uint256(amount));
@@ -168,6 +169,62 @@ contract RoyaltyVaultTest is RegistryTestBase {
             abi.encodeWithSelector(RoyaltyVault.LicenseNotActive.selector, expiredToken)
         );
         vault.payLicense(expiredToken, 100, T0 + 11, T0 + 15, 10, keccak256("r"));
+    }
+
+    // ------------------------------------------------------------------
+    // H2: payer authorization and report validation
+    // ------------------------------------------------------------------
+
+    function test_onlyHolderOrActiveRenterCanPay() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        vm.warp(T0 + 10);
+        _fundLab(1_000);
+
+        // unrelated third party cannot pay
+        usdc.mint(other, 1_000);
+        _approveUsdc(other, address(vault), 1_000);
+        vm.prank(other);
+        vm.expectRevert(
+            abi.encodeWithSelector(RoyaltyVault.NotAuthorizedPayer.selector, tokenId, other)
+        );
+        vault.payLicense(tokenId, 100, T0 + 1, T0 + 5, 10, keccak256("r"));
+
+        // an active ERC-4907 renter is authorized
+        vm.prank(lab);
+        licenseRegistry.setUser(tokenId, renter, uint64(T0 + 100));
+        usdc.mint(renter, 1_000);
+        _approveUsdc(renter, address(vault), 1_000);
+        vm.prank(renter);
+        vault.payLicense(tokenId, 100, T0 + 1, T0 + 5, 10, keccak256("r"));
+        assertEq(vault.accrued(artist), 100);
+
+        // once the rental expires the renter can no longer pay
+        vm.warp(T0 + 200);
+        vm.prank(renter);
+        vm.expectRevert(
+            abi.encodeWithSelector(RoyaltyVault.NotAuthorizedPayer.selector, tokenId, renter)
+        );
+        vault.payLicense(tokenId, 100, T0 + 1, T0 + 5, 10, keccak256("r"));
+    }
+
+    function test_reportValidation() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        vm.warp(T0 + 10);
+        _fundLab(1_000);
+        uint64 nowTs = uint64(block.timestamp);
+
+        vm.prank(lab);
+        vm.expectRevert(RoyaltyVault.ZeroUnits.selector);
+        vault.payLicense(tokenId, 100, T0 + 1, T0 + 5, 0, keccak256("r"));
+
+        vm.prank(lab);
+        vm.expectRevert(RoyaltyVault.ZeroReportHash.selector);
+        vault.payLicense(tokenId, 100, T0 + 1, T0 + 5, 10, bytes32(0));
+
+        // period cannot end in the future
+        vm.prank(lab);
+        vm.expectRevert(RoyaltyVault.FuturePeriod.selector);
+        vault.payLicense(tokenId, 100, nowTs, nowTs + 1, 10, keccak256("r"));
     }
 
     function test_periodMustLieInsideGrantWindow() public {

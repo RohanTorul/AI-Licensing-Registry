@@ -24,7 +24,11 @@ contract RoyaltyVault is ReentrancyGuard {
     error InvalidPeriod();
     error UnknownLicense(uint256 tokenId);
     error LicenseNotActive(uint256 tokenId);
+    error NotAuthorizedPayer(uint256 tokenId, address caller);
     error PeriodOutsideGrant(uint256 tokenId);
+    error ZeroUnits();
+    error ZeroReportHash();
+    error FuturePeriod();
     error NothingToWithdraw();
 
     event UsagePaid(
@@ -60,7 +64,10 @@ contract RoyaltyVault is ReentrancyGuard {
     /// @param periodStart inclusive period start (unix seconds)
     /// @param periodEnd exclusive period end (unix seconds)
     /// @param units metered usage (e.g. characters, minutes, model calls)
-    /// @param reportHash keccak256 of the signed usage report JSON
+    /// @param reportHash keccak256 of the signed usage report JSON (non-zero)
+    /// @dev   Only the current holder or an active renter may pay. Payments are final:
+    ///        there is no admin or reversal path by design, so payers must validate
+    ///        the token, period and amount before calling.
     function payLicense(
         uint256 licenseTokenId,
         uint256 amount,
@@ -70,13 +77,20 @@ contract RoyaltyVault is ReentrancyGuard {
         bytes32 reportHash
     ) external nonReentrant {
         if (amount == 0) revert ZeroAmount();
+        if (units == 0) revert ZeroUnits();
+        if (reportHash == bytes32(0)) revert ZeroReportHash();
         if (periodEnd <= periodStart) revert InvalidPeriod();
+        if (uint64(block.timestamp) < periodEnd) revert FuturePeriod();
 
         Types.Grant memory g = licenseRegistry.grantOf(licenseTokenId);
         if (g.status == Types.GrantStatus.None) revert UnknownLicense(licenseTokenId);
         // Only currently active grants can settle royalties (revoked, disputed, voided,
         // expired, or work-voided grants are rejected).
         if (!licenseRegistry.isActive(licenseTokenId)) revert LicenseNotActive(licenseTokenId);
+        // Only the current holder or an active renter can settle usage.
+        if (!licenseRegistry.isAuthorizedUser(licenseTokenId, msg.sender)) {
+            revert NotAuthorizedPayer(licenseTokenId, msg.sender);
+        }
         if (periodStart < g.validFrom || (g.validTo != 0 && periodEnd > g.validTo)) {
             revert PeriodOutsideGrant(licenseTokenId);
         }
