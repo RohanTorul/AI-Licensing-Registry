@@ -227,6 +227,36 @@ contract RoyaltyVaultTest is RegistryTestBase {
         vault.payLicense(tokenId, 100, nowTs, nowTs + 1, 10, keccak256("r"));
     }
 
+    // ------------------------------------------------------------------
+    // M10: beneficiary can withdraw to another address
+    // ------------------------------------------------------------------
+
+    function test_withdrawToRedirectsToAnotherAddress() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        vm.warp(T0 + 10);
+        _fundLab(500);
+        vm.prank(lab);
+        vault.payLicense(tokenId, 500, T0 + 1, T0 + 5, 10, keccak256("r"));
+        assertEq(vault.accrued(artist), 500);
+
+        // only the accrued account can use its balance, redirected to any non-zero target
+        vm.prank(artist);
+        vm.expectRevert(RoyaltyVault.ZeroAddress.selector);
+        vault.withdrawTo(address(0));
+
+        uint256 before = usdc.balanceOf(other);
+        vm.prank(artist);
+        vault.withdrawTo(other);
+        assertEq(usdc.balanceOf(other), before + 500);
+        assertEq(usdc.balanceOf(artist), 0);
+        assertEq(vault.accrued(artist), 0);
+
+        // nothing left -> revert
+        vm.prank(artist);
+        vm.expectRevert(RoyaltyVault.NothingToWithdraw.selector);
+        vault.withdrawTo(other);
+    }
+
     function test_periodMustLieInsideGrantWindow() public {
         uint256 workId = _registerVerifiedWork();
         LicenseRegistry.GrantParams memory p = _grantParams();
