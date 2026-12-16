@@ -146,37 +146,50 @@ contract LicenseRegistryTest is RegistryTestBase {
     // L2: locked() reflects current transferability
     // ------------------------------------------------------------------
 
-    function test_lockedReflectsCurrentTransferability() public {
+    function test_lockedIsPermanentSoulboundSemantics() public {
         uint256 workId = _registerVerifiedWork();
 
+        // permanent soulbound grant
         LicenseRegistry.GrantParams memory p = _grantParams();
         p.workId = workId;
-        p.transferable = true;
+        p.transferable = false;
         vm.prank(artist);
         licenseRegistry.grant(p);
-        uint256 activeTransferable = licenseRegistry.totalGrants();
-        assertFalse(licenseRegistry.locked(activeTransferable));
+        uint256 soulbound = licenseRegistry.totalGrants();
+        assertTrue(licenseRegistry.locked(soulbound));
 
-        // future-dated transferable grant is locked until its window opens
-        uint64 nowTs = _nowTs();
-        p.validFrom = nowTs + 100;
-        p.validTo = nowTs + 200;
+        // transferable grant: locked() stays false regardless of liveness
+        p.transferable = true;
+        p.validFrom = _nowTs() + 100;
+        p.validTo = _nowTs() + 200;
         p.deedHash = keccak256("future-deed");
         vm.prank(artist);
         licenseRegistry.grant(p);
-        uint256 futureTransferable = licenseRegistry.totalGrants();
-        assertTrue(licenseRegistry.locked(futureTransferable)); // not active yet
+        uint256 transferable = licenseRegistry.totalGrants();
+        assertFalse(licenseRegistry.locked(transferable)); // future window
+        assertFalse(licenseRegistry.isActive(transferable));
 
-        vm.warp(nowTs + 100);
-        assertFalse(licenseRegistry.locked(futureTransferable)); // active window
+        vm.warp(_nowTs() + 100);
+        assertFalse(licenseRegistry.locked(transferable)); // active window
+        assertTrue(licenseRegistry.isActive(transferable));
 
-        vm.warp(nowTs + 201);
-        assertTrue(licenseRegistry.locked(futureTransferable)); // expired -> not transferable
+        vm.warp(_nowTs() + 101);
+        assertFalse(licenseRegistry.locked(transferable)); // expired window
+        assertFalse(licenseRegistry.isActive(transferable));
 
-        // revoked transferable grant reports locked
+        // even when revoked, a transferable token is unlocked (permanently transferable),
+        // it is simply not currently active
+        p.validFrom = 0;
+        p.validTo = 0;
+        p.deedHash = keccak256("perpetual-deed");
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 activeTransferable = licenseRegistry.totalGrants();
+        assertTrue(licenseRegistry.isActive(activeTransferable));
         vm.prank(artist);
         licenseRegistry.revoke(activeTransferable);
-        assertTrue(licenseRegistry.locked(activeTransferable));
+        assertFalse(licenseRegistry.locked(activeTransferable));
+        assertFalse(licenseRegistry.isActive(activeTransferable));
     }
 
     function test_exclusiveGrantsConflictUntilRevoked() public {
