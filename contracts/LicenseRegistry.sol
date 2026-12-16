@@ -530,8 +530,10 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         return _userExpires[tokenId];
     }
 
-    /// @notice Raw rental record, retained after expiry so past renters can settle usage
-    ///         accrued during their rental (arrears invoicing).
+    /// @notice Raw active-rental fields (user, since, expires). Cleared on transfer,
+    ///         revoke, void, dispute and supersede. Rental history for arrears settlement
+    ///         is retained separately as append-only intervals and queried through
+    ///         `wasAuthorizedUserFor`.
     function rentalOf(uint256 tokenId) external view returns (address user, uint64 since, uint64 expires) {
         return (_users[tokenId], _userSince[tokenId], _userExpires[tokenId]);
     }
