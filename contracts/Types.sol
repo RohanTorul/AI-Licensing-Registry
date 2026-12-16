@@ -30,6 +30,8 @@ library Types {
         bytes32 verificationUid; // verifier attestation UID (EAS)
         WorkStatus status;
         uint64 claimedAt;
+        uint64 verifiedAt; // when the claim last became Verified (0 = never)
+        uint64 terminatedAt; // when it last left Verified via dispute/void (0 = not terminated)
     }
 
     /// @notice A collective (Merkle-root) grant source. Roots must be registered by their
@@ -40,6 +42,8 @@ library Types {
         string metadataURI;
         WorkStatus status;
         uint64 claimedAt;
+        uint64 verifiedAt; // when the root last became Verified (0 = never)
+        uint64 terminatedAt; // when it last left Verified via dispute/void (0 = not terminated)
     }
 
     struct Grant {
