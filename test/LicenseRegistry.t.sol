@@ -435,6 +435,23 @@ contract LicenseRegistryTest is RegistryTestBase {
         licenseRegistry.setUser(tokenId, other, expires);
     }
 
+    function test_userOfExpiresAtExactTimestamp() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        uint64 expires = uint64(block.timestamp) + 500;
+        vm.prank(lab);
+        licenseRegistry.setUser(tokenId, renter, expires);
+
+        // one second before expiry: still the user
+        vm.warp(expires - 1);
+        assertEq(licenseRegistry.userOf(tokenId), renter);
+        assertTrue(licenseRegistry.isAuthorizedUser(tokenId, renter));
+
+        // at expires: ERC-4907 says the user is expired
+        vm.warp(expires);
+        assertEq(licenseRegistry.userOf(tokenId), address(0));
+        assertFalse(licenseRegistry.isAuthorizedUser(tokenId, renter));
+    }
+
     function test_transferClearsTheRenter() public {
         uint256 workId = _registerVerifiedWork();
         LicenseRegistry.GrantParams memory p = _grantParams();
