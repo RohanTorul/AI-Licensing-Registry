@@ -18,6 +18,7 @@ contract ModelRegistry is AccessControl {
     error NotOperator(uint256 manifestId, address caller);
     error LicenseNotHeld(uint256 licenseTokenId, address caller);
     error AlreadyDeclared(uint256 manifestId, uint256 licenseTokenId);
+    error LicenseNotDeclared(uint256 manifestId, uint256 licenseTokenId);
 
     event ManifestPublished(
         uint256 indexed manifestId,
@@ -29,6 +30,7 @@ contract ModelRegistry is AccessControl {
     event ManifestDeactivated(uint256 indexed manifestId);
     event LicenseDeclared(uint256 indexed manifestId, uint256 indexed licenseTokenId);
     event LicensesCleared(uint256 indexed manifestId);
+    event LicenseUndeclared(uint256 indexed manifestId, uint256 indexed licenseTokenId);
     event CoverageAttested(uint256 indexed manifestId, bytes32 attestationUid);
 
     struct Manifest {
@@ -122,6 +124,31 @@ contract ModelRegistry is AccessControl {
         }
     }
 
+    /// @notice Withdraw a previously declared license token from a manifest.
+    /// @dev    Changing the declared set invalidates any existing coverage opinion.
+    function unlinkLicense(uint256 manifestId, uint256 licenseTokenId) external {
+        Manifest storage m = _manifest(manifestId);
+        if (msg.sender != m.operator) revert NotOperator(manifestId, msg.sender);
+        if (!_isLinked[manifestId][licenseTokenId]) {
+            revert LicenseNotDeclared(manifestId, licenseTokenId);
+        }
+
+        uint256[] storage tokens = _linkedLicenses[manifestId];
+        uint256 len = tokens.length;
+        for (uint256 i = 0; i < len; ++i) {
+            if (tokens[i] == licenseTokenId) {
+                tokens[i] = tokens[len - 1];
+                tokens.pop();
+                break;
+            }
+        }
+        _isLinked[manifestId][licenseTokenId] = false;
+        if (m.coverageUid != bytes32(0)) {
+            m.coverageUid = bytes32(0);
+        }
+        emit LicenseUndeclared(manifestId, licenseTokenId);
+    }
+
     // ---------------------------------------------------------------------
     // Auditor actions
     // ---------------------------------------------------------------------
@@ -155,6 +182,34 @@ contract ModelRegistry is AccessControl {
     function linkedLicenses(uint256 manifestId) external view returns (uint256[] memory) {
         _manifest(manifestId);
         return _linkedLicenses[manifestId];
+    }
+
+    /// @notice True when the token is declared for this manifest AND the operator
+    ///         is currently authorized on it (holder or active renter, live grant).
+    function isDeclarationLive(uint256 manifestId, uint256 licenseTokenId)
+        external
+        view
+        returns (bool)
+    {
+        Manifest storage m = _manifest(manifestId);
+        if (!_isLinked[manifestId][licenseTokenId]) return false;
+        return licenseRegistry.isAuthorizedUser(licenseTokenId, m.operator);
+    }
+
+    /// @notice True when the manifest is active, has an anchored coverage opinion,
+    ///         and every declared license token is currently live for the operator.
+    /// @dev    Dynamic signal: revocations, expiries, work/root voids or a lapsed
+    ///         rental make this false even though `coverageUid` remains anchored.
+    function isCoverageValid(uint256 manifestId) external view returns (bool) {
+        Manifest storage m = _manifest(manifestId);
+        if (!m.active || m.coverageUid == bytes32(0)) return false;
+        uint256[] storage tokens = _linkedLicenses[manifestId];
+        uint256 len = tokens.length;
+        if (len == 0) return false;
+        for (uint256 i = 0; i < len; ++i) {
+            if (!licenseRegistry.isAuthorizedUser(tokens[i], m.operator)) return false;
+        }
+        return true;
     }
 
     function totalManifests() external view returns (uint256) {
