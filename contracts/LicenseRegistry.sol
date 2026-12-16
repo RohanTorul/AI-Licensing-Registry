@@ -502,6 +502,17 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         return workRegistry.wasWorksRootVerifiedAt(g.worksRoot, ts);
     }
 
+    /// @notice True if the grant's source was Verified for the entire half-open
+    ///         period `[periodStart, periodEnd)`.
+    function wasLicensedThroughout(uint256 tokenId, uint64 periodStart, uint64 periodEnd) external view returns (bool) {
+        Types.Grant storage g = _grants[tokenId];
+        if (g.status == Types.GrantStatus.None) return false;
+        if (g.workId != 0) {
+            return workRegistry.wasVerifiedThroughout(g.workId, periodStart, periodEnd);
+        }
+        return workRegistry.wasWorksRootVerifiedThroughout(g.worksRoot, periodStart, periodEnd);
+    }
+
     // ---------------------------------------------------------------------
     // EIP-5192: soulbound / locked
     // ---------------------------------------------------------------------

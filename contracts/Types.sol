@@ -34,6 +34,13 @@ library Types {
         uint64 terminatedAt; // when it last left Verified via dispute/void (0 = not terminated)
     }
 
+    /// @notice Half-open time interval `[start, end)`; `end == 0` means open-ended.
+    ///         Used for append-only verification, ownership and rental histories.
+    struct TimeInterval {
+        uint64 start;
+        uint64 end;
+    }
+
     /// @notice A collective (Merkle-root) grant source. Roots must be registered by their
     ///         owner and verifier-attested before any collective grant/offer can reference them.
     struct WorksRootClaim {

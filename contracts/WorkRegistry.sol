@@ -42,6 +42,9 @@ contract WorkRegistry is ERC721, AccessControl {
     uint256 private _nextId;
     mapping(uint256 => Types.Work) private _works;
     mapping(bytes32 => Types.WorksRootClaim) private _worksRoots;
+    // Append-only verified periods; prior intervals are never rewritten by later events.
+    mapping(uint256 => Types.TimeInterval[]) private _workIntervals;
+    mapping(bytes32 => Types.TimeInterval[]) private _rootIntervals;
 
     constructor(address admin) ERC721("WorkClaim", "WORK") {
         if (admin == address(0)) revert ZeroAddress();
@@ -130,8 +133,10 @@ contract WorkRegistry is ERC721, AccessControl {
         if (attestationUid == bytes32(0)) revert ZeroHash();
         w.verificationUid = attestationUid;
         w.status = Types.WorkStatus.Verified;
-        w.verifiedAt = Time.nowTs();
+        uint64 nowTs = Time.nowTs();
+        w.verifiedAt = nowTs;
         w.terminatedAt = 0;
+        _workIntervals[workId].push(Types.TimeInterval({start: nowTs, end: 0}));
         emit WorkVerified(workId, attestationUid);
     }
 
@@ -156,7 +161,9 @@ contract WorkRegistry is ERC721, AccessControl {
         }
 
         if (w.status == Types.WorkStatus.Verified) {
-            w.terminatedAt = Time.nowTs();
+            uint64 nowTs = Time.nowTs();
+            w.terminatedAt = nowTs;
+            _closeOpenInterval(_workIntervals[workId], nowTs);
         }
         w.status = Types.WorkStatus.Disputed;
         emit WorkDisputed(workId, msg.sender);
@@ -170,15 +177,19 @@ contract WorkRegistry is ERC721, AccessControl {
         }
 
         if (voidWork) {
-            if (w.terminatedAt == 0) w.terminatedAt = Time.nowTs();
+            uint64 nowTs = Time.nowTs();
+            if (w.terminatedAt == 0) w.terminatedAt = nowTs;
+            _closeOpenInterval(_workIntervals[workId], nowTs);
             w.status = Types.WorkStatus.Voided;
         } else {
             // An unverified claim can only be voided. Reinstating requires an existing
             // verifier attestation so an arbiter alone cannot create a licensable claim.
             if (w.verificationUid == bytes32(0)) revert CannotReinstateUnverifiedWork(workId);
+            uint64 nowTs = Time.nowTs();
             w.status = Types.WorkStatus.Verified;
-            w.verifiedAt = Time.nowTs();
+            w.verifiedAt = nowTs;
             w.terminatedAt = 0;
+            _workIntervals[workId].push(Types.TimeInterval({start: nowTs, end: 0}));
         }
         emit WorkAdjudicated(workId, voidWork, msg.sender);
     }
@@ -196,8 +207,10 @@ contract WorkRegistry is ERC721, AccessControl {
 
         r.attestationUid = attestationUid;
         r.status = Types.WorkStatus.Verified;
-        r.verifiedAt = Time.nowTs();
+        uint64 nowTs = Time.nowTs();
+        r.verifiedAt = nowTs;
         r.terminatedAt = 0;
+        _rootIntervals[root].push(Types.TimeInterval({start: nowTs, end: 0}));
         emit WorksRootVerified(root, attestationUid);
     }
 
@@ -220,7 +233,9 @@ contract WorkRegistry is ERC721, AccessControl {
         }
 
         if (r.status == Types.WorkStatus.Verified) {
-            r.terminatedAt = Time.nowTs();
+            uint64 nowTs = Time.nowTs();
+            r.terminatedAt = nowTs;
+            _closeOpenInterval(_rootIntervals[root], nowTs);
         }
         r.status = Types.WorkStatus.Disputed;
         emit WorksRootDisputed(root, msg.sender);
@@ -233,15 +248,19 @@ contract WorkRegistry is ERC721, AccessControl {
         }
 
         if (voidRoot) {
-            if (r.terminatedAt == 0) r.terminatedAt = Time.nowTs();
+            uint64 nowTs = Time.nowTs();
+            if (r.terminatedAt == 0) r.terminatedAt = nowTs;
+            _closeOpenInterval(_rootIntervals[root], nowTs);
             r.status = Types.WorkStatus.Voided;
         } else {
             if (r.attestationUid == bytes32(0)) {
                 revert CannotReinstateUnverifiedWorksRoot(root);
             }
+            uint64 nowTs = Time.nowTs();
             r.status = Types.WorkStatus.Verified;
-            r.verifiedAt = Time.nowTs();
+            r.verifiedAt = nowTs;
             r.terminatedAt = 0;
+            _rootIntervals[root].push(Types.TimeInterval({start: nowTs, end: 0}));
         }
         emit WorksRootAdjudicated(root, voidRoot, msg.sender);
     }
@@ -285,26 +304,74 @@ contract WorkRegistry is ERC721, AccessControl {
         return _worksRoot(root).status == Types.WorkStatus.Verified;
     }
 
-    /// @notice True if the work was `Verified` at timestamp `ts` (between its most
-    ///         recent verification/reinstatement and any later dispute/void).
+    /// @notice True if the work was `Verified` at timestamp `ts`, based on the
+    ///         append-only verified-interval history (later disputes/reinstatements never
+    ///         change the answer for an earlier timestamp).
     function wasVerifiedAt(uint256 workId, uint64 ts) public view returns (bool) {
-        Types.Work storage w = _work(workId);
-        if (w.verifiedAt == 0 || ts < w.verifiedAt) return false;
-        if (w.terminatedAt != 0 && ts >= w.terminatedAt) return false;
-        return true;
+        _work(workId);
+        return _coversInstant(_workIntervals[workId], ts);
+    }
+
+    /// @notice True if the work was verified for the entire half-open period
+    ///         `[periodStart, periodEnd)`.
+    function wasVerifiedThroughout(uint256 workId, uint64 periodStart, uint64 periodEnd) public view returns (bool) {
+        _work(workId);
+        return _coversRange(_workIntervals[workId], periodStart, periodEnd);
     }
 
     /// @notice Root counterpart of `wasVerifiedAt`.
     function wasWorksRootVerifiedAt(bytes32 root, uint64 ts) public view returns (bool) {
-        Types.WorksRootClaim storage r = _worksRoot(root);
-        if (r.verifiedAt == 0 || ts < r.verifiedAt) return false;
-        if (r.terminatedAt != 0 && ts >= r.terminatedAt) return false;
-        return true;
+        _worksRoot(root);
+        return _coversInstant(_rootIntervals[root], ts);
+    }
+
+    /// @notice Root counterpart of `wasVerifiedThroughout`.
+    function wasWorksRootVerifiedThroughout(bytes32 root, uint64 periodStart, uint64 periodEnd)
+        public
+        view
+        returns (bool)
+    {
+        _worksRoot(root);
+        return _coversRange(_rootIntervals[root], periodStart, periodEnd);
     }
 
     // ---------------------------------------------------------------------
     // Internals
     // ---------------------------------------------------------------------
+
+    function _closeOpenInterval(Types.TimeInterval[] storage intervals, uint64 ts) private {
+        uint256 len = intervals.length;
+        if (len != 0 && intervals[len - 1].end == 0) {
+            intervals[len - 1].end = ts;
+        }
+    }
+
+    /// @dev Intervals are appended in non-decreasing `start` order.
+    function _coversInstant(Types.TimeInterval[] storage intervals, uint64 ts) private view returns (bool) {
+        for (uint256 i = intervals.length; i > 0; --i) {
+            Types.TimeInterval storage iv = intervals[i - 1];
+            if (iv.start <= ts) {
+                return iv.end == 0 || ts < iv.end;
+            }
+        }
+        return false;
+    }
+
+    /// @dev A single verified interval must cover the whole half-open period.
+    function _coversRange(Types.TimeInterval[] storage intervals, uint64 start, uint64 end)
+        private
+        view
+        returns (bool)
+    {
+        if (end <= start) return false;
+        for (uint256 i = intervals.length; i > 0; --i) {
+            Types.TimeInterval storage iv = intervals[i - 1];
+            if (iv.start <= start) {
+                return iv.end == 0 || iv.end >= end;
+            }
+        }
+        return false;
+    }
 
     function _work(uint256 workId) private view returns (Types.Work storage) {
         if (workId == 0 || workId > _nextId) revert UnknownWork(workId);
