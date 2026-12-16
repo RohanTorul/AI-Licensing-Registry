@@ -74,9 +74,9 @@ fn validate_integers(value: &Value) -> Result<()> {
 
 /// Deterministic JSON: object keys sorted, no whitespace.
 ///
-/// Numbers follow `serde_json`'s formatting, so prefer integers or strings for
-/// decimals (the JS reference encoder cannot distinguish `1.0` from `1`).
-pub fn canonical_value(value: &Value) -> String {
+/// Private on purpose: callers must go through [`canonical_json`] (or one of the
+/// typed hash helpers), which reject non-integer numbers before reaching this.
+fn canonical_value(value: &Value) -> String {
     match value {
         Value::Null => "null".to_string(),
         Value::Bool(b) => b.to_string(),
@@ -440,6 +440,10 @@ mod tests {
 
     #[test]
     fn float_numbers_are_rejected() {
+        assert!(matches!(
+            canonical_json(&json!({ "rate": 0.0004 })),
+            Err(Error::NonIntegerNumber)
+        ));
         assert!(matches!(
             scope_hash(&json!({ "rate": 0.0004 })),
             Err(Error::NonIntegerNumber)
