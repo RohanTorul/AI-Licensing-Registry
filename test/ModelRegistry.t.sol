@@ -182,12 +182,9 @@ contract ModelRegistryTest is RegistryTestBase {
             tooMany[i] = i + 1;
         }
 
+        uint256 cap = modelRegistry.MAX_DECLARED_LICENSES();
         vm.prank(lab);
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                ModelRegistry.TooManyDeclaredLicenses.selector, uint256(65), modelRegistry.MAX_DECLARED_LICENSES()
-            )
-        );
+        vm.expectRevert(abi.encodeWithSelector(ModelRegistry.TooManyDeclaredLicenses.selector, uint256(65), cap));
         modelRegistry.declareLicenses(manifestId, tooMany);
         assertEq(modelRegistry.linkedLicenses(manifestId).length, 0);
     }
