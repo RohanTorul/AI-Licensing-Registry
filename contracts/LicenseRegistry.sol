@@ -98,6 +98,9 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
 
     uint256 private _nextId;
     mapping(uint256 => Types.Grant) private _grants;
+    // Append-only grant-active intervals (closed on revoke/supersede/dispute/void, reopened
+    // on reinstatement) so dispute gaps stay invalid in history and arrears settlement.
+    mapping(uint256 => Types.TimeInterval[]) private _grantIntervals;
     mapping(uint256 => address) private _users;
     mapping(uint256 => uint64) private _userSince;
     mapping(uint256 => uint64) private _userExpires;
@@ -187,6 +190,8 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
             status: Types.GrantStatus.Active,
             supersededBy: 0
         });
+
+        _grantIntervals[tokenId].push(Types.TimeInterval({start: nowTs, end: 0}));
 
         // State is final before any external interaction (including ERC-721 receiver hooks).
         if (p.exclusive) {
@@ -351,8 +356,10 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
             revert InvalidStatus(tokenId, g.status);
         }
 
+        uint64 nowTs = Time.nowTs();
         g.status = Types.GrantStatus.Revoked;
-        g.revokedAt = Time.nowTs();
+        g.revokedAt = nowTs;
+        _closeGrantInterval(tokenId, nowTs);
         _clearExclusive(tokenId, g.workId);
         _clearUser(tokenId);
         emit GrantRevoked(tokenId, msg.sender);
@@ -380,9 +387,11 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
             revert InvalidSuccessor(tokenId, successorTokenId);
         }
 
+        uint64 nowTs = Time.nowTs();
         g.status = Types.GrantStatus.Superseded;
-        g.revokedAt = Time.nowTs();
+        g.revokedAt = nowTs;
         g.supersededBy = successorTokenId;
+        _closeGrantInterval(tokenId, nowTs);
         _clearExclusive(tokenId, g.workId);
         _clearUser(tokenId);
         emit GrantSuperseded(tokenId, msg.sender, successorTokenId);
@@ -396,8 +405,10 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
             revert InvalidStatus(tokenId, g.status);
         }
 
+        uint64 nowTs = Time.nowTs();
         g.status = Types.GrantStatus.Disputed;
-        g.revokedAt = Time.nowTs();
+        g.revokedAt = nowTs;
+        _closeGrantInterval(tokenId, nowTs);
         _clearUser(tokenId);
         emit GrantDisputed(tokenId, msg.sender);
     }
@@ -411,8 +422,10 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         }
 
         if (voided) {
+            uint64 nowTs = Time.nowTs();
             g.status = Types.GrantStatus.Voided;
-            g.revokedAt = Time.nowTs();
+            g.revokedAt = nowTs;
+            _closeGrantInterval(tokenId, nowTs);
             _clearExclusive(tokenId, g.workId);
             _clearUser(tokenId);
         } else {
@@ -424,8 +437,10 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
                 }
                 _exclusiveGrant[g.workId] = tokenId;
             }
+            uint64 nowTs = Time.nowTs();
             g.status = Types.GrantStatus.Active;
             g.revokedAt = 0;
+            _grantIntervals[tokenId].push(Types.TimeInterval({start: nowTs, end: 0}));
         }
         emit GrantAdjudicated(tokenId, voided, msg.sender);
     }
@@ -438,8 +453,10 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
             revert InvalidStatus(tokenId, g.status);
         }
 
+        uint64 nowTs = Time.nowTs();
         g.status = Types.GrantStatus.Voided;
-        g.revokedAt = Time.nowTs();
+        g.revokedAt = nowTs;
+        _closeGrantInterval(tokenId, nowTs);
         _clearExclusive(tokenId, g.workId);
         _clearUser(tokenId);
         emit GrantAdjudicated(tokenId, true, msg.sender);
@@ -598,16 +615,23 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
 
     /// @notice Lightweight historical check: was this grant within its valid window at `ts`?
     /// @dev    For full audit reconstruction (dispute windows, transfers) replay the events.
-    /// @notice Historical check: was this grant within its valid window at `ts`,
-    ///         before any termination event?
+    /// @notice True if the grant itself was continuously active for the whole
+    ///         half-open period `[periodStart, periodEnd)` (no revoke/dispute/supersede/void
+    ///         gap, including a grant dispute gap later followed by reinstatement).
+    function wasActiveThroughout(uint256 tokenId, uint64 periodStart, uint64 periodEnd) external view returns (bool) {
+        return _coversHistory(_grantIntervals[tokenId], periodStart, periodEnd);
+    }
+
+    /// @notice Historical check: was this grant within its valid window at `ts`?
     /// @dev    Semantics:
     ///           - `Voided` grants are treated as never valid (forged).
-    ///           - `Revoked`, `Superseded` and `Disputed` grants are valid for timestamps
-    ///             strictly before `revokedAt` (the revocation/supersede/dispute time),
-    ///             and invalid from that timestamp onward.
-    ///           - A reinstated grant has `revokedAt == 0` again and is valid for the
-    ///             whole window.
-    ///         For full audit reconstruction (transfers, dispute windows) replay events.
+    ///           - Grant-active periods are append-only intervals closed on revoke,
+    ///             supersede, dispute and void, and reopened on reinstatement. A dispute
+    ///             or revocation gap therefore stays invalid forever, while periods
+    ///             before/after it remain valid.
+    ///           - The source work/root must also have been `Verified` at `ts`
+    ///             (append-only verified intervals in WorkRegistry).
+    ///         For full audit reconstruction (transfers, rental history) replay events.
     function wasValidAt(uint256 tokenId, uint64 ts) external view returns (bool) {
         Types.Grant storage g = _grants[tokenId];
         if (g.status == Types.GrantStatus.None || g.status == Types.GrantStatus.Voided) {
@@ -615,7 +639,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         }
         if (ts < g.validFrom || ts < g.mintedAt) return false;
         if (g.validTo != 0 && ts > g.validTo) return false;
-        if (g.revokedAt != 0 && ts >= g.revokedAt) return false;
+        if (!_grantActiveAt(tokenId, ts)) return false;
         // The grant is only historically valid while its source was Verified.
         if (g.workId != 0) {
             if (!workRegistry.wasVerifiedAt(g.workId, ts)) return false;
@@ -701,6 +725,26 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         if (workId != 0 && _exclusiveGrant[workId] == tokenId) {
             delete _exclusiveGrant[workId];
         }
+    }
+
+    function _closeGrantInterval(uint256 tokenId, uint64 ts) private {
+        Types.TimeInterval[] storage list = _grantIntervals[tokenId];
+        uint256 len = list.length;
+        if (len != 0 && list[len - 1].end == 0) {
+            list[len - 1].end = ts;
+        }
+    }
+
+    /// @dev True if the grant was continuously active at instant `ts`.
+    function _grantActiveAt(uint256 tokenId, uint64 ts) private view returns (bool) {
+        Types.TimeInterval[] storage list = _grantIntervals[tokenId];
+        for (uint256 i = list.length; i > 0; --i) {
+            Types.TimeInterval storage iv = list[i - 1];
+            if (iv.start <= ts) {
+                return iv.end == 0 || ts < iv.end;
+            }
+        }
+        return false;
     }
 
     function _closeOwnerInterval(uint256 tokenId, address user, uint64 ts) private {
