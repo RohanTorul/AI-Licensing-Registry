@@ -181,6 +181,94 @@ contract WorkRegistryTest is RegistryTestBase {
     }
 
     // ------------------------------------------------------------------
+    // R4: a Verified claim/root's attestation UID can be rotated by the verifier
+    // ------------------------------------------------------------------
+
+    function test_verifierCanRotateAttestationUid() public {
+        uint256 workId = _registerVerifiedWork();
+        bytes32 oldUid = workRegistry.getWork(workId).verificationUid;
+        uint64 verifiedAt = workRegistry.getWork(workId).verifiedAt;
+        bytes32 newUid = keccak256("rotated-att");
+
+        bytes32 verifierRole = workRegistry.VERIFIER_ROLE();
+        vm.prank(other);
+        _expectUnauthorized(other, verifierRole);
+        workRegistry.updateWorkAttestation(workId, newUid);
+
+        vm.prank(verifier);
+        vm.expectRevert(WorkRegistry.ZeroHash.selector);
+        workRegistry.updateWorkAttestation(workId, bytes32(0));
+
+        vm.prank(verifier);
+        workRegistry.updateWorkAttestation(workId, newUid);
+        assertEq(workRegistry.getWork(workId).verificationUid, newUid);
+        assertTrue(workRegistry.getWork(workId).verificationUid != oldUid);
+        assertEq(uint256(workRegistry.getWork(workId).status), uint256(Types.WorkStatus.Verified));
+        assertEq(workRegistry.getWork(workId).verifiedAt, verifiedAt);
+        assertTrue(workRegistry.isLicensable(workId));
+
+        // only Verified claims can rotate: Claimed / Disputed / Voided revert
+        vm.prank(artist);
+        workRegistry.claimWork(keccak256("w-rotate-claimed"), "ipfs://c");
+        uint256 claimedId = workRegistry.totalClaims();
+        vm.prank(verifier);
+        vm.expectRevert(
+            abi.encodeWithSelector(WorkRegistry.InvalidWorkStatus.selector, claimedId, Types.WorkStatus.Claimed)
+        );
+        workRegistry.updateWorkAttestation(claimedId, newUid);
+
+        vm.prank(verifier);
+        workRegistry.disputeWork(workId);
+        vm.prank(verifier);
+        vm.expectRevert(
+            abi.encodeWithSelector(WorkRegistry.InvalidWorkStatus.selector, workId, Types.WorkStatus.Disputed)
+        );
+        workRegistry.updateWorkAttestation(workId, keccak256("disputed-att"));
+
+        vm.prank(arbiter);
+        workRegistry.adjudicate(workId, true);
+        vm.prank(verifier);
+        vm.expectRevert(
+            abi.encodeWithSelector(WorkRegistry.InvalidWorkStatus.selector, workId, Types.WorkStatus.Voided)
+        );
+        workRegistry.updateWorkAttestation(workId, keccak256("voided-att"));
+    }
+
+    function test_worksRootAttestationRotationAndGuards() public {
+        bytes32 root = keccak256("root-rotate");
+        vm.prank(artist);
+        workRegistry.registerWorksRoot(root, "ipfs://root");
+
+        // cannot rotate while Claimed
+        vm.prank(verifier);
+        vm.expectRevert(
+            abi.encodeWithSelector(WorkRegistry.InvalidWorksRootStatus.selector, root, Types.WorkStatus.Claimed)
+        );
+        workRegistry.updateWorksRootAttestation(root, keccak256("too-early"));
+
+        vm.prank(verifier);
+        workRegistry.verifyWorksRoot(root, keccak256("root-att"));
+        bytes32 newAtt = keccak256("new-root-att");
+
+        vm.prank(verifier);
+        vm.expectRevert(WorkRegistry.ZeroHash.selector);
+        workRegistry.updateWorksRootAttestation(root, bytes32(0));
+
+        vm.prank(verifier);
+        workRegistry.updateWorksRootAttestation(root, newAtt);
+        assertEq(workRegistry.getWorksRoot(root).attestationUid, newAtt);
+        assertTrue(workRegistry.isWorksRootLicensable(root));
+
+        vm.prank(verifier);
+        workRegistry.disputeWorksRoot(root);
+        vm.prank(verifier);
+        vm.expectRevert(
+            abi.encodeWithSelector(WorkRegistry.InvalidWorksRootStatus.selector, root, Types.WorkStatus.Disputed)
+        );
+        workRegistry.updateWorksRootAttestation(root, keccak256("disputed-root-att"));
+    }
+
+    // ------------------------------------------------------------------
     // M13: verification cannot overwrite an existing/previous attestation
     // ------------------------------------------------------------------
 
