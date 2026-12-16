@@ -310,7 +310,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         uint64 nowTs = uint64(block.timestamp);
 
         vm.warp(nowTs + 10);
-        vm.prank(verifier);
+        vm.prank(disputer);
         licenseRegistry.dispute(tokenId);
         uint64 disputedAt = uint64(block.timestamp);
 
@@ -325,7 +325,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         assertTrue(licenseRegistry.wasValidAt(tokenId, nowTs + 1e9));
 
         // voiding marks the grant invalid for all timestamps
-        vm.prank(verifier);
+        vm.prank(disputer);
         licenseRegistry.dispute(tokenId);
         vm.prank(arbiter);
         licenseRegistry.adjudicate(tokenId, true);
@@ -337,7 +337,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         (, uint256 tokenId) = _issueSimpleGrant();
         assertTrue(licenseRegistry.isAuthorizedUser(tokenId, lab));
 
-        vm.prank(verifier);
+        vm.prank(disputer);
         licenseRegistry.dispute(tokenId);
         assertEq(
             uint256(licenseRegistry.grantOf(tokenId).status),
@@ -360,7 +360,7 @@ contract LicenseRegistryTest is RegistryTestBase {
 
     function test_disputeToReinstateReturnsGrantToActive() public {
         (, uint256 tokenId) = _issueSimpleGrant();
-        vm.prank(verifier);
+        vm.prank(disputer);
         licenseRegistry.dispute(tokenId);
         vm.prank(arbiter);
         licenseRegistry.adjudicate(tokenId, false);
@@ -466,6 +466,96 @@ contract LicenseRegistryTest is RegistryTestBase {
             )
         );
         licenseRegistry.transferFrom(lab, other, token2);
+    }
+
+    // ------------------------------------------------------------------
+    // L10: voidGrant and fuzz coverage
+    // ------------------------------------------------------------------
+
+    function test_voidGrantByArbiterInvalidatesActiveGrant() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        assertTrue(licenseRegistry.isActive(tokenId));
+
+        bytes32 arbiterRole = licenseRegistry.ARBITER_ROLE();
+        vm.prank(other);
+        _expectUnauthorized(other, arbiterRole);
+        licenseRegistry.voidGrant(tokenId);
+
+        vm.expectEmit(true, true, false, true, address(licenseRegistry));
+        emit GrantAdjudicated(tokenId, true, arbiter);
+        vm.prank(arbiter);
+        licenseRegistry.voidGrant(tokenId);
+
+        assertEq(
+            uint256(licenseRegistry.grantOf(tokenId).status),
+            uint256(Types.GrantStatus.Voided)
+        );
+        assertFalse(licenseRegistry.isActive(tokenId));
+        assertFalse(licenseRegistry.isAuthorizedUser(tokenId, lab));
+
+        // voiding again is rejected
+        vm.prank(arbiter);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LicenseRegistry.InvalidStatus.selector, tokenId, Types.GrantStatus.Voided
+            )
+        );
+        licenseRegistry.voidGrant(tokenId);
+
+        // a revoked grant cannot be voided either
+        (uint256 workId2, uint256 token2) = _issueSimpleGrant();
+        vm.prank(artist);
+        licenseRegistry.revoke(token2);
+        vm.prank(arbiter);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LicenseRegistry.InvalidStatus.selector, token2, Types.GrantStatus.Revoked
+            )
+        );
+        licenseRegistry.voidGrant(token2);
+        assertEq(licenseRegistry.grantOf(token2).workId, workId2);
+    }
+
+    function testFuzz_soulboundGrantAlwaysLockedAndUntransferable(
+        uint64 fromOffset,
+        uint64 duration
+    ) public {
+        uint64 nowTs = uint64(block.timestamp);
+        uint64 start = nowTs + (fromOffset % 30 days);
+        uint64 end = start + 1 + (duration % 30 days);
+        uint256 workId = _registerVerifiedWork();
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
+        p.transferable = false;
+        p.validFrom = start;
+        p.validTo = end;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 tokenId = licenseRegistry.totalGrants();
+
+        assertTrue(licenseRegistry.locked(tokenId));
+        vm.prank(lab);
+        vm.expectRevert(
+            abi.encodeWithSelector(LicenseRegistry.TokenNotTransferable.selector, tokenId)
+        );
+        licenseRegistry.transferFrom(lab, other, tokenId);
+    }
+
+    function testFuzz_wasValidAtMatchesWindowForActiveGrant(uint64 ts) public {
+        uint64 nowTs = uint64(block.timestamp);
+        uint64 start = nowTs + 100;
+        uint64 end = nowTs + 200;
+        uint256 workId = _registerVerifiedWork();
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
+        p.validFrom = start;
+        p.validTo = end;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 tokenId = licenseRegistry.totalGrants();
+
+        bool expected = ts >= start && ts <= end;
+        assertEq(licenseRegistry.wasValidAt(tokenId, ts), expected);
     }
 
     function test_supersedeMarksGrantReplaced() public {
@@ -881,7 +971,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         uint256 first = licenseRegistry.totalGrants();
 
         // dispute makes the first non-live; a second exclusive can be issued
-        vm.prank(verifier);
+        vm.prank(disputer);
         licenseRegistry.dispute(first);
         vm.prank(artist);
         licenseRegistry.grant(p);

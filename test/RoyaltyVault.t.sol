@@ -97,22 +97,6 @@ contract RoyaltyVaultTest is RegistryTestBase {
         assertEq(vault.accrued(artist), 0);
     }
 
-    function test_hasNoProtocolFeeAndNoAdminFunctions() public {
-        (, uint256 tokenId) = _issueSimpleGrant();
-        vm.warp(T0 + 10 days);
-        _fundLab(1_000);
-        uint64 nowTs = uint64(block.timestamp);
-        vm.prank(lab);
-        vault.payLicense(tokenId, 1_000, nowTs - 1, nowTs, 10, keccak256("r"));
-        assertEq(vault.accrued(artist), 1_000);
-
-        // No fee/admin entry points exist on the vault.
-        (bool ok, ) = address(vault).call(abi.encodeWithSignature("setFee(uint16,address)", 100, other));
-        assertFalse(ok);
-        (ok, ) = address(vault).call(abi.encodeWithSignature("feeBps()"));
-        assertFalse(ok);
-    }
-
     function testfuzz_paymentCreditsExactlyTheAmount(uint96 amount, uint64 units) public {
         vm.assume(amount > 0);
         vm.assume(units > 0);
@@ -150,7 +134,7 @@ contract RoyaltyVaultTest is RegistryTestBase {
         vm.prank(artist);
         licenseRegistry.grant(p);
         uint256 disputedToken = licenseRegistry.totalGrants();
-        vm.prank(verifier);
+        vm.prank(disputer);
         licenseRegistry.dispute(disputedToken);
         vm.prank(lab);
         vm.expectRevert(

@@ -18,3 +18,8 @@ fs_permissions = [
 
 [fuzz]
 runs = 256
+
+[invariant]
+runs = 64
+depth = 32
+fail_on_revert = false
