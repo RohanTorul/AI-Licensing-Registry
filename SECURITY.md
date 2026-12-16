@@ -6,9 +6,16 @@ Please report suspected vulnerabilities privately to the repository maintainers 
 
 ## Audit status
 
-- [`AUDIT.md`](AUDIT.md) records the internal critical audit (C1–C6, H1–H7, M1–M13, L1–L13).
-- Every finding was remediated on its own `audit/<id>-*` branch and merged (with tests) into `audit-fix-2026-12-16`; `git log --merges` shows one merge per finding.
-- **The code has not yet been independently audited.** Do not deploy with real money or real artists' rights before an external review.
+Audit trail (all in this repo):
+
+| Report | Scope |
+|---|---|
+| [`AUDIT.md`](AUDIT.md) | initial critical audit: C1–C6, H1–H7, M1–M13, L1–L13 |
+| [`AUDIT-FOLLOWUP.md`](AUDIT-FOLLOWUP.md) | review of the C/H/M/L fixes: R1–R17 (vanity / follow-up findings) |
+| [`AUDIT-FOLLOWUP-2.md`](AUDIT-FOLLOWUP-2.md) | merge review of the R fixes: S1–S10 (merge-blocking S1–S3 + polish) |
+
+- Every finding (C/H/M/L, R1–R17, S1–S10) was remediated on its own `audit/<id>-*` branch and merged with tests into `audit-fix-2026-12-16`; `git log --merges` shows the per-finding merges.
+- **The code has still not been independently audited.** Do not deploy with real money or real artists' rights before an external review.
 
 ## Checks enforced in CI
 
