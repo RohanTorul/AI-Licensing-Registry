@@ -101,6 +101,9 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     mapping(uint256 => address) private _users;
     mapping(uint256 => uint64) private _userSince;
     mapping(uint256 => uint64) private _userExpires;
+    // Append-only rental history per token and renter (kept for arrears settlement
+    // even after the active rental is replaced or cleared by revoke/dispute/void/transfer).
+    mapping(uint256 => mapping(address => Types.TimeInterval[])) private _rentalIntervals;
     mapping(uint256 => uint256) private _exclusiveGrant; // workId => exclusive tokenId
     uint256 private _nextOfferId;
     mapping(uint256 => Types.Offer) private _offers;
@@ -454,10 +457,41 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         if (g.status != Types.GrantStatus.Active || !_isActive(tokenId)) {
             revert InvalidStatus(tokenId, g.status);
         }
-        if (user != address(0) && expires <= Time.nowTs()) revert InvalidExpiry();
+        uint64 nowTs = Time.nowTs();
+        if (user != address(0) && expires <= nowTs) revert InvalidExpiry();
 
+        address oldUser = _users[tokenId];
+        if (oldUser != address(0) && oldUser != user) {
+            // A different renter replaces the active one: close the old record at now.
+            _closeActiveRental(tokenId, oldUser, nowTs);
+        }
+
+        if (user == address(0)) {
+            if (oldUser != address(0) || _userExpires[tokenId] != 0) {
+                delete _users[tokenId];
+                delete _userSince[tokenId];
+                delete _userExpires[tokenId];
+                emit UpdateUser(tokenId, address(0), 0);
+            }
+            return;
+        }
+
+        if (oldUser == user && _userExpires[tokenId] > nowTs) {
+            // Extending/shortening the same still-active renter: keep the original
+            // rental start so the renter's arrears window is not shortened.
+            Types.TimeInterval[] storage list = _rentalIntervals[tokenId][user];
+            if (list.length != 0) {
+                list[list.length - 1].end = expires;
+                _userExpires[tokenId] = expires;
+                emit UpdateUser(tokenId, user, expires);
+                return;
+            }
+        }
+
+        // New rental period for this renter.
+        _rentalIntervals[tokenId][user].push(Types.TimeInterval({start: nowTs, end: expires}));
         _users[tokenId] = user;
-        _userSince[tokenId] = user == address(0) ? 0 : Time.nowTs();
+        _userSince[tokenId] = nowTs;
         _userExpires[tokenId] = expires;
         emit UpdateUser(tokenId, user, expires);
     }
@@ -481,17 +515,23 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     }
 
     /// @notice True if `who` may settle usage for the period [periodStart, periodEnd):
-    ///         the current holder, or a recorded renter whose rental window covered
-    ///         the entire period.
+    ///         the current holder, or any recorded renter whose rental interval covered
+    ///         the entire period (history is retained after expiry/revocation/re-renting).
     function wasAuthorizedUserFor(uint256 tokenId, address who, uint64 periodStart, uint64 periodEnd)
         public
         view
         returns (bool)
     {
+        if (who == address(0)) return false;
         if (_ownerOf(tokenId) == who) return true;
-        if (who == address(0) || _users[tokenId] != who) return false;
-        uint64 since = _userSince[tokenId];
-        return since != 0 && periodStart >= since && periodEnd <= _userExpires[tokenId];
+        Types.TimeInterval[] storage list = _rentalIntervals[tokenId][who];
+        for (uint256 i = list.length; i > 0; --i) {
+            Types.TimeInterval storage iv = list[i - 1];
+            if (iv.start <= periodStart) {
+                return iv.end >= periodEnd;
+            }
+        }
+        return false;
     }
 
     /// @notice True if the grant's underlying work or collective root was Verified at `ts`.
@@ -657,7 +697,21 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         }
     }
 
+    /// @dev Closes the active rental's history interval at `ts` (never extends it past
+    ///      the recorded expiry) while preserving the history for arrears settlement.
+    function _closeActiveRental(uint256 tokenId, address user, uint64 ts) private {
+        Types.TimeInterval[] storage list = _rentalIntervals[tokenId][user];
+        uint256 len = list.length;
+        if (len != 0 && list[len - 1].end > ts) {
+            list[len - 1].end = ts;
+        }
+    }
+
     function _clearUser(uint256 tokenId) private {
+        address user = _users[tokenId];
+        if (user != address(0)) {
+            _closeActiveRental(tokenId, user, Time.nowTs());
+        }
         if (_users[tokenId] != address(0) || _userExpires[tokenId] != 0) {
             delete _users[tokenId];
             delete _userSince[tokenId];

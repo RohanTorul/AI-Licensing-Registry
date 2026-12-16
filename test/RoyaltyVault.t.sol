@@ -261,6 +261,134 @@ contract RoyaltyVaultTest is RegistryTestBase {
     }
 
     // ------------------------------------------------------------------
+    // S3: rental history survives revoke/dispute/work-void/transfer/re-rent
+    // ------------------------------------------------------------------
+
+    function test_renterSettlesArrearsAfterGrantRevoke() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        vm.warp(T0 + 10);
+        vm.prank(lab);
+        licenseRegistry.setUser(tokenId, renter, uint64(T0 + 100));
+        usdc.mint(renter, 1_000);
+        _approveUsdc(renter, address(vault), 1_000);
+
+        vm.warp(T0 + 50);
+        vm.prank(artist);
+        licenseRegistry.revoke(tokenId);
+        vm.warp(T0 + 80);
+
+        vm.prank(renter);
+        vault.payLicense(tokenId, 100, T0 + 20, T0 + 40, 10, keccak256("renter-arrears-revoke"));
+        assertEq(vault.accrued(artist), 100);
+    }
+
+    function test_renterSettlesArrearsAfterDispute() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        vm.warp(T0 + 10);
+        vm.prank(lab);
+        licenseRegistry.setUser(tokenId, renter, uint64(T0 + 100));
+        usdc.mint(renter, 1_000);
+        _approveUsdc(renter, address(vault), 1_000);
+
+        vm.warp(T0 + 50);
+        vm.prank(disputer);
+        licenseRegistry.dispute(tokenId);
+        vm.warp(T0 + 80);
+
+        vm.prank(renter);
+        vault.payLicense(tokenId, 100, T0 + 20, T0 + 40, 10, keccak256("renter-arrears-dispute"));
+        assertEq(vault.accrued(artist), 100);
+    }
+
+    function test_renterSettlesArrearsAfterTransfer() public {
+        uint256 workId = _registerVerifiedWork();
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
+        p.transferable = true;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 tokenId = licenseRegistry.totalGrants();
+        vm.warp(T0 + 10);
+        vm.prank(lab);
+        licenseRegistry.setUser(tokenId, renter, uint64(T0 + 100));
+        usdc.mint(renter, 1_000);
+        _approveUsdc(renter, address(vault), 1_000);
+
+        vm.warp(T0 + 50);
+        vm.prank(lab);
+        licenseRegistry.transferFrom(lab, other, tokenId);
+        vm.warp(T0 + 80);
+
+        vm.prank(renter);
+        vault.payLicense(tokenId, 100, T0 + 20, T0 + 40, 10, keccak256("renter-arrears-transfer"));
+        assertEq(vault.accrued(artist), 100);
+    }
+
+    function test_renterSettlesArrearsAfterWorkVoid() public {
+        (uint256 workId, uint256 tokenId) = _issueSimpleGrant();
+        vm.warp(T0 + 10);
+        vm.prank(lab);
+        licenseRegistry.setUser(tokenId, renter, uint64(T0 + 100));
+        usdc.mint(renter, 1_000);
+        _approveUsdc(renter, address(vault), 1_000);
+
+        vm.warp(T0 + 50);
+        vm.prank(verifier);
+        workRegistry.disputeWork(workId);
+        vm.prank(arbiter);
+        workRegistry.adjudicate(workId, true);
+        vm.warp(T0 + 80);
+
+        vm.prank(renter);
+        vault.payLicense(tokenId, 100, T0 + 20, T0 + 40, 10, keccak256("renter-arrears-work-void"));
+        assertEq(vault.accrued(artist), 100);
+    }
+
+    function test_renterSettlesArrearsAfterReRent() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        vm.warp(T0 + 10);
+        vm.prank(lab);
+        licenseRegistry.setUser(tokenId, renter, uint64(T0 + 100)); // renter: [T0+10, T0+100)
+        usdc.mint(renter, 1_000);
+        _approveUsdc(renter, address(vault), 1_000);
+        usdc.mint(other, 1_000);
+        _approveUsdc(other, address(vault), 1_000);
+
+        vm.warp(T0 + 30);
+        vm.prank(lab);
+        licenseRegistry.setUser(tokenId, other, uint64(T0 + 200)); // renter interval closed at T0+30
+        vm.warp(T0 + 50);
+
+        vm.prank(renter);
+        vault.payLicense(tokenId, 100, T0 + 15, T0 + 25, 10, keccak256("old-renter"));
+        vm.prank(other);
+        vault.payLicense(tokenId, 100, T0 + 35, T0 + 45, 10, keccak256("new-renter"));
+        assertEq(vault.accrued(artist), 200);
+
+        vm.prank(renter);
+        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.NotAuthorizedPayer.selector, tokenId, renter));
+        vault.payLicense(tokenId, 100, T0 + 35, T0 + 45, 10, keccak256("old-renter-after"));
+    }
+
+    function test_voidedGrantStillRejectsAllSettlementIncludingRenters() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        vm.warp(T0 + 10);
+        vm.prank(lab);
+        licenseRegistry.setUser(tokenId, renter, uint64(T0 + 100));
+        usdc.mint(renter, 1_000);
+        _approveUsdc(renter, address(vault), 1_000);
+
+        vm.warp(T0 + 50);
+        vm.prank(arbiter);
+        licenseRegistry.voidGrant(tokenId);
+        vm.warp(T0 + 80);
+
+        vm.prank(renter);
+        vm.expectRevert(abi.encodeWithSelector(RoyaltyVault.LicenseNotActive.selector, tokenId));
+        vault.payLicense(tokenId, 100, T0 + 20, T0 + 40, 10, keccak256("voided-grant"));
+    }
+
+    // ------------------------------------------------------------------
     // S2: periods straddling a termination are rejected
     // ------------------------------------------------------------------
 
