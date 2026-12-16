@@ -89,6 +89,28 @@ contract ModelRegistryTest is RegistryTestBase {
         modelRegistry.declareLicenses(manifestId, _one(tokenId));
     }
 
+    // ------------------------------------------------------------------
+    // H6: updating a manifest clears its stale license declarations
+    // ------------------------------------------------------------------
+
+    function test_updateClearsLinkedLicenses() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        uint256 manifestId = _publishByLab();
+        vm.prank(lab);
+        modelRegistry.declareLicenses(manifestId, _one(tokenId));
+        assertEq(modelRegistry.linkedLicenses(manifestId).length, 1);
+
+        vm.prank(lab);
+        modelRegistry.update(manifestId, keccak256("manifest-2"), "ipfs://m2");
+
+        assertEq(modelRegistry.linkedLicenses(manifestId).length, 0);
+
+        // dedupe flags were cleared too: the same token can be re-declared
+        vm.prank(lab);
+        modelRegistry.declareLicenses(manifestId, _one(tokenId));
+        assertEq(modelRegistry.linkedLicenses(manifestId).length, 1);
+    }
+
     function test_auditorAttestsCoverageAndUpdateInvalidatesIt() public {
         (, uint256 tokenId) = _issueSimpleGrant();
         uint256 manifestId = _publishByLab();
