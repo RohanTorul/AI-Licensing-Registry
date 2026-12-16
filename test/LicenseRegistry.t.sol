@@ -393,6 +393,81 @@ contract LicenseRegistryTest is RegistryTestBase {
         licenseRegistry.transferFrom(lab, other, tokenId);
     }
 
+    // ------------------------------------------------------------------
+    // L4: transferable grants cannot move outside window / after work void
+    // ------------------------------------------------------------------
+
+    function test_transferableGrantCannotMoveOutsideWindowOrAfterWorkVoid() public {
+        uint256 workId = _registerVerifiedWork();
+        uint64 nowTs = uint64(block.timestamp);
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
+        p.transferable = true;
+        p.validFrom = nowTs + 100;
+        p.validTo = nowTs + 200;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 tokenId = licenseRegistry.totalGrants();
+
+        // future-dated: status Active but not currently active
+        vm.prank(lab);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LicenseRegistry.InvalidStatus.selector, tokenId, Types.GrantStatus.Active
+            )
+        );
+        licenseRegistry.transferFrom(lab, other, tokenId);
+
+        // inside window but work disputed: still blocked
+        vm.warp(nowTs + 100);
+        vm.prank(verifier);
+        workRegistry.disputeWork(workId);
+        vm.prank(lab);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LicenseRegistry.InvalidStatus.selector, tokenId, Types.GrantStatus.Active
+            )
+        );
+        licenseRegistry.transferFrom(lab, other, tokenId);
+
+        // reinstated: transfer succeeds
+        vm.prank(arbiter);
+        workRegistry.adjudicate(workId, false);
+        vm.prank(lab);
+        licenseRegistry.transferFrom(lab, other, tokenId);
+        assertEq(licenseRegistry.ownerOf(tokenId), other);
+
+        // expired: transfer blocked
+        vm.warp(nowTs + 201);
+        vm.prank(other);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LicenseRegistry.InvalidStatus.selector, tokenId, Types.GrantStatus.Active
+            )
+        );
+        licenseRegistry.transferFrom(other, lab, tokenId);
+
+        // active transferable grant whose work is voided: transfer blocked
+        uint256 workId2 = _registerVerifiedWork(artist, "work-l4-void");
+        p = _grantParams();
+        p.workId = workId2;
+        p.transferable = true;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 token2 = licenseRegistry.totalGrants();
+        vm.prank(verifier);
+        workRegistry.disputeWork(workId2);
+        vm.prank(arbiter);
+        workRegistry.adjudicate(workId2, true);
+        vm.prank(lab);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LicenseRegistry.InvalidStatus.selector, token2, Types.GrantStatus.Active
+            )
+        );
+        licenseRegistry.transferFrom(lab, other, token2);
+    }
+
     function test_supersedeMarksGrantReplaced() public {
         (uint256 workId, uint256 tokenId) = _issueSimpleGrant();
         LicenseRegistry.GrantParams memory p = _grantParams();

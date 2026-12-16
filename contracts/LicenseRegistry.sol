@@ -575,7 +575,9 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         if (from != address(0) && to != address(0)) {
             Types.Grant storage g = _grants[tokenId];
             if (!g.transferable) revert TokenNotTransferable(tokenId);
-            if (g.status != Types.GrantStatus.Active) {
+            // Transfers are only allowed while the grant is fully live (active status,
+            // open validity window, and a still-verified underlying work/root).
+            if (g.status != Types.GrantStatus.Active || !_isActive(tokenId)) {
                 revert InvalidStatus(tokenId, g.status);
             }
             _clearUser(tokenId);
