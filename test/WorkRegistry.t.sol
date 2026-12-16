@@ -89,6 +89,40 @@ contract WorkRegistryTest is RegistryTestBase {
     }
 
     // ------------------------------------------------------------------
+    // C4: an unverified claim cannot be adjudicated to Verified
+    // ------------------------------------------------------------------
+
+    function test_unverifiedClaimCannotBeReinstated() public {
+        vm.prank(artist);
+        workRegistry.claimWork(keccak256("w1"), "ipfs://w1");
+        uint256 workId = workRegistry.totalClaims();
+
+        vm.prank(verifier);
+        workRegistry.disputeWork(workId);
+
+        vm.prank(arbiter);
+        vm.expectRevert(
+            abi.encodeWithSelector(WorkRegistry.CannotReinstateUnverifiedWork.selector, workId)
+        );
+        workRegistry.adjudicate(workId, false);
+
+        // still Disputed and not licensable
+        assertEq(
+            uint256(workRegistry.getWork(workId).status),
+            uint256(Types.WorkStatus.Disputed)
+        );
+        assertFalse(workRegistry.isLicensable(workId));
+
+        // voiding is still allowed
+        vm.prank(arbiter);
+        workRegistry.adjudicate(workId, true);
+        assertEq(
+            uint256(workRegistry.getWork(workId).status),
+            uint256(Types.WorkStatus.Voided)
+        );
+    }
+
+    // ------------------------------------------------------------------
     // C1: collective works roots lifecycle
     // ------------------------------------------------------------------
 
