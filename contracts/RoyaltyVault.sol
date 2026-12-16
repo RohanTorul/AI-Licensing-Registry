@@ -23,6 +23,8 @@ contract RoyaltyVault is ReentrancyGuard {
     error ZeroAddress();
     error InvalidPeriod();
     error UnknownLicense(uint256 tokenId);
+    error LicenseNotActive(uint256 tokenId);
+    error PeriodOutsideGrant(uint256 tokenId);
     error NothingToWithdraw();
 
     event UsagePaid(
@@ -72,6 +74,12 @@ contract RoyaltyVault is ReentrancyGuard {
 
         Types.Grant memory g = licenseRegistry.grantOf(licenseTokenId);
         if (g.status == Types.GrantStatus.None) revert UnknownLicense(licenseTokenId);
+        // Only currently active grants can settle royalties (revoked, disputed, voided,
+        // expired, or work-voided grants are rejected).
+        if (!licenseRegistry.isActive(licenseTokenId)) revert LicenseNotActive(licenseTokenId);
+        if (periodStart < g.validFrom || (g.validTo != 0 && periodEnd > g.validTo)) {
+            revert PeriodOutsideGrant(licenseTokenId);
+        }
 
         paymentToken.safeTransferFrom(msg.sender, address(this), amount);
 
