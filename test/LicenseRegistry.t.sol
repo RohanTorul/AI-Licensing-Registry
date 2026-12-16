@@ -1,0 +1,465 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.26;
+
+import {RegistryTestBase} from "./Base.t.sol";
+import {LicenseRegistry} from "../contracts/LicenseRegistry.sol";
+import {Types} from "../contracts/Types.sol";
+
+contract LicenseRegistryTest is RegistryTestBase {
+    // Mirror the registry events we assert on.
+
+    // ------------------------------------------------------------------
+    // Issuance
+    // ------------------------------------------------------------------
+
+    function test_refusesToLicenseUnverifiedWork() public {
+        vm.prank(artist);
+        workRegistry.claimWork(keccak256("w1"), "ipfs://w1");
+        uint256 workId = workRegistry.totalClaims();
+
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
+
+        vm.prank(artist);
+        vm.expectRevert(abi.encodeWithSelector(LicenseRegistry.WorkNotLicensable.selector, workId));
+        licenseRegistry.grant(p);
+    }
+
+    function test_onlyClaimantCanGrant() public {
+        uint256 workId = _registerVerifiedWork();
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
+
+        vm.prank(other);
+        vm.expectRevert(
+            abi.encodeWithSelector(LicenseRegistry.NotClaimant.selector, workId, other)
+        );
+        licenseRegistry.grant(p);
+    }
+
+    function test_validatesReferencesAndWindow() public {
+        uint256 workId = _registerVerifiedWork();
+
+        // both or neither work reference
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
+        p.worksRoot = keccak256("root");
+        vm.prank(artist);
+        vm.expectRevert(LicenseRegistry.InvalidWorkReference.selector);
+        licenseRegistry.grant(p);
+
+        p = _grantParams();
+        vm.prank(artist);
+        vm.expectRevert(LicenseRegistry.InvalidWorkReference.selector);
+        licenseRegistry.grant(p);
+
+        // zero hashes
+        p = _grantParams();
+        p.workId = workId;
+        p.deedHash = bytes32(0);
+        vm.prank(artist);
+        vm.expectRevert(LicenseRegistry.ZeroHash.selector);
+        licenseRegistry.grant(p);
+
+        // bad window
+        p = _grantParams();
+        p.workId = workId;
+        p.validFrom = uint64(block.timestamp + 100);
+        p.validTo = uint64(block.timestamp + 50);
+        vm.prank(artist);
+        vm.expectRevert(LicenseRegistry.InvalidWindow.selector);
+        licenseRegistry.grant(p);
+
+        // exclusive must be non-transferable
+        p = _grantParams();
+        p.workId = workId;
+        p.exclusive = true;
+        p.transferable = true;
+        vm.prank(artist);
+        vm.expectRevert(LicenseRegistry.ExclusiveMustBeNonTransferable.selector);
+        licenseRegistry.grant(p);
+    }
+
+    function test_mintsTheGrantAndStoresAnchoredTerms() public {
+        uint64 nowTs = uint64(block.timestamp);
+        uint256 workId = _registerVerifiedWork();
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
+        p.validFrom = 100;
+        p.validTo = 200;
+
+        vm.expectEmit(true, true, true, true, address(licenseRegistry));
+        emit GrantIssued(1, workId, artist, lab, DEED);
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+
+        uint256 tokenId = licenseRegistry.totalGrants();
+        Types.Grant memory g = licenseRegistry.grantOf(tokenId);
+
+        assertEq(tokenId, 1);
+        assertEq(g.workId, workId);
+        assertEq(g.grantor, artist);
+        assertEq(g.beneficiary, artist);
+        assertEq(g.deedHash, DEED);
+        assertEq(g.scopeHash, SCOPE);
+        assertEq(uint256(g.validFrom), 100);
+        assertEq(uint256(g.validTo), 200);
+        assertEq(uint256(g.mintedAt), nowTs);
+        assertEq(uint256(g.status), uint256(Types.GrantStatus.Active));
+        assertEq(licenseRegistry.ownerOf(tokenId), lab);
+        assertTrue(licenseRegistry.exists(tokenId));
+    }
+
+    function test_nonTransferableGrantIsLockedAndCannotBeTransferred() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+
+        assertTrue(licenseRegistry.locked(tokenId));
+
+        vm.prank(lab);
+        vm.expectRevert(
+            abi.encodeWithSelector(LicenseRegistry.TokenNotTransferable.selector, tokenId)
+        );
+        licenseRegistry.transferFrom(lab, other, tokenId);
+    }
+
+    function test_transferableGrantCanBeAssignedAndHistoryIsKept() public {
+        uint256 workId = _registerVerifiedWork();
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
+        p.transferable = true;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 tokenId = licenseRegistry.totalGrants();
+
+        assertFalse(licenseRegistry.locked(tokenId));
+
+        vm.expectEmit(true, true, true, true, address(licenseRegistry));
+        emit GrantTransferred(tokenId, lab, other);
+        vm.prank(lab);
+        licenseRegistry.transferFrom(lab, other, tokenId);
+
+        assertEq(licenseRegistry.ownerOf(tokenId), other);
+        Types.Grant memory g = licenseRegistry.grantOf(tokenId);
+        assertEq(g.grantor, artist);
+        assertEq(g.beneficiary, artist);
+    }
+
+    function test_exclusiveGrantsConflictUntilRevoked() public {
+        uint256 workId = _registerVerifiedWork();
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
+        p.exclusive = true;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 tokenId = licenseRegistry.totalGrants();
+
+        vm.prank(artist);
+        vm.expectRevert(
+            abi.encodeWithSelector(LicenseRegistry.ExclusiveConflict.selector, workId, tokenId)
+        );
+        licenseRegistry.grant(p);
+
+        vm.prank(artist);
+        licenseRegistry.revoke(tokenId);
+
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        assertEq(licenseRegistry.totalGrants(), 2);
+    }
+
+    function test_supportsERC4907AndEIP5192Interfaces() public view {
+        assertTrue(licenseRegistry.supportsInterface(0xad092b5c)); // IERC4907
+        assertTrue(licenseRegistry.supportsInterface(0xb45a3c0e)); // IERC5192
+        assertTrue(licenseRegistry.supportsInterface(0x80ac58cd)); // ERC721
+    }
+
+    // ------------------------------------------------------------------
+    // Lifecycle
+    // ------------------------------------------------------------------
+
+    function test_revokeOnlyGrantorKeepsTokenAndClearsActive() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+
+        vm.prank(lab);
+        vm.expectRevert(
+            abi.encodeWithSelector(LicenseRegistry.NotGrantor.selector, tokenId, lab)
+        );
+        licenseRegistry.revoke(tokenId);
+
+        vm.expectEmit(true, true, false, true, address(licenseRegistry));
+        emit GrantRevoked(tokenId, artist);
+        vm.prank(artist);
+        licenseRegistry.revoke(tokenId);
+
+        assertFalse(licenseRegistry.isActive(tokenId));
+        assertEq(
+            uint256(licenseRegistry.grantOf(tokenId).status),
+            uint256(Types.GrantStatus.Revoked)
+        );
+        assertEq(licenseRegistry.ownerOf(tokenId), lab);
+    }
+
+    function test_isActiveRespectsValidityWindow() public {
+        uint64 nowTs = uint64(block.timestamp);
+        uint256 workId = _registerVerifiedWork();
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
+        p.validFrom = nowTs + 100;
+        p.validTo = nowTs + 200;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 tokenId = licenseRegistry.totalGrants();
+
+        assertFalse(licenseRegistry.isActive(tokenId));
+        vm.warp(nowTs + 150);
+        assertTrue(licenseRegistry.isActive(tokenId));
+        vm.warp(nowTs + 350);
+        assertFalse(licenseRegistry.isActive(tokenId));
+    }
+
+    function test_wasValidAtAnswersHistoricalQuestions() public {
+        uint64 nowTs = uint64(block.timestamp);
+        uint256 workId = _registerVerifiedWork();
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
+        p.validFrom = nowTs;
+        p.validTo = nowTs + 1000;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 tokenId = licenseRegistry.totalGrants();
+
+        assertTrue(licenseRegistry.wasValidAt(tokenId, nowTs + 500));
+        // validTo is inclusive
+        assertTrue(licenseRegistry.wasValidAt(tokenId, nowTs + 1000));
+        assertFalse(licenseRegistry.wasValidAt(tokenId, nowTs + 1001));
+
+        vm.warp(nowTs + 50);
+        vm.prank(artist);
+        licenseRegistry.revoke(tokenId);
+        uint64 revokedTs = uint64(block.timestamp);
+
+        assertTrue(licenseRegistry.wasValidAt(tokenId, revokedTs - 1));
+        assertFalse(licenseRegistry.wasValidAt(tokenId, revokedTs));
+        assertFalse(licenseRegistry.wasValidAt(tokenId, revokedTs + 10));
+    }
+
+    function test_disputeToVoidInvalidatesAForcedGrant() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        assertTrue(licenseRegistry.isAuthorizedUser(tokenId, lab));
+
+        vm.prank(verifier);
+        licenseRegistry.dispute(tokenId);
+        assertEq(
+            uint256(licenseRegistry.grantOf(tokenId).status),
+            uint256(Types.GrantStatus.Disputed)
+        );
+        assertFalse(licenseRegistry.isActive(tokenId));
+        assertFalse(licenseRegistry.isAuthorizedUser(tokenId, lab));
+
+        vm.expectEmit(true, true, false, true, address(licenseRegistry));
+        emit GrantAdjudicated(tokenId, true, arbiter);
+        vm.prank(arbiter);
+        licenseRegistry.adjudicate(tokenId, true);
+
+        assertEq(
+            uint256(licenseRegistry.grantOf(tokenId).status),
+            uint256(Types.GrantStatus.Voided)
+        );
+        assertFalse(licenseRegistry.wasValidAt(tokenId, 1));
+    }
+
+    function test_disputeToReinstateReturnsGrantToActive() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        vm.prank(verifier);
+        licenseRegistry.dispute(tokenId);
+        vm.prank(arbiter);
+        licenseRegistry.adjudicate(tokenId, false);
+
+        assertEq(
+            uint256(licenseRegistry.grantOf(tokenId).status),
+            uint256(Types.GrantStatus.Active)
+        );
+        assertTrue(licenseRegistry.isActive(tokenId));
+    }
+
+    function test_nonActiveGrantCannotBeTransferred() public {
+        uint256 workId = _registerVerifiedWork();
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
+        p.transferable = true;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 tokenId = licenseRegistry.totalGrants();
+
+        vm.prank(artist);
+        licenseRegistry.revoke(tokenId);
+
+        vm.prank(lab);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LicenseRegistry.InvalidStatus.selector, tokenId, Types.GrantStatus.Revoked
+            )
+        );
+        licenseRegistry.transferFrom(lab, other, tokenId);
+    }
+
+    function test_supersedeMarksGrantReplaced() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+
+        vm.expectEmit(true, true, false, true, address(licenseRegistry));
+        emit GrantSuperseded(tokenId, artist);
+        vm.prank(artist);
+        licenseRegistry.supersede(tokenId);
+
+        assertEq(
+            uint256(licenseRegistry.grantOf(tokenId).status),
+            uint256(Types.GrantStatus.Superseded)
+        );
+    }
+
+    // ------------------------------------------------------------------
+    // ERC-4907 rental
+    // ------------------------------------------------------------------
+
+    function test_ownerCanRentOutRightUntilExpiry() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        uint64 nowTs = uint64(block.timestamp);
+        uint64 expires = nowTs + 500;
+
+        vm.expectEmit(true, false, false, true, address(licenseRegistry));
+        emit UpdateUser(tokenId, renter, expires);
+        vm.prank(lab);
+        licenseRegistry.setUser(tokenId, renter, expires);
+
+        assertEq(licenseRegistry.userOf(tokenId), renter);
+        assertTrue(licenseRegistry.isAuthorizedUser(tokenId, renter));
+        assertTrue(licenseRegistry.isAuthorizedUser(tokenId, lab));
+
+        vm.warp(nowTs + 600);
+        assertEq(licenseRegistry.userOf(tokenId), address(0));
+        assertFalse(licenseRegistry.isAuthorizedUser(tokenId, renter));
+    }
+
+    function test_onlyHolderOrApprovedCanSetUser() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        vm.prank(other);
+        vm.expectRevert(
+            abi.encodeWithSelector(LicenseRegistry.NotAuthorized.selector, tokenId, other)
+        );
+        licenseRegistry.setUser(tokenId, renter, uint64(block.timestamp + 500));
+    }
+
+    function test_transferClearsTheRenter() public {
+        uint256 workId = _registerVerifiedWork();
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
+        p.transferable = true;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 tokenId = licenseRegistry.totalGrants();
+
+        uint64 expires = uint64(block.timestamp) + 500;
+        vm.prank(lab);
+        licenseRegistry.setUser(tokenId, renter, expires);
+        assertEq(licenseRegistry.userOf(tokenId), renter);
+
+        vm.prank(lab);
+        licenseRegistry.transferFrom(lab, other, tokenId);
+        assertEq(licenseRegistry.userOf(tokenId), address(0));
+    }
+
+    function test_cannotSetUserOnRevokedGrant() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        vm.prank(artist);
+        licenseRegistry.revoke(tokenId);
+
+        vm.prank(lab);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LicenseRegistry.InvalidStatus.selector, tokenId, Types.GrantStatus.Revoked
+            )
+        );
+        licenseRegistry.setUser(tokenId, renter, uint64(block.timestamp + 500));
+    }
+
+    // ------------------------------------------------------------------
+    // Collective Merkle grants (golden vectors from the JS encoding lib)
+    // ------------------------------------------------------------------
+
+    bytes32 internal constant ROOT_7_9 =
+        0x9209c2c892c554573d0ff56f4be8f580f11daa6810845189f2d902267ba79693;
+    bytes32 internal constant LEAF_7 =
+        0x607bca8f7c1c56da874da29cd62c3769b9880d38a258a91fc6dd1cfb6b4d1a8e;
+    bytes32 internal constant LEAF_9 =
+        0xaef723aaf2a9471d0444688035cd22ee9e9408f4d3390ce0a2a80b76aeab390a;
+
+    bytes32 internal constant ROOT_1_2_3 =
+        0x7bcaa162d2c015da3f7ae4897086d4012ed03a185c8ee8847ff74e236cf58412;
+    bytes32 internal constant LEAF_1 =
+        0xb5d9d894133a730aa651ef62d26b0ffa846233c74177a591a4a896adfda97d22;
+    bytes32 internal constant LEAF_2 =
+        0x1ab0c6948a275349ae45a06aad66a8bd65ac18074615d53676c09b67809099e0;
+    bytes32 internal constant LEAF_3 =
+        0x2584db4a68aa8b172f70bc04e2e74541617c003374de6eb4b295e823e5beab01;
+
+    function test_leafForMatchesGoldenVectors() public view {
+        assertEq(licenseRegistry.leafFor(1), LEAF_1);
+        assertEq(licenseRegistry.leafFor(2), LEAF_2);
+        assertEq(licenseRegistry.leafFor(3), LEAF_3);
+        assertEq(licenseRegistry.leafFor(7), LEAF_7);
+        assertEq(licenseRegistry.leafFor(9), LEAF_9);
+    }
+
+    function test_merkleCoversWorkByProof() public {
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.worksRoot = ROOT_7_9;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 tokenId = licenseRegistry.totalGrants();
+
+        bytes32[] memory proofFor7 = new bytes32[](1);
+        proofFor7[0] = LEAF_9;
+
+        assertTrue(licenseRegistry.isWorkCovered(tokenId, 7, proofFor7));
+        assertFalse(licenseRegistry.isWorkCovered(tokenId, 8, proofFor7));
+
+        Types.Grant memory g = licenseRegistry.grantOf(tokenId);
+        assertEq(g.worksRoot, ROOT_7_9);
+        assertEq(g.workId, 0);
+    }
+
+    function test_merkleOddTreePromotesLastNode() public {
+        // [1, 2, 3] — the odd node (3) is promoted unchanged at level 1.
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.worksRoot = ROOT_1_2_3;
+        vm.prank(artist);
+        licenseRegistry.grant(p);
+        uint256 tokenId = licenseRegistry.totalGrants();
+
+        bytes32[] memory proof3 = new bytes32[](1);
+        proof3[0] = 0xe685571b7e25a4a0391fb8daa09dc8d3fbb3382504525f89a2334fbbf8f8e92c;
+        assertTrue(licenseRegistry.isWorkCovered(tokenId, 3, proof3));
+
+        bytes32[] memory proof1 = new bytes32[](2);
+        proof1[0] = LEAF_2;
+        proof1[1] = LEAF_3;
+        assertTrue(licenseRegistry.isWorkCovered(tokenId, 1, proof1));
+        assertFalse(licenseRegistry.isWorkCovered(tokenId, 2, proof1));
+    }
+
+    function test_singleWorkGrantCoversOnlyThatWork() public {
+        (uint256 workId, uint256 tokenId) = _issueSimpleGrant();
+        bytes32[] memory empty = new bytes32[](0);
+        assertTrue(licenseRegistry.isWorkCovered(tokenId, workId, empty));
+        assertFalse(licenseRegistry.isWorkCovered(tokenId, workId + 1, empty));
+    }
+
+    function test_collectiveGrantCannotBeExclusive() public {
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.worksRoot = ROOT_7_9;
+        p.exclusive = true;
+        vm.prank(artist);
+        vm.expectRevert(LicenseRegistry.ExclusiveRequiresWork.selector);
+        licenseRegistry.grant(p);
+    }
+}

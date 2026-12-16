@@ -1,5 +1,13 @@
-node_modules/
-artifacts/
+# Foundry
+out/
 cache/
-build/
+broadcast/
+
+# Rust
+target/
+
+# Local deployment descriptors (remove from .gitignore to publish a deployment)
+deployments/
+
+# Secrets
 .env

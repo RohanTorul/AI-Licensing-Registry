@@ -37,8 +37,8 @@ Four registries implementing the protocol described in [`../README.md`](../READM
 ## Run
 
 ```bash
-npm install
-npm test               # hardhat, 43 tests
-npm run compile:solc   # offline solc-js type-check
-npm run demo           # end-to-end flow
+forge build                                     # compile contracts (Foundry)
+forge test                                      # 47 Foundry tests
+forge test --match-test test_EndToEndDemo -vv   # annotated end-to-end demo
+cargo test --workspace                          # Rust encoding golden vectors
 ```

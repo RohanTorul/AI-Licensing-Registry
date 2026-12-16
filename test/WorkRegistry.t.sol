@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.26;
+
+import {RegistryTestBase} from "./Base.t.sol";
+import {WorkRegistry} from "../contracts/WorkRegistry.sol";
+import {Types} from "../contracts/Types.sol";
+
+contract WorkRegistryTest is RegistryTestBase {
+    function test_claimsWorkAndIsNotLicensableUntilVerified() public {
+        vm.expectEmit(true, true, false, true, address(workRegistry));
+        emit WorkClaimed(1, artist, keccak256("w1"), "ipfs://w1");
+
+        vm.prank(artist);
+        workRegistry.claimWork(keccak256("w1"), "ipfs://w1");
+        uint256 workId = workRegistry.totalClaims();
+
+        assertEq(workId, 1);
+        assertEq(workRegistry.claimantOf(workId), artist);
+        assertEq(workRegistry.ownerOf(workId), artist);
+        assertFalse(workRegistry.isLicensable(workId));
+
+        vm.expectEmit(true, false, false, true, address(workRegistry));
+        emit WorkVerified(workId, keccak256("att"));
+        vm.prank(verifier);
+        workRegistry.verifyWork(workId, keccak256("att"));
+
+        assertTrue(workRegistry.isLicensable(workId));
+        Types.Work memory w = workRegistry.getWork(workId);
+        assertEq(uint256(w.status), uint256(Types.WorkStatus.Verified));
+    }
+
+    function test_workTokenIsSoulbound() public {
+        vm.prank(artist);
+        workRegistry.claimWork(keccak256("w1"), "ipfs://w1");
+        uint256 workId = workRegistry.totalClaims();
+
+        vm.prank(artist);
+        vm.expectRevert(abi.encodeWithSelector(WorkRegistry.WorkNotTransferable.selector, workId));
+        workRegistry.transferFrom(artist, other, workId);
+    }
+
+    function test_disputeAdjudicateVoidAndReinstate() public {
+        uint256 workId = _registerVerifiedWork();
+
+        vm.prank(verifier);
+        workRegistry.disputeWork(workId);
+        assertFalse(workRegistry.isLicensable(workId));
+
+        vm.prank(arbiter);
+        workRegistry.adjudicate(workId, true);
+        assertEq(
+            uint256(workRegistry.getWork(workId).status),
+            uint256(Types.WorkStatus.Voided)
+        );
+        assertFalse(workRegistry.isLicensable(workId));
+
+        // A fresh claim can be verified, disputed and reinstated.
+        vm.prank(artist);
+        workRegistry.claimWork(keccak256("w2"), "ipfs://w2");
+        uint256 workId2 = workRegistry.totalClaims();
+        vm.prank(verifier);
+        workRegistry.verifyWork(workId2, keccak256("att2"));
+        vm.prank(verifier);
+        workRegistry.disputeWork(workId2);
+        vm.prank(arbiter);
+        workRegistry.adjudicate(workId2, false);
+        assertTrue(workRegistry.isLicensable(workId2));
+    }
+
+    function test_onlyVerifierVerifies_onlyArbiterAdjudicates() public {
+        vm.prank(artist);
+        workRegistry.claimWork(keccak256("w1"), "ipfs://w1");
+        uint256 workId = workRegistry.totalClaims();
+
+        bytes32 verifierRole = workRegistry.VERIFIER_ROLE();
+        vm.prank(other);
+        _expectUnauthorized(other, verifierRole);
+        workRegistry.verifyWork(workId, keccak256("att"));
+
+        vm.prank(verifier);
+        workRegistry.verifyWork(workId, keccak256("att"));
+        vm.prank(verifier);
+        workRegistry.disputeWork(workId);
+
+        bytes32 arbiterRole = workRegistry.ARBITER_ROLE();
+        vm.prank(other);
+        _expectUnauthorized(other, arbiterRole);
+        workRegistry.adjudicate(workId, true);
+    }
+}
