@@ -72,7 +72,7 @@ contract DemoTest is RegistryTestBase {
         o.workId = workId;
         o.deedHash = deedHash;
         o.scopeHash = scopeHash;
-        o.licenseValidFrom = demoNow;
+        o.licenseValidFrom = demoNow - 30 days; // covers the first metered period
         o.licenseValidTo = demoNow + 365 days;
         o.offerExpiresAt = demoNow + 30 days;
         o.price = UPFRONT;
