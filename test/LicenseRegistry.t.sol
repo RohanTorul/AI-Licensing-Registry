@@ -87,8 +87,8 @@ contract LicenseRegistryTest is RegistryTestBase {
         uint256 workId = _registerVerifiedWork();
         LicenseRegistry.GrantParams memory p = _grantParams();
         p.workId = workId;
-        p.validFrom = 100;
-        p.validTo = 200;
+        p.validFrom = nowTs + 100;
+        p.validTo = nowTs + 200;
 
         vm.expectEmit(true, true, true, true, address(licenseRegistry));
         emit GrantIssued(1, workId, artist, lab, DEED);
@@ -104,8 +104,8 @@ contract LicenseRegistryTest is RegistryTestBase {
         assertEq(g.beneficiary, artist);
         assertEq(g.deedHash, DEED);
         assertEq(g.scopeHash, SCOPE);
-        assertEq(uint256(g.validFrom), 100);
-        assertEq(uint256(g.validTo), 200);
+        assertEq(uint256(g.validFrom), nowTs + 100);
+        assertEq(uint256(g.validTo), nowTs + 200);
         assertEq(uint256(g.mintedAt), nowTs);
         assertEq(uint256(g.status), uint256(Types.GrantStatus.Active));
         assertEq(licenseRegistry.ownerOf(tokenId), lab);
@@ -507,6 +507,31 @@ contract LicenseRegistryTest is RegistryTestBase {
         bytes32[] memory empty = new bytes32[](0);
         assertTrue(licenseRegistry.isWorkCovered(tokenId, workId, empty));
         assertFalse(licenseRegistry.isWorkCovered(tokenId, workId + 1, empty));
+    }
+
+    // ------------------------------------------------------------------
+    // H5: expired license windows cannot be minted
+    // ------------------------------------------------------------------
+
+    function test_grantRejectsAlreadyExpiredWindow() public {
+        uint256 workId = _registerVerifiedWork();
+        uint64 nowTs = uint64(block.timestamp);
+        LicenseRegistry.GrantParams memory p = _grantParams();
+        p.workId = workId;
+
+        // validTo was in the past even though validTo > validFrom
+        p.validFrom = nowTs - 100;
+        p.validTo = nowTs - 10;
+        vm.prank(artist);
+        vm.expectRevert(LicenseRegistry.InvalidWindow.selector);
+        licenseRegistry.grant(p);
+
+        // default start (now) with validTo already passed
+        p.validFrom = 0;
+        p.validTo = nowTs - 1;
+        vm.prank(artist);
+        vm.expectRevert(LicenseRegistry.InvalidWindow.selector);
+        licenseRegistry.grant(p);
     }
 
     // ------------------------------------------------------------------

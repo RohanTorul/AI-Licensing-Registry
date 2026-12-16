@@ -135,8 +135,11 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         if (p.holder == address(0)) revert ZeroAddress();
         if (p.exclusive && p.transferable) revert ExclusiveMustBeNonTransferable();
 
-        uint64 start = p.validFrom == 0 ? uint64(block.timestamp) : p.validFrom;
+        uint64 nowTs = uint64(block.timestamp);
+        uint64 start = p.validFrom == 0 ? nowTs : p.validFrom;
         if (p.validTo != 0 && p.validTo <= start) revert InvalidWindow();
+        // A license that is already expired at issuance is rejected.
+        if (p.validTo != 0 && p.validTo <= nowTs) revert InvalidWindow();
 
         if (single) {
             if (workRegistry.claimantOf(p.workId) != grantor) {
@@ -206,11 +209,12 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         if (p.exclusive && p.transferable) revert ExclusiveMustBeNonTransferable();
         if (p.price != 0 && p.token == address(0)) revert InvalidPrice();
 
-        uint64 start = p.licenseValidFrom == 0
-            ? uint64(block.timestamp)
-            : p.licenseValidFrom;
+        uint64 nowTs = uint64(block.timestamp);
+        uint64 start = p.licenseValidFrom == 0 ? nowTs : p.licenseValidFrom;
         if (p.licenseValidTo != 0 && p.licenseValidTo <= start) revert InvalidWindow();
-        if (p.offerExpiresAt != 0 && p.offerExpiresAt <= block.timestamp) revert InvalidExpiry();
+        // Offers whose license window is already over cannot be published.
+        if (p.licenseValidTo != 0 && p.licenseValidTo <= nowTs) revert InvalidWindow();
+        if (p.offerExpiresAt != 0 && p.offerExpiresAt <= nowTs) revert InvalidExpiry();
 
         if (single) {
             if (workRegistry.claimantOf(p.workId) != msg.sender) {
