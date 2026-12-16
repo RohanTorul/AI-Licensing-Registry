@@ -119,6 +119,10 @@ contract DeployScript is Script {
 
         bool anyHandover = cfg.verifier != address(0) || cfg.arbiter != address(0) || cfg.disputer != address(0)
             || cfg.auditor != address(0);
+        require(
+            cfg.verifier != deployer && cfg.arbiter != deployer && cfg.disputer != deployer && cfg.auditor != deployer,
+            "handover address must differ from deployer"
+        );
         if (anyHandover || cfg.renounceAdmin) {
             require(cfg.admin == deployer, "role handover requires ADMIN_ADDRESS == deployer");
         }
