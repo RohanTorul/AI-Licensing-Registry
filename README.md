@@ -61,11 +61,16 @@ contracts/
   ModelRegistry.sol      model manifests + declared licenses + coverage attestation anchor
   RoyaltyVault.sol       metered usage payments, 100% to the grant beneficiary
   interfaces/            IERC4907 (rental), IERC5192 (soulbound)
+  libraries/Time.sol     safe block.timestamp -> uint64 helper
   mocks/MockUSDC.sol     test-only ERC-20
 test/                    Foundry tests: unit, fuzz, invariants, end-to-end demo, reentrancy/constructor guards
 AUDIT.md                 security audit report (remediated finding-by-finding in git history)
+SECURITY.md              vulnerability reporting, audit status, CI checks, deployment checklist
+.env.example             deploy / RPC / verification environment template
+.github/workflows/ci.yml Solidity + Rust CI (fmt, clippy, lint -D warnings, tests, deploy smoke)
 script/
   Deploy.s.sol           deploy the four contracts to any EVM chain + write deployments/<chainId>.json
+  verify_sources.py      forge verify-contract helper for a chain's deployment descriptor
 crates/
   encoding/              Rust crate: canonical JSON, keccak hashes, Merkle tree + golden vector tests
   cli/                   registry-cli binary: read-only inspector and hashing helpers
@@ -97,6 +102,22 @@ cargo build --release                # builds target/release/registry-cli
 ```
 
 `test/Demo.t.sol` deploys everything in an in-process EVM and walks an artist claim → verification → offer → lab purchase → model manifest → coverage attestation → metered payment.
+
+Copy [`.env.example`](.env.example) to `.env` (gitignored) for deploy/verify variables.
+
+### CI, reports and source verification
+
+`.github/workflows/ci.yml` runs on every push/PR: `forge fmt --check`, `forge build --sizes`, `forge lint -D warnings`, `forge test -vv`, an `anvil` deploy-script smoke test, and for Rust: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (after `forge build` so the CLI ABI-drift test can check `out/`).
+
+```bash
+forge coverage --report summary     # coverage report
+forge test --gas-report             # per-function gas report
+forge build --sizes                 # contract sizes against the EIP-170 limit
+
+# verify all four contracts on the explorer for a chain (see SECURITY.md)
+ETHERSCAN_API_KEY=... python3 script/verify_sources.py <chainId>
+python3 script/verify_sources.py <chainId> --dry-run   # print commands only
+```
 
 ---
 

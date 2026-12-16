@@ -1,0 +1,45 @@
+# Security policy
+
+## Reporting a vulnerability
+
+Please report suspected vulnerabilities privately to the repository maintainers (do not open a public issue with exploit details). Include the affected contract/function, a reproduction (Foundry test if possible) and impact.
+
+## Audit status
+
+- [`AUDIT.md`](AUDIT.md) records the internal critical audit (C1–C6, H1–H7, M1–M13, L1–L13).
+- Every finding was remediated on its own `audit/<id>-*` branch and merged (with tests) into `audit-fix-2026-12-16`; `git log --merges` shows one merge per finding.
+- **The code has not yet been independently audited.** Do not deploy with real money or real artists' rights before an external review.
+
+## Checks enforced in CI
+
+`.github/workflows/ci.yml` runs, on every push/PR:
+
+Solidity (Foundry):
+- `forge fmt --check`
+- `forge build --sizes`
+- `forge lint -D warnings`
+- `forge test -vv` (unit, fuzz, invariants, reentrancy/constructor guards, end-to-end demo)
+- deploy script smoke test on `anvil` (with `ALLOW_MOCK_USDC=true`)
+
+Rust:
+- `forge build` (so the CLI ABI-drift test has artefacts)
+- `cargo fmt --all -- --check`
+- `cargo clippy --workspace --all-targets -- -D warnings`
+- `cargo test --workspace`
+
+Local equivalents:
+
+```bash
+forge fmt --check && forge build --sizes && forge lint -D warnings && forge test -vv
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
+forge coverage --report summary
+forge test --gas-report
+```
+
+## Deployment checklist
+
+1. Deploy from a clean environment with a dedicated `PRIVATE_KEY` (never a test key); set `ADMIN_ADDRESS` to a multisig if possible.
+2. Use the handover env vars (`VERIFIER_ADDRESS`, `ARBITER_ADDRESS`, `DISPUTER_ADDRESS`, `AUDITOR_ADDRESS`) and `RENOUNCE_ADMIN=true`, or run a follow-up role handover as the admin.
+3. Verify contract sources with `python3 script/verify_sources.py <chainId>` (needs `ETHERSCAN_API_KEY`).
+4. Publish `deployments/<chainId>.json` and the hashing conventions (`crates/encoding`) used for deeds/scopes/manifests/reports.
+5. Remember that `DISPUTER_ROLE` can suspend and `ARBITER_ROLE` can void any grant (they cannot move funds or alter hashes); assign them to independent, accountable holders.
