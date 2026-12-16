@@ -425,11 +425,12 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     // ---------------------------------------------------------------------
 
     /// @notice Assign a temporary user (e.g. a lab renting use rights for a term).
+    /// @dev    Only the current holder can rent; ERC-721 approvals (including
+    ///         `setApprovalForAll` operators such as marketplaces) cannot rent out
+    ///         someone else's license.
     function setUser(uint256 tokenId, address user, uint64 expires) external nonReentrant {
         address owner = _requireOwned(tokenId);
-        if (!_isAuthorized(owner, msg.sender, tokenId)) {
-            revert NotAuthorized(tokenId, msg.sender);
-        }
+        if (msg.sender != owner) revert NotAuthorized(tokenId, msg.sender);
         Types.Grant storage g = _grants[tokenId];
         // Exclusive grants cannot be shared; renting one out would defeat exclusivity.
         if (g.exclusive) revert ExclusiveNotRentable();

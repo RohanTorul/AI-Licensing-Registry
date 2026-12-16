@@ -393,13 +393,46 @@ contract LicenseRegistryTest is RegistryTestBase {
         assertFalse(licenseRegistry.isAuthorizedUser(tokenId, renter));
     }
 
-    function test_onlyHolderOrApprovedCanSetUser() public {
+    function test_onlyHolderCanSetUser() public {
         (, uint256 tokenId) = _issueSimpleGrant();
+        uint64 expires = uint64(block.timestamp) + 500;
+
+        // an unrelated address cannot rent
         vm.prank(other);
         vm.expectRevert(
             abi.encodeWithSelector(LicenseRegistry.NotAuthorized.selector, tokenId, other)
         );
-        licenseRegistry.setUser(tokenId, renter, uint64(block.timestamp + 500));
+        licenseRegistry.setUser(tokenId, renter, expires);
+
+        // approval for all (e.g. a marketplace operator) cannot rent either
+        vm.prank(lab);
+        licenseRegistry.setApprovalForAll(other, true);
+        vm.prank(other);
+        vm.expectRevert(
+            abi.encodeWithSelector(LicenseRegistry.NotAuthorized.selector, tokenId, other)
+        );
+        licenseRegistry.setUser(tokenId, renter, expires);
+
+        // per-token approval cannot rent either
+        vm.prank(lab);
+        licenseRegistry.approve(other, tokenId);
+        vm.prank(other);
+        vm.expectRevert(
+            abi.encodeWithSelector(LicenseRegistry.NotAuthorized.selector, tokenId, other)
+        );
+        licenseRegistry.setUser(tokenId, renter, expires);
+
+        // the holder can
+        vm.prank(lab);
+        licenseRegistry.setUser(tokenId, renter, expires);
+        assertEq(licenseRegistry.userOf(tokenId), renter);
+
+        // the renter cannot re-rent
+        vm.prank(renter);
+        vm.expectRevert(
+            abi.encodeWithSelector(LicenseRegistry.NotAuthorized.selector, tokenId, renter)
+        );
+        licenseRegistry.setUser(tokenId, other, expires);
     }
 
     function test_transferClearsTheRenter() public {
