@@ -797,6 +797,31 @@ contract LicenseRegistryTest is RegistryTestBase {
         assertFalse(licenseRegistry.isAuthorizedUser(tokenId, renter));
     }
 
+    // ------------------------------------------------------------------
+    // S7: extending the same active renter keeps the original rental start
+    // ------------------------------------------------------------------
+
+    function test_extendingSameRenterKeepsOriginalStart() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        uint64 start = _nowTs();
+        vm.warp(start + 10);
+        vm.prank(lab);
+        licenseRegistry.setUser(tokenId, renter, uint64(start + 50));
+
+        vm.warp(start + 20);
+        vm.prank(lab);
+        licenseRegistry.setUser(tokenId, renter, uint64(start + 100));
+
+        (address user, uint64 since, uint64 expires) = licenseRegistry.rentalOf(tokenId);
+        assertEq(user, renter);
+        assertEq(since, uint64(start + 10)); // original start preserved
+        assertEq(expires, uint64(start + 100));
+
+        // periods inside the pre-extension part remain covered for arrears
+        assertTrue(licenseRegistry.wasAuthorizedUserFor(tokenId, renter, start + 15, start + 40));
+        assertTrue(licenseRegistry.wasAuthorizedUserFor(tokenId, renter, start + 60, start + 90));
+    }
+
     function test_transferClearsTheRenter() public {
         uint256 workId = _registerVerifiedWork();
         LicenseRegistry.GrantParams memory p = _grantParams();
