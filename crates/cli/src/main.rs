@@ -11,9 +11,9 @@
 use std::path::{Path, PathBuf};
 
 use ailr_encoding as enc;
-use alloy::primitives::{Address, U256};
-use alloy::providers::{Provider, ProviderBuilder};
-use alloy::sol;
+use alloy_primitives::{Address, U256};
+use alloy_provider::{Provider, ProviderBuilder};
+use alloy_sol_types::sol;
 use anyhow::{anyhow, bail, Context, Result};
 use clap::{Parser, Subcommand};
 use serde::Deserialize;
@@ -590,7 +590,7 @@ async fn show_manifest(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use alloy::sol_types::SolStruct;
+    use alloy_sol_types::SolStruct;
 
     #[test]
     fn parse_u256_accepts_decimal_and_hex() {
