@@ -113,15 +113,16 @@ contract WorkRegistry is ERC721, AccessControl {
     // ---------------------------------------------------------------------
 
     /// @notice Attach a verifier attestation and mark the claim licensable.
+    /// @dev    Only `Claimed` claims can be verified. A verifier cannot overturn a
+    ///         `Disputed` claim — only the arbiter can resolve a dispute.
     function verifyWork(uint256 workId, bytes32 attestationUid)
         external
         onlyRole(VERIFIER_ROLE)
     {
         Types.Work storage w = _work(workId);
-        if (
-            w.status != Types.WorkStatus.Claimed &&
-            w.status != Types.WorkStatus.Disputed
-        ) revert InvalidWorkStatus(workId, w.status);
+        if (w.status != Types.WorkStatus.Claimed) {
+            revert InvalidWorkStatus(workId, w.status);
+        }
 
         if (attestationUid == bytes32(0)) revert ZeroHash();
         w.verificationUid = attestationUid;

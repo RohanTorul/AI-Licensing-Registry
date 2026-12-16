@@ -89,6 +89,39 @@ contract WorkRegistryTest is RegistryTestBase {
     }
 
     // ------------------------------------------------------------------
+    // C5: a verifier cannot silently overturn an arbiter dispute
+    // ------------------------------------------------------------------
+
+    function test_verifierCannotOverturnDispute() public {
+        uint256 workId = _registerVerifiedWork();
+        bytes32 originalUid = workRegistry.getWork(workId).verificationUid;
+
+        vm.prank(verifier);
+        workRegistry.disputeWork(workId);
+
+        vm.prank(verifier);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                WorkRegistry.InvalidWorkStatus.selector, workId, Types.WorkStatus.Disputed
+            )
+        );
+        workRegistry.verifyWork(workId, keccak256("new-att"));
+
+        // still disputed and the original attestation is untouched
+        assertEq(
+            uint256(workRegistry.getWork(workId).status),
+            uint256(Types.WorkStatus.Disputed)
+        );
+        assertEq(workRegistry.getWork(workId).verificationUid, originalUid);
+        assertFalse(workRegistry.isLicensable(workId));
+
+        // only the arbiter can reinstate it
+        vm.prank(arbiter);
+        workRegistry.adjudicate(workId, false);
+        assertTrue(workRegistry.isLicensable(workId));
+    }
+
+    // ------------------------------------------------------------------
     // C4: an unverified claim cannot be adjudicated to Verified
     // ------------------------------------------------------------------
 
