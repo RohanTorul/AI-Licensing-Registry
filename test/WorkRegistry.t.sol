@@ -140,6 +140,63 @@ contract WorkRegistryTest is RegistryTestBase {
     }
 
     // ------------------------------------------------------------------
+    // L3: metadata can only be edited while the claim is Claimed
+    // ------------------------------------------------------------------
+
+    function test_updateMetadataOnlyWhileClaimed() public {
+        vm.prank(artist);
+        workRegistry.claimWork(keccak256("w-meta"), "ipfs://initial");
+        uint256 workId = workRegistry.totalClaims();
+
+        // claimant can update while Claimed
+        vm.prank(artist);
+        workRegistry.updateMetadata(workId, "ipfs://updated");
+        assertEq(workRegistry.getWork(workId).metadataURI, "ipfs://updated");
+
+        // non-claimant cannot
+        vm.prank(other);
+        vm.expectRevert(
+            abi.encodeWithSelector(WorkRegistry.NotClaimant.selector, workId, other)
+        );
+        workRegistry.updateMetadata(workId, "ipfs://hacked");
+
+        // frozen once Verified
+        vm.prank(verifier);
+        workRegistry.verifyWork(workId, keccak256("att"));
+        vm.prank(artist);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                WorkRegistry.InvalidWorkStatus.selector, workId, Types.WorkStatus.Verified
+            )
+        );
+        workRegistry.updateMetadata(workId, "ipfs://after-verify");
+
+        // frozen once Disputed
+        vm.prank(verifier);
+        workRegistry.disputeWork(workId);
+        vm.prank(artist);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                WorkRegistry.InvalidWorkStatus.selector, workId, Types.WorkStatus.Disputed
+            )
+        );
+        workRegistry.updateMetadata(workId, "ipfs://during-dispute");
+
+        // frozen once Voided
+        vm.prank(arbiter);
+        workRegistry.adjudicate(workId, true);
+        vm.prank(artist);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                WorkRegistry.InvalidWorkStatus.selector, workId, Types.WorkStatus.Voided
+            )
+        );
+        workRegistry.updateMetadata(workId, "ipfs://voided");
+
+        assertEq(workRegistry.getWork(workId).metadataURI, "ipfs://updated");
+    }
+
+    // ------------------------------------------------------------------
     // M13: verification cannot overwrite an existing/previous attestation
     // ------------------------------------------------------------------
 

@@ -82,7 +82,9 @@ contract WorkRegistry is ERC721, AccessControl {
     function updateMetadata(uint256 workId, string calldata metadataURI) external {
         Types.Work storage w = _work(workId);
         if (msg.sender != w.claimant) revert NotClaimant(workId, msg.sender);
-        if (w.status == Types.WorkStatus.Voided) {
+        // Metadata can only be edited while the claim is still unverified. Once a
+        // verifier has attested it (or a dispute is open), the claim is frozen.
+        if (w.status != Types.WorkStatus.Claimed) {
             revert InvalidWorkStatus(workId, w.status);
         }
         w.metadataURI = metadataURI;
