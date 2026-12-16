@@ -92,6 +92,50 @@ contract ModelRegistryTest is RegistryTestBase {
     event LicenseUndeclared(uint256 indexed manifestId, uint256 indexed licenseTokenId);
 
     // ------------------------------------------------------------------
+    // M6: inactive manifests reject mutation/attestation; empty cannot be attested
+    // ------------------------------------------------------------------
+
+    function test_inactiveManifestRejectsUpdatesDeclarationsUnlinksAndAttestation() public {
+        (, uint256 tokenId) = _issueSimpleGrant();
+        uint256 manifestId = _publishByLab();
+        vm.prank(lab);
+        modelRegistry.declareLicenses(manifestId, _one(tokenId));
+
+        vm.prank(lab);
+        modelRegistry.deactivate(manifestId);
+
+        vm.prank(lab);
+        vm.expectRevert(abi.encodeWithSelector(ModelRegistry.ManifestInactive.selector, manifestId));
+        modelRegistry.update(manifestId, keccak256("manifest-2"), "ipfs://m2");
+
+        uint256[] memory none = new uint256[](0);
+        vm.prank(lab);
+        vm.expectRevert(abi.encodeWithSelector(ModelRegistry.ManifestInactive.selector, manifestId));
+        modelRegistry.declareLicenses(manifestId, none);
+
+        vm.prank(lab);
+        vm.expectRevert(abi.encodeWithSelector(ModelRegistry.ManifestInactive.selector, manifestId));
+        modelRegistry.unlinkLicense(manifestId, tokenId);
+
+        vm.prank(lab);
+        vm.expectRevert(abi.encodeWithSelector(ModelRegistry.ManifestInactive.selector, manifestId));
+        modelRegistry.deactivate(manifestId);
+
+        vm.prank(auditor);
+        vm.expectRevert(abi.encodeWithSelector(ModelRegistry.ManifestInactive.selector, manifestId));
+        modelRegistry.attestCoverage(manifestId, keccak256("cov"));
+    }
+
+    function test_attestCoverageRejectsEmptyManifest() public {
+        uint256 manifestId = _publishByLab();
+        vm.prank(auditor);
+        vm.expectRevert(
+            abi.encodeWithSelector(ModelRegistry.NoLicensesDeclared.selector, manifestId)
+        );
+        modelRegistry.attestCoverage(manifestId, keccak256("cov"));
+    }
+
+    // ------------------------------------------------------------------
     // M5: renter declarations are only live while the rental is active
     // ------------------------------------------------------------------
 
