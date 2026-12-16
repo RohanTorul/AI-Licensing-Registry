@@ -144,8 +144,10 @@ contract ModelRegistryTest is RegistryTestBase {
         vm.prank(lab);
         modelRegistry.declareLicenses(manifestId, _one(tokenId));
 
+        assertTrue(modelRegistry.isDeclarationLive(manifestId, tokenId));
         vm.prank(lab);
         modelRegistry.deactivate(manifestId);
+        assertFalse(modelRegistry.isDeclarationLive(manifestId, tokenId));
 
         vm.prank(lab);
         vm.expectRevert(abi.encodeWithSelector(ModelRegistry.ManifestInactive.selector, manifestId));
