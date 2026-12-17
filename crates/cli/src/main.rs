@@ -7,106 +7,20 @@
 //!
 //! Deployment descriptors are read from `deployments/<chainId>.json`, as written
 //! by `forge script script/Deploy.s.sol`.
+//!
+//! For an interactive view of the same data, see the `registry-tui` binary.
 
 use std::path::{Path, PathBuf};
 
+use ailr_cli::{
+    check_endpoint, load_deployment, resolve_rpc, status_name, ILicenseRegistry, IModelRegistry,
+    IWorkRegistry, GRANT_STATUS, OFFER_STATUS, WORK_STATUS,
+};
 use ailr_encoding as enc;
-use alloy_primitives::{Address, U256};
-use alloy_provider::{Provider, ProviderBuilder};
-use alloy_sol_types::sol;
+use alloy_primitives::U256;
+use alloy_provider::ProviderBuilder;
 use anyhow::{anyhow, bail, Context, Result};
 use clap::{Parser, Subcommand};
-use serde::Deserialize;
-
-sol! {
-    struct Work {
-        address claimant;
-        bytes32 contentHash;
-        string metadataURI;
-        bytes32 verificationUid;
-        uint8 status;
-        uint64 claimedAt;
-        uint64 verifiedAt;
-        uint64 terminatedAt;
-    }
-
-    struct Grant {
-        uint256 workId;
-        bytes32 worksRoot;
-        address grantor;
-        address beneficiary;
-        bytes32 deedHash;
-        bytes32 scopeHash;
-        uint64 validFrom;
-        uint64 validTo;
-        uint64 mintedAt;
-        uint64 revokedAt;
-        bool transferable;
-        bool exclusive;
-        uint8 status;
-        uint256 supersededBy;
-    }
-
-    struct Offer {
-        address grantor;
-        address beneficiary;
-        address token;
-        uint256 workId;
-        bytes32 worksRoot;
-        bytes32 deedHash;
-        bytes32 scopeHash;
-        uint64 licenseValidFrom;
-        uint64 licenseValidTo;
-        uint64 offerExpiresAt;
-        uint256 price;
-        bool transferable;
-        bool exclusive;
-        uint8 status;
-        address acceptedBy;
-        uint256 acceptedGrantTokenId;
-    }
-
-    struct Manifest {
-        address operator;
-        bytes32 manifestHash;
-        string manifestURI;
-        bytes32 coverageUid;
-        uint64 publishedAt;
-        bool active;
-    }
-
-    #[sol(rpc)]
-    interface IWorkRegistry {
-        function getWork(uint256 workId) external view returns (Work memory);
-    }
-
-    #[sol(rpc)]
-    interface ILicenseRegistry {
-        function grantOf(uint256 tokenId) external view returns (Grant memory);
-        function isActive(uint256 tokenId) external view returns (bool);
-        function exists(uint256 tokenId) external view returns (bool);
-        function ownerOf(uint256 tokenId) external view returns (address);
-        function isAuthorizedUser(uint256 tokenId, address who) external view returns (bool);
-        function offerOf(uint256 offerId) external view returns (Offer memory);
-    }
-
-    #[sol(rpc)]
-    interface IModelRegistry {
-        function getManifest(uint256 manifestId) external view returns (Manifest memory);
-        function linkedLicenses(uint256 manifestId) external view returns (uint256[]);
-    }
-}
-
-const WORK_STATUS: [&str; 5] = ["None", "Claimed", "Verified", "Disputed", "Voided"];
-const GRANT_STATUS: [&str; 6] = [
-    "None",
-    "Active",
-    "Revoked",
-    "Disputed",
-    "Voided",
-    "Superseded",
-];
-const OFFER_STATUS: [&str; 4] = ["None", "Open", "Accepted", "Cancelled"];
 
 #[derive(Parser)]
 #[command(
@@ -163,53 +77,6 @@ enum HashCommand {
     Merkle { work_ids: Vec<String> },
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Deployment {
-    chain_id: u64,
-    #[allow(dead_code)]
-    payment_token: String,
-    work_registry: String,
-    license_registry: String,
-    model_registry: String,
-}
-
-struct Contracts {
-    work: Address,
-    license: Address,
-    model: Address,
-}
-
-impl Deployment {
-    fn contracts(&self) -> Result<Contracts> {
-        let parse = |s: &str, name: &str| -> Result<Address> {
-            s.parse::<Address>()
-                .map_err(|e| anyhow!("invalid {name} address '{s}': {e}"))
-        };
-        Ok(Contracts {
-            work: parse(&self.work_registry, "workRegistry")?,
-            license: parse(&self.license_registry, "licenseRegistry")?,
-            model: parse(&self.model_registry, "modelRegistry")?,
-        })
-    }
-}
-
-fn load_deployment(dir: &Path, chain_id: u64) -> Result<Deployment> {
-    let path = dir.join(format!("{chain_id}.json"));
-    let text = std::fs::read_to_string(&path)
-        .with_context(|| format!("no deployment file at {}", path.display()))?;
-    let dep: Deployment = serde_json::from_str(&text)
-        .with_context(|| format!("invalid deployment JSON at {}", path.display()))?;
-    if dep.chain_id != chain_id {
-        bail!(
-            "deployment file reports chainId {} but {} was requested",
-            dep.chain_id,
-            chain_id
-        );
-    }
-    Ok(dep)
-}
-
 fn parse_u256(input: &str) -> Result<U256> {
     let s = input.trim();
     if s.is_empty() {
@@ -226,50 +93,10 @@ fn line(label: &str, value: impl std::fmt::Display) {
     println!("  {:<16} {}", label, value);
 }
 
-fn status_name<'a>(names: &'a [&'a str], status: u8) -> &'a str {
-    names.get(status as usize).copied().unwrap_or("Unknown")
-}
-
 fn read_json_file(path: &Path) -> Result<serde_json::Value> {
     let text =
         std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
     serde_json::from_str(&text).with_context(|| format!("invalid JSON in {}", path.display()))
-}
-
-fn resolve_rpc(rpc_url: Option<String>, chain_id: u64) -> Result<String> {
-    match rpc_url {
-        Some(u) if !u.is_empty() => Ok(u),
-        _ if chain_id == 31337 => Ok("http://127.0.0.1:8545".to_string()),
-        _ => bail!("pass --rpc-url or set RPC_URL to an RPC endpoint for this chain"),
-    }
-}
-
-/// Verifies the RPC endpoint really serves `chain_id` and that the registry
-/// addresses hold contract code before any read is reported as fact.
-async fn check_endpoint<P: Provider>(
-    provider: &P,
-    chain_id: u64,
-    contracts: &[(&str, Address)],
-) -> Result<()> {
-    let actual = provider
-        .get_chain_id()
-        .await
-        .context("eth_chainId RPC call failed")?;
-    if actual != chain_id {
-        bail!("RPC endpoint is on chain {actual}, but chainId {chain_id} was requested");
-    }
-    for (name, address) in contracts {
-        let code = provider
-            .get_code_at(*address)
-            .await
-            .with_context(|| format!("eth_getCode failed for {name} at {address}"))?;
-        if code.is_empty() {
-            bail!(
-                "no contract code at {name} address {address} on chain {chain_id} (wrong deployment file?)"
-            );
-        }
-    }
-    Ok(())
 }
 
 async fn run_hash(cmd: HashCommand) -> Result<()> {
@@ -587,6 +414,8 @@ async fn show_manifest(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ailr_cli::{Deployment, Grant, Manifest, Offer, Work};
+    use alloy_primitives::Address;
     use alloy_sol_types::SolStruct;
 
     #[test]

@@ -76,7 +76,7 @@ script/
   verify_sources.py      forge verify-contract helper for a chain's deployment descriptor
 crates/
   encoding/              Rust crate: canonical JSON, keccak hashes, Merkle tree + golden vector tests
-  cli/                   registry-cli binary: read-only inspector and hashing helpers
+  cli/                   shared read-only client library; registry-cli + registry-tui binaries
 lib/                     forge-std + openzeppelin-contracts (git submodules)
 foundry.toml             Foundry configuration (solc 0.8.26, cancun, optimizer 200)
 Cargo.toml               Rust workspace
@@ -100,8 +100,8 @@ cd <repo>
 forge build                          # compile contracts
 forge test                           # full Foundry suite (unit, fuzz, invariants, demo)
 forge test --match-test test_EndToEndDemo -vv   # annotated end-to-end demo
-cargo test --workspace               # Rust encoding + CLI tests, incl. ABI-drift check (run forge build first)
-cargo build --release                # builds target/release/registry-cli
+cargo test --workspace               # Rust encoding + CLI + TUI tests, incl. ABI-drift check (run forge build first)
+cargo build --release                # builds target/release/registry-cli and registry-tui
 ```
 
 `test/Demo.t.sol` deploys everything in an in-process EVM and walks an artist claim → verification → offer → lab purchase → model manifest → coverage attestation → metered payment.
@@ -213,6 +213,42 @@ cargo run --release -p ailr-cli -- --rpc-url https://mainnet.base.org manifest 8
 Subcommands: `work`, `grant`, `offer`, `manifest`. `--rpc-url` defaults to `$RPC_URL`, or `http://127.0.0.1:8545` on chain 31337. When built, the binary is at `target/release/registry-cli`.
 
 The CLI fails loudly: any RPC error is surfaced, the endpoint's `eth_chainId` must match the requested `chainId`, and every contract address is checked for code before a read is reported. Manifest output marks whether each declared license is live for the operator. A unit test compares the hand-written `sol!` structs against the compiled Solidity artefacts (`out/`) so they cannot drift silently.
+
+#### Interactive TUI (registry-tui)
+
+`registry-tui` is a read-only terminal UI over the same deployment descriptor, client
+library and RPC checks. It never sends transactions; RPC work runs in a background async
+worker while the UI stays responsive.
+
+```bash
+# local anvil (after deploying with ALLOW_MOCK_USDC=true as above)
+cargo run --release -p ailr-cli --bin registry-tui -- 31337 --rpc-url http://127.0.0.1:8545
+
+# any other chain: deployments/<chainId>.json is read from --deployments-dir (default: deployments)
+cargo run --release -p ailr-cli --bin registry-tui -- 8453 --rpc-url https://mainnet.base.org
+# or: CHAIN_ID=8453 RPC_URL=https://mainnet.base.org registry-tui
+```
+
+Tabs: **Works**, **Grants**, **Offers**, **Manifests** (counts loaded at connect). Selecting an
+id lazily fetches and caches its detail (fields, status, live/liveness flags, timestamps in
+UTC, and for manifests the declared licenses with holder and live-for-operator markers).
+
+| Key | Action |
+|---|---|
+| `↑`/`k`, `↓`/`j` | Move selection in the active tab |
+| `PgUp` / `PgDn` | Move selection by 10 ids |
+| `Home`/`g`, `End`/`G` | First / last id |
+| `Enter` | Reload the selected item |
+| `[` / `]` | Scroll the detail pane up / down |
+| `Tab` / `Shift-Tab` (or `l` / `h`) | Next / previous tab |
+| `1`–`4` | Jump directly to a tab |
+| `/` | Jump to an id prompt (digits only; validates against loaded totals) |
+| `r` | Reconnect / refresh endpoint checks and totals |
+| `?` | Help overlay |
+| `q` / `Ctrl-C` | Quit |
+
+On connect the TUI checks `eth_chainId` and that every registry address holds code; failures
+are shown in the header/status bar (press `r` to retry) rather than reported as data.
 
 Hashing helpers using the registry conventions:
 
