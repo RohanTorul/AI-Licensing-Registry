@@ -1,0 +1,1769 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920">
+<title>AILR — Overview Storyboard</title>
+<style>
+@font-face{font-family:'Inter';src:url('assets/fonts/Inter.ttf') format('truetype');font-weight:100 900;font-style:normal}
+@font-face{font-family:'Space Grotesk';src:url('assets/fonts/SpaceGrotesk.ttf') format('truetype');font-weight:300 700;font-style:normal}
+@font-face{font-family:'JetBrains Mono';src:url('assets/fonts/JetBrainsMono.ttf') format('truetype');font-weight:100 800;font-style:normal}
+
+:root{
+  --bg:#050912; --bg2:#08101f;
+  --panel:rgba(17,29,52,.86); --panel2:rgba(10,17,31,.92);
+  --line:rgba(133,164,255,.17); --line2:rgba(133,164,255,.36);
+  --text:#eef3fd; --muted:#a9bad9; --dim:#7488ad;
+  --cyan:#38e8d0; --violet:#9a8cff; --amber:#ffc857; --green:#5be38c; --red:#ff7373; --blue:#5eb6ff; --pink:#ff7fae;
+  --mono:'JetBrains Mono',ui-monospace,monospace;
+  --sans:'Inter',system-ui,sans-serif;
+  --display:'Space Grotesk','Inter',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#000;width:1920px;height:1080px;overflow:hidden}
+body{font-family:var(--sans);color:var(--text);-webkit-font-smoothing:antialiased}
+#stage{position:relative;width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
+.mono{font-family:var(--mono)}
+.grad{background:linear-gradient(102deg,#f4f9ff 4%,#8cecff 36%,#b7a8ff 68%,#ffd27a 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.rv{opacity:0;will-change:opacity,transform}
+.scene{position:absolute;inset:0;display:none}
+.scene-inner{position:absolute;left:110px;right:110px;top:112px;bottom:160px;transform-origin:50% 45%;will-change:opacity,transform}
+
+/* ---------- background ---------- */
+.bg{position:absolute;inset:0;overflow:hidden;background:
+  radial-gradient(1200px 800px at 12% -8%, rgba(56,232,208,.14), transparent 60%),
+  radial-gradient(1200px 900px at 96% 4%, rgba(154,140,255,.16), transparent 62%),
+  radial-gradient(1000px 800px at 62% 108%, rgba(255,200,87,.075), transparent 60%),
+  linear-gradient(180deg,#070d19 0%,#050912 48%,#070c18 100%)}
+.orb{position:absolute;border-radius:50%;opacity:.9;will-change:transform}
+.orb.one{width:1300px;height:1300px;left:-380px;top:-460px;background:radial-gradient(circle,rgba(56,232,208,.32) 0%,rgba(56,232,208,.20) 24%,rgba(56,232,208,.08) 45%,rgba(56,232,208,.025) 60%,transparent 72%)}
+.orb.two{width:1400px;height:1400px;right:-460px;top:-420px;background:radial-gradient(circle,rgba(154,140,255,.32) 0%,rgba(154,140,255,.20) 24%,rgba(154,140,255,.08) 45%,rgba(154,140,255,.025) 60%,transparent 72%)}
+.orb.three{width:1100px;height:1100px;left:34%;bottom:-660px;background:radial-gradient(circle,rgba(255,200,87,.22) 0%,rgba(255,200,87,.13) 26%,rgba(255,200,87,.05) 48%,rgba(255,200,87,.015) 62%,transparent 72%)}
+.grid{position:absolute;inset:-90px;background-image:
+  linear-gradient(rgba(133,164,255,.075) 1px, transparent 1px),
+  linear-gradient(90deg, rgba(133,164,255,.075) 1px, transparent 1px);
+  background-size:92px 92px; opacity:.65;
+  mask-image:radial-gradient(120% 95% at 50% 42%, rgba(0,0,0,.95), rgba(0,0,0,.2) 70%, transparent 100%);
+  -webkit-mask-image:radial-gradient(120% 95% at 50% 42%, rgba(0,0,0,.95), rgba(0,0,0,.2) 70%, transparent 100%)}
+.vignette{position:absolute;inset:0;background:radial-gradient(130% 110% at 50% 45%, transparent 55%, rgba(1,3,8,.6) 100%);pointer-events:none}
+.particles{position:absolute;inset:0;pointer-events:none}
+.particle{position:absolute;border-radius:50%;background:#bfe6ff;box-shadow:0 0 12px rgba(140,220,255,.8);will-change:transform,opacity}
+
+/* ---------- chrome ---------- */
+.chrome{position:absolute;left:110px;right:110px;top:40px;display:flex;align-items:center;justify-content:space-between;z-index:20}
+.chrome-left{display:flex;align-items:center;gap:16px}
+.chrome-left svg{width:40px;height:40px;flex:0 0 auto}
+.chrome-left b{font-family:var(--display);font-weight:700;font-size:27px;letter-spacing:.02em}
+.chrome-left .sep{width:1px;height:26px;background:rgba(133,164,255,.32);margin:0 4px}
+.chrome-left span.lbl{font-family:var(--mono);font-weight:500;font-size:16px;letter-spacing:.2em;color:var(--dim)}
+.chrome-right{font-family:var(--mono);font-weight:600;font-size:18px;letter-spacing:.16em;color:#b8c9e8;display:flex;align-items:center;gap:12px}
+.chrome-right::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--cyan);box-shadow:0 0 14px var(--cyan)}
+
+.caption{position:absolute;left:0;right:0;bottom:44px;margin:0 auto;width:fit-content;max-width:1560px;z-index:30;
+  background:rgba(4,8,16,.88);border:1.5px solid rgba(133,164,255,.24);border-radius:18px;
+  padding:12px 32px 14px;font-size:30px;font-weight:500;line-height:1.35;letter-spacing:-.005em;
+  text-align:center;color:#eef4ff;box-shadow:0 12px 50px rgba(0,0,0,.45);opacity:0;white-space:normal}
+.progress{position:absolute;left:0;right:0;bottom:0;height:6px;background:rgba(255,255,255,.07);z-index:40}
+.progress-fill{height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--violet) 55%,var(--amber));box-shadow:0 0 18px rgba(56,232,208,.55)}
+.ticks{position:absolute;left:0;right:0;bottom:6px;height:10px}
+.tick{position:absolute;bottom:0;width:2px;height:10px;background:rgba(160,185,230,.45);transform:translateX(-1px)}
+.veil{position:absolute;inset:0;background:#02050b;z-index:50;pointer-events:none;opacity:0}
+
+/* ---------- common type ---------- */
+.eyebrow{display:flex;align-items:center;gap:14px;font-family:var(--mono);font-weight:600;font-size:20px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan)}
+.eyebrow::before{content:"";width:12px;height:12px;border-radius:3px;background:var(--cyan);transform:rotate(45deg);box-shadow:0 0 16px rgba(56,232,208,.8)}
+.h2{font-family:var(--display);font-weight:700;font-size:64px;line-height:1.04;letter-spacing:-.035em;margin:12px 0 0;color:#f4f8ff}
+.lead{font-size:27px;line-height:1.45;color:var(--muted)}
+.shead{position:relative;z-index:2}
+.subhead{font-size:25px;color:var(--muted);line-height:1.45;max-width:1450px;margin-top:8px}
+
+.card{position:relative;background:linear-gradient(160deg,rgba(18,30,55,.88),rgba(8,14,28,.92));border:1.5px solid var(--line);border-radius:26px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.045), 0 26px 70px rgba(0,0,0,.3);overflow:hidden}
+.card::before{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(90% 70% at 10% 0%,rgba(94,182,255,.06),transparent 60%);pointer-events:none}
+.card-top{display:flex;align-items:center;justify-content:space-between;font-family:var(--mono);font-weight:500;font-size:16px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.pill{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-weight:600;font-size:16px;letter-spacing:.06em;text-transform:uppercase;
+  padding:7px 14px;border-radius:999px;border:1.5px solid var(--line);color:var(--muted);background:rgba(8,14,27,.6);white-space:nowrap}
+.pill.cyan{color:var(--cyan);border-color:rgba(56,232,208,.42);background:rgba(56,232,208,.08)}
+.pill.violet{color:var(--violet);border-color:rgba(154,140,255,.45);background:rgba(154,140,255,.09)}
+.pill.amber{color:var(--amber);border-color:rgba(255,200,87,.45);background:rgba(255,200,87,.08)}
+.pill.green{color:var(--green);border-color:rgba(91,227,140,.42);background:rgba(91,227,140,.08)}
+.pill.red{color:var(--red);border-color:rgba(255,115,115,.42);background:rgba(255,115,115,.08)}
+.pill.blue{color:var(--blue);border-color:rgba(94,182,255,.42);background:rgba(94,182,255,.08)}
+.mono-chip{font-family:var(--mono);font-size:18px;padding:6px 10px;border-radius:8px;background:rgba(5,10,20,.6);border:1px solid var(--line);color:#c5d8f8}
+
+/* ---------- title scene ---------- */
+.title-wrap{display:flex;align-items:center;gap:64px}
+.title-left{width:930px;flex:0 0 auto}
+.title-right{flex:1;position:relative;height:640px;display:flex;align-items:center;justify-content:center}
+.brand-hero{display:flex;align-items:center;gap:18px;margin-bottom:30px}
+.brand-hero svg{width:62px;height:62px}
+.brand-hero b{font-family:var(--display);font-size:44px;font-weight:700;letter-spacing:.02em}
+.brand-hero em{font-style:normal;font-family:var(--mono);font-size:16px;letter-spacing:.18em;color:var(--dim);margin-left:8px;text-transform:uppercase}
+.hero-title{font-family:var(--display);font-weight:700;font-size:132px;line-height:.96;letter-spacing:-.05em;margin:0 0 26px;color:#f4f8ff}
+.hero-title .line{display:block}
+.hero-sub{font-size:30px;line-height:1.35;color:#bfd0ec;margin:0 0 30px;max-width:860px}
+.hero-pills{display:flex;flex-wrap:wrap;gap:14px;max-width:840px}
+.tagpill{font-family:var(--mono);font-weight:600;font-size:21px;padding:10px 20px;border-radius:999px;border:1.5px solid;background:rgba(8,14,27,.65)}
+.tagpill.cyan{color:var(--cyan);border-color:rgba(56,232,208,.45);background:rgba(56,232,208,.08)}
+.tagpill.violet{color:var(--violet);border-color:rgba(154,140,255,.48);background:rgba(154,140,255,.09)}
+.tagpill.amber{color:var(--amber);border-color:rgba(255,200,87,.48);background:rgba(255,200,87,.08)}
+.tagpill.green{color:var(--green);border-color:rgba(91,227,140,.46);background:rgba(91,227,140,.08)}
+.ledger-tilt{transform:rotate(-1.3deg);width:620px;position:relative}
+.ledger{padding:28px 28px 22px;position:relative}
+.ledger-head{display:flex;justify-content:space-between;align-items:center;font-size:16px;letter-spacing:.16em;color:var(--dim);text-transform:uppercase;margin-bottom:16px}
+.ledger-head .live{color:var(--cyan);letter-spacing:.03em;text-transform:none;font-size:15px}
+.lrow{display:flex;align-items:center;gap:16px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(6,11,22,.55);margin-bottom:10px}
+.lrow .k{font-family:var(--mono);font-weight:700;font-size:14px;letter-spacing:.08em;padding:5px 9px;border-radius:7px;min-width:92px;text-align:center;color:#041018}
+.lrow .k.cyan{background:var(--cyan)} .lrow .k.violet{background:var(--violet);color:#0f0b24} .lrow .k.amber{background:var(--amber);color:#231800} .lrow .k.green{background:var(--green);color:#05200f}
+.lrow .lbl{font-size:21px;font-weight:600;color:#e7effd;line-height:1.25}
+.lrow .lbl small{display:block;font-weight:400;font-size:15px;color:var(--dim);font-family:var(--mono);margin-top:2px}
+.ledger-hash{margin-top:6px;padding:12px 14px;border:1px dashed rgba(94,182,255,.3);border-radius:12px;background:rgba(4,9,18,.6);font-size:14.5px;line-height:1.65;color:#9cc3f7}
+.ledger-hash b{color:var(--cyan);font-weight:600}
+.ledger-scan{position:absolute;left:0;right:0;height:120px;background:linear-gradient(180deg,transparent,rgba(56,232,208,.055),transparent);pointer-events:none}
+.float-chip{position:absolute;z-index:3;font-family:var(--mono);font-size:16px;padding:9px 14px;border-radius:999px;border:1.5px solid var(--line2);background:rgba(7,13,26,.9);color:#c8dcfb;white-space:nowrap}
+.float-chip.fc1{right:6px;top:2px;color:var(--green);border-color:rgba(91,227,140,.42)}
+.float-chip.fc2{left:2px;bottom:2px;color:var(--violet);border-color:rgba(154,140,255,.45)}
+
+/* ---------- thesis ---------- */
+.thesis-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;margin-top:44px;height:450px}
+.layer{--c:var(--cyan);padding:30px 30px 24px;display:flex;flex-direction:column}
+.layer.c-v{--c:var(--violet)} .layer.c-a{--c:var(--amber)}
+.layer.lit{border-color:var(--c);box-shadow:0 0 70px -18px var(--c), inset 0 0 80px -56px var(--c), 0 26px 70px rgba(0,0,0,.3)}
+.layer-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.lnum{font-family:var(--display);font-weight:700;font-size:46px;color:var(--c);letter-spacing:-.03em;line-height:1}
+.ltag{font-family:var(--mono);font-weight:600;font-size:16px;letter-spacing:.12em;padding:7px 12px;border-radius:999px;border:1.5px solid var(--c);color:var(--c);background:rgba(8,14,27,.5)}
+.layer h3{font-family:var(--display);font-weight:700;font-size:37px;line-height:1.12;letter-spacing:-.025em;margin:0 0 14px;color:#f2f7ff}
+.layer p{font-size:23px;line-height:1.45;color:var(--muted);margin:0}
+.layer-art{margin-top:auto;display:flex;gap:10px;flex-wrap:wrap;padding-top:18px}
+.art-chip{font-family:var(--mono);font-weight:500;font-size:15px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);color:#c8d9f4;background:rgba(5,10,20,.55);white-space:nowrap}
+.layer.c-v .art-chip{border-color:rgba(154,140,255,.32)}
+.layer.c-a .art-chip{border-color:rgba(255,200,87,.32)}
+.thesis-base{margin-top:26px;display:flex;align-items:center;gap:16px;font-family:var(--mono);font-size:19px;color:var(--dim);letter-spacing:.03em}
+.thesis-base b{color:#c6d8f4;font-weight:500}
+.thesis-base .dot{width:7px;height:7px;border-radius:50%;background:var(--cyan)}
+
+/* ---------- flow ---------- */
+.flow-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:23px 26px;margin-top:30px}
+.fcard{--c:var(--cyan);padding:22px 24px 20px;height:232px;opacity:0;display:flex;flex-direction:column;position:relative;overflow:hidden;
+  background:linear-gradient(160deg,rgba(18,30,55,.86),rgba(8,14,28,.92));border:1.5px solid var(--line);border-radius:24px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04), 0 22px 56px rgba(0,0,0,.26);will-change:opacity,transform}
+.fcard.c-cyan{--c:var(--cyan)} .fcard.c-violet{--c:var(--violet)} .fcard.c-amber{--c:var(--amber)} .fcard.c-green{--c:var(--green)}
+.fhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.fnum{font-family:var(--mono);font-weight:700;font-size:18px;padding:5px 10px;border-radius:8px;border:1.5px solid var(--line2);color:#c7d9f7;background:rgba(6,11,22,.55)}
+.fact{font-family:var(--mono);font-weight:600;font-size:14px;letter-spacing:.1em;color:var(--c);text-transform:uppercase}
+.fcard h4{font-family:var(--display);font-weight:700;font-size:34px;letter-spacing:-.025em;line-height:1.1;margin:0 0 8px;color:#f2f7ff}
+.fcard p{font-size:20.5px;line-height:1.36;color:#b3c3e0;margin:0}
+.fcard .fn{font-family:var(--mono);font-size:17.5px;color:#c9dcfb}
+.fcard.now{border-color:var(--c);box-shadow:0 0 62px -12px var(--c), inset 0 0 80px -54px var(--c), 0 22px 56px rgba(0,0,0,.3);background:linear-gradient(160deg,rgba(23,38,68,.94),rgba(9,15,30,.96))}
+.fcard.now .fnum{background:var(--c);color:#041018;border-color:transparent}
+.fcard.done{border-color:rgba(133,164,255,.34)}
+.flow-foot{margin-top:22px;display:flex;align-items:center;justify-content:space-between;font-family:var(--mono);font-size:18px;color:var(--dim);letter-spacing:.03em}
+.flow-foot .left{display:flex;align-items:center;gap:14px}
+.flow-foot .warn{color:var(--amber);border:1.5px solid rgba(255,200,87,.4);padding:6px 12px;border-radius:999px;background:rgba(255,200,87,.07);font-size:16px;letter-spacing:.08em}
+
+/* ---------- claim ---------- */
+.claim-grid{display:grid;grid-template-columns:760px 1fr;gap:30px;margin-top:28px;height:618px}
+.claim-left{display:flex;flex-direction:column;gap:16px}
+.feat{display:flex;gap:20px;padding:20px 22px;border-radius:22px;position:relative;overflow:hidden}
+.feat-ic{width:54px;height:54px;border-radius:15px;flex:0 0 auto;display:grid;place-items:center;border:1.5px solid var(--c);color:var(--c);background:rgba(8,14,27,.6)}
+.feat-ic svg{width:28px;height:28px}
+.feat h3{font-family:var(--display);font-weight:700;font-size:31px;letter-spacing:-.02em;margin:0 0 5px;line-height:1.15}
+.feat p{font-size:21px;line-height:1.38;color:var(--muted);margin:0}
+.feat.lit{border-color:var(--c);box-shadow:0 0 55px -20px var(--c), 0 22px 56px rgba(0,0,0,.28)}
+.warn-note{margin-top:auto;padding:18px 22px;border-radius:20px;border:1.5px solid rgba(255,115,115,.36);background:linear-gradient(120deg,rgba(55,17,22,.55),rgba(14,10,16,.5));display:flex;gap:16px;align-items:flex-start}
+.warn-note .wi{font-family:var(--mono);font-weight:700;font-size:20px;color:var(--red);border:1.5px solid rgba(255,115,115,.5);border-radius:10px;padding:4px 9px;flex:0 0 auto}
+.warn-note p{margin:0;font-size:20.5px;line-height:1.4;color:#e3c9cf}
+.warn-note b{color:#ffd7d7;font-weight:600}
+.claim-diagram{padding:28px 32px;display:flex;flex-direction:column}
+.claim-state-row{display:flex;align-items:center;justify-content:center;gap:26px;margin-top:28px;height:160px}
+.state-box{width:250px;padding:22px 24px;border-radius:22px;border:2px solid var(--line);background:rgba(7,13,26,.6);position:relative}
+.state-box.claimed{border-color:rgba(94,182,255,.55);box-shadow:0 0 50px -22px rgba(94,182,255,.6)}
+.state-box.verified{border-color:rgba(91,227,140,.75);box-shadow:0 0 60px -18px rgba(91,227,140,.6);background:linear-gradient(160deg,rgba(16,42,34,.55),rgba(7,13,26,.66))}
+.state-box .sm{font-family:var(--mono);font-weight:600;font-size:15px;letter-spacing:.12em;color:var(--dim);text-transform:uppercase;margin-bottom:6px}
+.state-box .st{font-family:var(--display);font-weight:700;font-size:38px;letter-spacing:-.02em;line-height:1.1;color:#f4f8ff}
+.state-box .sd{font-family:var(--mono);font-size:15px;color:var(--dim);margin-top:5px}
+.claim-arrow{width:170px;height:60px;flex:0 0 auto}
+.claim-line{fill:none;stroke:var(--cyan);stroke-width:3.5;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;marker-end:url(#arrow-claim)}
+.verify-check{position:absolute;right:-14px;top:-14px;width:46px;height:46px;border-radius:50%;background:var(--green);color:#04180c;display:grid;place-items:center;font-weight:800;font-size:26px;box-shadow:0 0 34px rgba(91,227,140,.55);opacity:0}
+.claim-tl{margin-top:26px;padding:22px 24px;border:1px solid var(--line);border-radius:20px;background:rgba(6,11,22,.5)}
+.claim-tl .tt{font-family:var(--mono);font-weight:600;font-size:15px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase;margin-bottom:16px;display:flex;justify-content:space-between}
+.ivbar{display:flex;height:56px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:rgba(4,8,16,.6);gap:0;position:relative}
+.iv{display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:600;font-size:16px;letter-spacing:.03em;overflow:hidden;white-space:nowrap;opacity:0}
+.iv.ok{background:linear-gradient(180deg,rgba(56,232,208,.24),rgba(56,232,208,.1));color:#bdfff5;border-right:1px solid rgba(56,232,208,.3)}
+.iv.gap{background:repeating-linear-gradient(135deg,rgba(255,115,115,.22) 0 10px,rgba(255,115,115,.07) 10px 20px);color:#ffc7c7;border-right:1px solid rgba(255,115,115,.32)}
+.iv-marks{display:flex;gap:0;margin-top:10px}
+.iv-marks span{font-family:var(--mono);font-size:14.5px;color:var(--dim)}
+.claim-foot{margin-top:auto;font-family:var(--mono);font-size:16px;color:var(--dim);display:flex;justify-content:space-between;align-items:center}
+.claim-foot code{color:#bcd3f6}
+.claim-note{margin-top:18px;font-family:var(--mono);font-size:16.5px;color:#c4d6f3;display:flex;gap:12px;align-items:center}
+.claim-note .k{color:var(--cyan);border:1px solid rgba(56,232,208,.4);padding:4px 8px;border-radius:7px;font-size:14px}
+
+/* ---------- offer ---------- */
+.offer-grid{display:grid;grid-template-columns:520px 1fr 560px;gap:28px;margin-top:28px;height:600px}
+.offer-card{padding:28px;display:flex;flex-direction:column}
+.offer-card h3{font-family:var(--display);font-weight:700;font-size:34px;letter-spacing:-.02em;margin:18px 0 4px}
+.offer-card .sub{font-size:20px;color:var(--muted);margin-bottom:18px}
+.orow{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 2px;border-top:1px solid var(--line)}
+.orow .k{font-family:var(--mono);font-size:16px;letter-spacing:.06em;color:var(--dim);text-transform:uppercase;white-space:nowrap}
+.orow .v{font-family:var(--mono);font-size:19px;color:#dce8fb;text-align:right}
+.orow .v.big{font-family:var(--display);font-weight:700;font-size:24px;letter-spacing:-.01em;color:#f4f8ff}
+.oflag{margin-top:auto;display:flex;flex-wrap:wrap;gap:9px;padding-top:16px}
+.oflag .pill{font-size:14px;padding:6px 10px}
+.pay-col{display:flex;flex-direction:column;justify-content:center;gap:18px;padding:0 6px;position:relative;align-items:stretch}
+.pay-title{text-align:center;font-family:var(--mono);font-weight:600;font-size:17px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
+.pay-track{position:relative;height:96px;margin:6px 0 2px}
+.pay-rail{position:absolute;left:8px;right:8px;top:46px;height:4px;border-radius:4px;background:repeating-linear-gradient(90deg,rgba(154,140,255,.55) 0 10px,transparent 10px 20px)}
+.pay-track .arrowhead{position:absolute;right:0;top:34px;width:0;height:0;border-left:20px solid var(--violet);border-top:14px solid transparent;border-bottom:14px solid transparent;filter:drop-shadow(0 0 10px rgba(154,140,255,.6))}
+.coin{position:absolute;left:0;top:12px;width:72px;height:72px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe6a8,#ffc857 48%,#c98b1e 100%);display:grid;place-items:center;font-family:var(--mono);font-weight:800;font-size:17px;color:#2a1b00;box-shadow:0 0 44px rgba(255,200,87,.55), inset 0 2px 4px rgba(255,255,255,.5);opacity:0}
+.pay-labels{display:flex;justify-content:space-between;font-family:var(--mono);font-size:16px;color:var(--muted);gap:12px}
+.pay-labels b{display:block;color:#e6effd;font-size:18px;font-weight:600}
+.fee-shield{border:1.5px solid var(--line);border-radius:16px;padding:12px 14px;font-family:var(--mono);font-size:16px;line-height:1.4;color:#c5d8f5;background:rgba(7,13,26,.55);text-align:center}
+.fee-shield.lit{border-color:var(--amber);color:#ffe1a3;box-shadow:0 0 44px -16px rgba(255,200,87,.6);background:rgba(45,34,10,.35)}
+.accept-code{text-align:center;font-family:var(--mono);font-size:16.5px;color:#c5d9f6;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(5,10,20,.5)}
+.accept-code b{color:var(--violet);font-weight:600}
+.token-card{padding:28px;position:relative;display:flex;flex-direction:column}
+.token-pre,.token-post{display:flex;flex-direction:column}
+.token-post{height:100%}
+.token-pre{height:auto}
+.token-pre{position:absolute;inset:28px;justify-content:center;align-items:center;text-align:center;gap:16px}
+.token-pre .big{font-family:var(--display);font-weight:700;font-size:40px;letter-spacing:-.02em;color:#c5d0e8}
+.token-pre .sub{font-size:22px;color:var(--dim);max-width:340px;line-height:1.4}
+.token-post{opacity:0}
+.token-post h3{font-family:var(--display);font-weight:700;font-size:52px;letter-spacing:-.03em;margin:16px 0 2px;color:#f4f8ff}
+.token-post .holder{font-family:var(--mono);font-size:20px;color:var(--green)}
+.token-post .tr{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-top:1px solid var(--line);font-family:var(--mono);font-size:16px}
+.token-post .tr .k{color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+.token-post .tr .v{color:#dce8fb;text-align:right}
+.token-flags{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.token-flags .pill{font-size:14px;padding:6px 10px}
+.excl-box{margin-top:auto;border:1.5px solid var(--line);border-radius:18px;padding:16px 18px;display:flex;gap:14px;align-items:center;background:rgba(6,11,22,.5)}
+.excl-box .lic{width:48px;height:48px;border-radius:13px;display:grid;place-items:center;border:1.5px solid rgba(255,115,115,.4);color:var(--red);flex:0 0 auto}
+.excl-box .lic svg{width:26px;height:26px}
+.excl-box b{display:block;font-family:var(--mono);font-size:17px;letter-spacing:.08em;color:#ffd2d2;font-weight:600}
+.excl-box span{font-size:19px;color:#d2bfc4;line-height:1.3}
+.excl-box.lit{border-color:var(--red);box-shadow:0 0 52px -16px rgba(255,115,115,.65);background:rgba(48,16,20,.42)}
+.mint-burst{position:absolute;right:34px;top:80px;width:170px;height:170px;border-radius:50%;border:2px solid var(--green);opacity:0;pointer-events:none}
+
+/* ---------- rights ---------- */
+.rights-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px 24px;margin-top:26px;height:646px}
+.right-card{--c:var(--violet);padding:21px 24px;display:flex;flex-direction:column;min-height:0}
+.rc0{--c:var(--violet)} .rc1{--c:var(--cyan)} .rc2{--c:var(--green)} .rc3{--c:var(--blue)}
+.right-card.lit{border-color:var(--c);box-shadow:0 0 64px -20px var(--c), inset 0 0 80px -58px var(--c), 0 26px 70px rgba(0,0,0,.3)}
+.right-card h3{font-family:var(--display);font-weight:700;font-size:33px;letter-spacing:-.025em;line-height:1.1;margin:10px 0 4px;color:#f3f8ff}
+.right-card p.desc{font-size:19.5px;line-height:1.36;color:var(--muted);margin:0 0 6px}
+.rc-body{margin-top:auto;display:flex;flex-direction:column;gap:7px}
+.cond{display:flex;align-items:flex-start;gap:10px;font-family:var(--mono);font-size:15.5px;line-height:1.32;color:#cbdbf7}
+.cond .bul{width:8px;height:8px;margin-top:5px;border-radius:2px;background:var(--c);flex:0 0 auto;transform:rotate(45deg)}
+.rental-bar{position:relative;height:46px;border-radius:10px;border:1px solid var(--line);background:rgba(4,8,26,.5);overflow:hidden}
+.rental-fill{height:100%;background:linear-gradient(90deg,rgba(91,227,140,.28),rgba(91,227,140,.12));border-right:2px solid var(--green);display:flex;align-items:center;padding-left:14px;font-family:var(--mono);font-size:15px;color:#c4f7d5;white-space:nowrap;overflow:hidden}
+.rental-exp{position:absolute;right:12px;top:12px;font-family:var(--mono);font-size:15px;color:var(--dim)}
+.mini-svg{display:block;margin:0 auto}
+.mini-lock{display:flex;align-items:center;gap:14px}
+.lock-circle{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--cyan);color:var(--cyan);background:rgba(56,232,208,.08);box-shadow:0 0 34px -10px rgba(56,232,208,.5);flex:0 0 auto}
+.lock-circle svg{width:32px;height:32px}
+.mini-lock code{font-family:var(--mono);font-size:18.5px;color:#c8f5f0}
+
+/* ---------- lifecycle ---------- */
+.life-grid{display:grid;grid-template-columns:610px 1fr;gap:28px;margin-top:26px;height:620px}
+.life-left{display:flex;flex-direction:column;gap:13px}
+.life-item{--c:var(--cyan);padding:16px 20px;border-radius:20px;display:flex;align-items:center;gap:16px;min-height:96px}
+.life-item.lit{border-color:var(--c);box-shadow:0 0 54px -20px var(--c), 0 22px 56px rgba(0,0,0,.28)}
+.life-item .lic{width:46px;height:46px;border-radius:13px;flex:0 0 auto;display:grid;place-items:center;border:1.5px solid var(--c);color:var(--c);background:rgba(8,14,27,.55);font-family:var(--mono);font-weight:700;font-size:19px}
+.life-item b{display:block;font-family:var(--display);font-weight:700;font-size:27px;letter-spacing:-.015em;color:#f1f6ff;margin-bottom:3px;line-height:1.2}
+.life-item span{font-size:19px;line-height:1.35;color:var(--muted)}
+.life-item.callout{border-left:3px solid var(--amber);background:linear-gradient(120deg,rgba(42,32,12,.55),rgba(12,11,18,.55))}
+.life-item.callout b{color:#ffe0a1}
+.life-card{padding:12px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.life-svg{width:100%;height:100%;display:block}
+.life-svg .nrect{fill:rgba(12,21,39,.92);stroke-width:2}
+.life-svg .n-active{fill:rgba(91,227,140,.11);stroke:#5be38c}
+.life-svg .n-disputed{fill:rgba(255,200,87,.1);stroke:#ffc857}
+.life-svg .n-voided{fill:rgba(255,115,115,.1);stroke:#ff7373}
+.life-svg .n-revoked{fill:rgba(140,160,200,.09);stroke:#8ea2c6}
+.life-svg .n-super{fill:rgba(154,140,255,.1);stroke:#9a8cff}
+.life-svg .nt{font-family:var(--display);font-weight:700;font-size:31px;fill:#f2f7ff;letter-spacing:-.01em}
+.life-svg .ns{font-family:var(--mono);font-weight:500;font-size:15.5px;fill:#9fb2d4}
+.life-svg .edge{fill:none;stroke-width:3.2;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1}
+.life-svg .edge.cyan{stroke:#38e8d0} .life-svg .edge.violet{stroke:#9a8cff} .life-svg .edge.red{stroke:#ff7373} .life-svg .edge.amber{stroke:#ffc857} .life-svg .edge.gray{stroke:#8ea2c6}
+.life-svg .elabel{font-family:var(--mono);font-weight:600;font-size:16px;fill:#d3e0f7}
+.life-svg .anim{opacity:0}
+.life-svg .active-halo{fill:none;stroke:#5be38c;stroke-width:2;opacity:.25}
+.life-badge{position:absolute;left:22px;top:22px;width:282px;padding:13px 15px;border-radius:15px;border:1.5px solid rgba(255,200,87,.45);background:rgba(44,33,10,.86);font-family:var(--mono);font-size:15.5px;line-height:1.4;color:#ffe2a8;z-index:4;box-shadow:0 0 40px -14px rgba(255,200,87,.5)}
+.life-badge b{display:block;color:#fff1cf;font-weight:700;letter-spacing:.06em;font-size:14px;margin-bottom:3px}
+
+/* ---------- hashing ---------- */
+.hash-grid{display:grid;grid-template-columns:1100px 1fr;gap:28px;margin-top:24px;height:604px}
+.hash-list{display:flex;flex-direction:column;gap:11px}
+.hash-row{--c:var(--cyan);display:flex;align-items:center;gap:18px;padding:14px 20px;border-radius:19px;height:132px}
+.hash-row.cyan{--c:var(--cyan)} .hash-row.violet{--c:var(--violet)} .hash-row.amber{--c:var(--amber)} .hash-row.green{--c:var(--green)}
+.hash-row.lit{border-color:var(--c);box-shadow:0 0 44px -22px var(--c), 0 20px 50px rgba(0,0,0,.25)}
+.htag{font-family:var(--mono);font-weight:700;font-size:17px;letter-spacing:.08em;color:var(--c);border:1.5px solid var(--c);border-radius:10px;padding:7px 10px;min-width:112px;text-align:center;background:rgba(8,14,27,.55);flex:0 0 auto}
+.hmid{flex:1;min-width:0}
+.hpayload{font-size:24px;font-weight:600;color:#eef4ff;line-height:1.2}
+.hpayload small{font-family:var(--mono);font-weight:400;font-size:15px;color:var(--dim);margin-left:8px;letter-spacing:.02em}
+.hformula{font-family:var(--mono);font-size:17px;color:#bcd8fb;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hformula b{color:var(--c);font-weight:600}
+.hout{font-family:var(--mono);font-size:15px;color:#bfe2ff;border:1px dashed rgba(94,182,255,.36);border-radius:10px;padding:8px 11px;background:rgba(4,9,18,.55);flex:0 0 auto;text-align:center;line-height:1.45}
+.hout small{display:block;font-size:12.5px;color:var(--dim);letter-spacing:.08em}
+.hright{display:flex;flex-direction:column;gap:14px;min-height:0}
+.canon{--c:var(--blue);padding:20px 24px;flex:1;display:flex;flex-direction:column;min-height:0}
+.canon h3,.merkle h3{font-family:var(--display);font-weight:700;font-size:28px;letter-spacing:-.02em;margin:8px 0 8px;color:#f2f7ff}
+.canon ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px}
+.canon li{display:flex;gap:10px;align-items:flex-start;font-size:18px;line-height:1.32;color:#bfd0ec}
+.canon li::before{content:"✓";color:var(--green);font-weight:700;font-size:15px;margin-top:3px}
+.canon li b{color:#f0f6ff;font-weight:600}
+.canon .reject{color:#ffc7c7}
+.canon .reject::before{content:"✕";color:var(--red)}
+.merkle{padding:18px 22px;flex:1;display:flex;flex-direction:column;min-height:0}
+.merkle-svg{width:100%;height:126px;display:block;margin-top:0}
+.merkle-svg .mnode{fill:rgba(10,18,34,.9);stroke:rgba(94,182,255,.5);stroke-width:1.5}
+.merkle-svg .mroot{fill:rgba(56,232,208,.08);stroke:var(--cyan);stroke-width:1.8}
+.merkle-svg .medge{fill:none;stroke:rgba(94,182,255,.7);stroke-width:2.2;stroke-dasharray:1;stroke-dashoffset:1}
+.merkle-svg text{font-family:var(--mono);font-size:13.5px;fill:#c6dcfb;text-anchor:middle}
+.merkle-svg text.t2{font-family:var(--display);font-weight:700;font-size:15px;fill:#f1f6ff}
+.merkle .cap{margin-top:auto;font-family:var(--mono);font-size:14px;color:var(--dim);line-height:1.4}
+.mini-note{margin-top:6px;font-family:var(--mono);font-size:14.5px;color:var(--green);display:flex;gap:8px;align-items:center}
+.merkle .cap b{color:#c9ddfb;font-weight:500}
+
+/* ---------- metering ---------- */
+.meter-grid{display:grid;grid-template-columns:810px 1fr;gap:28px;margin-top:26px;height:622px}
+.pay-card{padding:26px 28px;display:flex;flex-direction:column}
+.pay-card .sig{font-family:var(--mono);font-size:17px;line-height:1.55;color:#c2d7f7;background:rgba(4,9,18,.62);border:1px solid var(--line);border-radius:13px;padding:12px 15px;margin-top:14px}
+.pay-card .sig b{color:var(--cyan);font-weight:600}
+.pay-card .sig .dim{color:var(--dim)}
+.checks{margin-top:16px;display:flex;flex-direction:column;gap:9px;flex:1}
+.chk{display:flex;align-items:center;gap:15px;padding:11px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(7,13,26,.5);font-size:21.5px;color:#d4e2f8;min-height:66px}
+.chk .box{width:34px;height:34px;flex:0 0 auto;border-radius:10px;border:1.5px solid var(--line2);display:grid;place-items:center;background:rgba(4,9,18,.6)}
+.chk .box svg{width:22px;height:22px}
+.chk .box path{fill:none;stroke:var(--green);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1}
+.chk.on{border-color:rgba(91,227,140,.4);background:rgba(12,32,24,.36)}
+.chk.on .box{border-color:var(--green);box-shadow:0 0 18px -6px rgba(91,227,140,.7)}
+.chk b{color:#f3f8ff;font-weight:600}
+.chk small{display:block;font-family:var(--mono);font-size:14px;color:var(--dim);margin-top:2px}
+.pay-chips{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
+.pay-chips .pill{font-size:14px;padding:6px 10px}
+.meter-right{display:flex;flex-direction:column;gap:16px}
+.settle-card{padding:20px 24px;height:400px;flex:0 0 400px;display:flex;flex-direction:column}
+.coin-rail{position:relative;height:54px;flex:0 0 54px;margin-top:4px}
+.coin-rail .line{position:absolute;left:10px;right:10px;top:27px;height:3px;background:repeating-linear-gradient(90deg,rgba(154,140,255,.45) 0 9px,transparent 9px 18px)}
+.coin2{position:absolute;left:0;top:4px;width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe7ac,#ffc857 50%,#c98b1e);display:grid;place-items:center;font-family:var(--mono);font-weight:800;font-size:13px;color:#2a1b00;box-shadow:0 0 30px rgba(255,200,87,.55);opacity:0}
+.settle-flow{display:flex;align-items:stretch;gap:14px;margin-top:10px;flex:0 0 auto}
+.sf-box{--c:var(--violet);flex:1;border:1.5px solid var(--line);border-radius:17px;padding:12px 14px;background:rgba(7,13,26,.55);min-height:108px;display:flex;flex-direction:column;justify-content:center;transition:none}
+.sf-box.lit{border-color:var(--c);box-shadow:0 0 40px -16px var(--c);background:rgba(16,27,50,.7)}
+.sf-box .k{font-family:var(--mono);font-weight:600;font-size:13.5px;letter-spacing:.1em;color:var(--c);text-transform:uppercase;margin-bottom:5px}
+.sf-box .t{font-family:var(--display);font-weight:700;font-size:21px;line-height:1.18;color:#f2f7ff;letter-spacing:-.015em}
+.sf-box .s{font-family:var(--mono);font-size:13.5px;color:var(--dim);margin-top:5px;line-height:1.35}
+.sf-arrow{width:34px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;color:var(--violet);font-size:30px;opacity:.55;font-weight:700}
+.sf-arrow.on{opacity:1;color:var(--green)}
+.settle-stamp{display:flex;align-items:center;gap:18px;margin-top:10px;flex:0 0 auto}
+.pct{font-family:var(--display);font-weight:700;font-size:94px;line-height:.88;letter-spacing:-.05em}
+.settle-stamp .txt b{display:block;font-family:var(--display);font-weight:700;font-size:27px;letter-spacing:-.02em;color:#eef5ff}
+.settle-stamp .txt span{font-family:var(--mono);font-size:15px;color:var(--dim);line-height:1.5}
+.period-card{padding:16px 24px;flex:1;min-height:0;display:flex;flex-direction:column}
+.period-head{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-weight:600;font-size:15px;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);margin-bottom:10px}
+.period-bar{position:relative;height:48px;border-radius:10px;border:1px solid var(--line);background:rgba(4,8,16,.6);overflow:hidden;margin-top:8px}
+.pb-valid{position:absolute;left:0;top:0;bottom:0;width:56%;background:linear-gradient(90deg,rgba(56,232,208,.12),rgba(56,232,208,.2));border-right:1.5px dashed rgba(56,232,208,.6)}
+.pb-accepted{position:absolute;left:26%;top:7px;bottom:7px;width:20%;border-radius:6px;background:linear-gradient(90deg,rgba(91,227,140,.34),rgba(91,227,140,.22));border:1.5px solid var(--green)}
+.pb-term{position:absolute;left:56%;top:-2px;bottom:-2px;width:2px;background:var(--red)}
+.pb-labels{display:flex;justify-content:space-between;font-family:var(--mono);font-size:13.5px;color:var(--dim);margin-top:7px}
+.pb-bad{position:absolute;left:46%;top:7px;bottom:7px;width:20%;border-radius:6px;background:repeating-linear-gradient(135deg,rgba(255,115,115,.08) 0 7px,rgba(255,115,115,.24) 7px 14px);border:1.5px dashed rgba(255,115,115,.55)}
+.period-notes{display:flex;gap:24px;margin-top:12px;font-family:var(--mono);font-size:15px;line-height:1.35}
+.period-notes .ok{color:#bdf2cd} .period-notes .no{color:#ffc4c4}
+
+/* ---------- trust ---------- */
+.roles-row{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin-top:22px;height:100px}
+.role{--c:var(--cyan);border:1.5px solid var(--line);border-radius:18px;padding:13px 15px;background:rgba(9,16,31,.62);display:flex;flex-direction:column;justify-content:center}
+.role .rn{font-family:var(--mono);font-weight:700;font-size:15px;letter-spacing:.06em;color:var(--c);white-space:nowrap}
+.role .rd{font-size:16px;color:var(--dim);margin-top:4px;line-height:1.25}
+.role.now{border-color:var(--c);box-shadow:0 0 46px -16px var(--c);background:rgba(15,26,48,.85)}
+.trust-cols{display:grid;grid-template-columns:760px 1fr;gap:26px;margin-top:20px;height:520px}
+.no-role{--c:var(--red);padding:26px 28px;display:flex;flex-direction:column}
+.no-role h3{font-family:var(--display);font-weight:700;font-size:38px;letter-spacing:-.025em;margin:12px 0 14px;color:#f3f8ff}
+.no-role h3 span{color:var(--red)}
+.nr-list{display:flex;flex-direction:column;gap:10px}
+.nr{display:flex;align-items:center;gap:16px;font-family:var(--display);font-weight:600;font-size:29px;letter-spacing:-.02em;color:#e9e1e5;padding:11px 16px;border:1px solid rgba(255,115,115,.18);border-radius:14px;background:rgba(30,12,16,.35)}
+.nr .x{width:36px;height:36px;border-radius:10px;background:rgba(255,115,115,.13);border:1.5px solid rgba(255,115,115,.45);color:var(--red);display:grid;place-items:center;font-family:var(--mono);font-weight:700;font-size:20px;flex:0 0 auto}
+.nr-foot{margin-top:auto;font-size:20px;line-height:1.4;color:var(--muted)}
+.nr-foot b{color:var(--green);font-weight:600}
+.tools-card{padding:24px 26px;display:flex;flex-direction:column;gap:14px}
+.tool-block{border:1px solid var(--line);border-radius:16px;background:rgba(4,9,18,.6);padding:16px 18px;display:flex;flex-direction:column;gap:8px}
+.tool-k{font-family:var(--mono);font-weight:600;font-size:14px;letter-spacing:.13em;color:var(--dim);text-transform:uppercase}
+.term{font-family:var(--mono);font-size:17px;line-height:1.55;color:#c7dcfb}
+.term .p{color:var(--green);font-weight:600}
+.term .c{color:#eef4ff}
+.term .o{color:var(--dim)}
+.term .g{color:var(--green)}
+.tool-pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
+.tool-pills .pill{font-size:13px;padding:5px 9px}
+
+/* ---------- audit ---------- */
+.audit-grid{display:grid;grid-template-columns:820px 1fr;gap:26px;margin-top:26px;height:622px}
+.audit-left{display:flex;flex-direction:column;gap:12px}
+.aud-row{display:flex;align-items:center;gap:18px;padding:15px 20px;border-radius:19px;min-height:84px}
+.aud-row .an{font-family:var(--display);font-weight:700;font-size:30px;letter-spacing:-.02em;color:var(--dim);width:54px;flex:0 0 auto}
+.aud-row .ab{flex:1}
+.aud-row .ab b{display:block;font-family:var(--display);font-weight:700;font-size:26px;letter-spacing:-.015em;color:#f2f7ff;line-height:1.15}
+.aud-row .ab span{font-family:var(--mono);font-size:14.5px;color:var(--dim)}
+.aud-badge{font-family:var(--mono);font-weight:600;font-size:14px;letter-spacing:.08em;color:var(--green);border:1.5px solid rgba(91,227,140,.42);background:rgba(91,227,140,.08);border-radius:999px;padding:5px 11px;white-space:nowrap}
+.audit-stat{margin-top:6px;padding:20px 24px;border-radius:22px;display:flex;align-items:center;gap:26px;flex:1}
+.big-num{font-family:var(--display);font-weight:700;font-size:112px;line-height:.88;letter-spacing:-.055em}
+.audit-stat .txt b{display:block;font-family:var(--display);font-weight:700;font-size:29px;letter-spacing:-.02em;color:#f0f6ff}
+.audit-stat .txt span{display:block;font-family:var(--mono);font-size:16.5px;color:var(--dim);margin-top:5px;line-height:1.5}
+.audit-right{display:flex;flex-direction:column;gap:16px}
+.warn-card{--c:var(--amber);padding:24px 26px;min-height:248px;display:flex;gap:20px;align-items:flex-start;border-color:rgba(255,200,87,.32);background:linear-gradient(150deg,rgba(46,34,11,.72),rgba(14,12,12,.72))}
+.warn-card.lit{border-color:var(--amber);box-shadow:0 0 70px -20px rgba(255,200,87,.65)}
+.warn-ic{width:64px;height:64px;flex:0 0 auto;border-radius:16px;border:1.5px solid rgba(255,200,87,.55);display:grid;place-items:center;color:var(--amber);background:rgba(40,30,8,.6)}
+.warn-ic svg{width:36px;height:36px}
+.warn-card h3{font-family:var(--display);font-weight:700;font-size:34px;letter-spacing:-.025em;color:#ffe8b4;margin:0 0 8px}
+.warn-card p{margin:0;font-size:22px;line-height:1.42;color:#e7d8ba}
+.warn-card p b{color:#fff4dc}
+.warn-card .wf{font-family:var(--mono);font-size:15px;color:#c9b78e;margin-top:12px}
+.closing-card{--c:var(--violet);flex:1;padding:24px 26px;display:flex;flex-direction:column;justify-content:center}
+.closing-card.lit{border-color:var(--violet);box-shadow:0 0 70px -22px rgba(154,140,255,.6)}
+.close-brand{display:flex;align-items:center;gap:16px;margin-bottom:12px}
+.close-brand svg{width:46px;height:46px}
+.close-brand b{font-family:var(--display);font-weight:700;font-size:31px;letter-spacing:-.01em}
+.close-tag{font-family:var(--display);font-weight:700;font-size:45px;letter-spacing:-.035em;line-height:1.08;margin:0 0 14px}
+.close-pills{display:flex;flex-wrap:wrap;gap:10px}
+.close-pills .pill{font-size:15px;padding:7px 12px}
+
+
+/* ---------- DEMO SCENES (guided setup · live lifecycle · governance) ---------- */
+.demo-grid{display:grid;grid-template-columns:1120px 1fr;gap:28px;margin-top:22px;height:642px}
+.demo-grid.d2{grid-template-columns:840px 1fr}
+.termwin{height:642px;background:#050a12;border:1.5px solid rgba(133,164,255,.34);border-radius:20px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 70px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.04)}
+.term-top{height:44px;flex:0 0 44px;display:flex;align-items:center;gap:14px;padding:0 18px;background:#0a1322;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:14px;color:var(--dim);letter-spacing:.06em}
+.term-top .tdots{display:flex;gap:6px}
+.term-top .tdots i{width:10px;height:10px;border-radius:50%;display:block}
+.term-top .tdots i:nth-child(1){background:#ff6f6f}.term-top .tdots i:nth-child(2){background:#ffc857}.term-top .tdots i:nth-child(3){background:#5be38c}
+.term-top .term-title{color:#c7d7f2}
+.term-top .term-tag{margin-left:auto;font-size:12px;letter-spacing:.14em;color:var(--dim)}
+.term-body{flex:1;min-height:0;overflow:hidden;position:relative}
+.term-body::before{content:"";position:absolute;left:0;right:0;top:0;height:14px;background:#050a12;z-index:2;pointer-events:none}
+.demo-grid.d2 .term-body::before{height:12px}
+.term-scroll{padding:14px 22px 22px;will-change:transform}
+.tline{height:27px;line-height:27px;white-space:pre;font-family:var(--mono);font-size:18px;color:#d3e2fb;overflow:hidden}
+.demo-grid.d2 .tline{height:25px;line-height:25px;font-size:15.5px}
+.demo-grid.d2 .term-scroll{padding:12px 18px 18px}
+.tline .tp{color:var(--green);font-weight:700}
+.tline .tc{color:#f3f8ff;font-weight:600}
+.tline .tok{color:var(--green);font-weight:600}
+.tline .twarn{color:var(--amber)}
+.tline .tbad{color:var(--red);font-weight:600}
+.tline .tdim{color:var(--dim)}
+.tline .tcyan{color:var(--cyan)}
+.tline .tkey{color:#c7d9fb}
+.demo-rail{display:flex;flex-direction:column;gap:10px;height:642px}
+.dstep{--c:var(--cyan);display:flex;gap:12px;align-items:flex-start;padding:11px 14px;border:1.5px solid var(--line);border-radius:15px;background:linear-gradient(160deg,rgba(17,29,52,.8),rgba(9,15,29,.86));flex:1;min-height:0;overflow:hidden}
+.dstep .dn{font-family:var(--mono);font-weight:700;font-size:13.5px;color:#041018;background:var(--c);border-radius:7px;padding:3px 6px;flex:0 0 auto;margin-top:2px;min-width:25px;text-align:center}
+.dstep .dt{font-family:var(--display);font-weight:700;font-size:20px;letter-spacing:-.01em;line-height:1.13;color:#eef4ff}
+.dstep .dd{font-family:var(--mono);font-size:12px;line-height:1.36;color:var(--dim);margin-top:3px}
+.dstep.lit{border-color:var(--c);background:linear-gradient(160deg,rgba(23,40,70,.94),rgba(9,15,29,.94));box-shadow:0 0 46px -18px var(--c), inset 0 0 60px -54px var(--c)}
+.demo-rail.tight{gap:12px}
+.d3card{--c:var(--amber);padding:12px 17px;border-radius:19px;display:flex;flex-direction:column;gap:2px;flex:1;min-height:0;overflow:hidden}
+.d3card > *{flex:0 0 auto}
+.d3card .top{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:11px;line-height:1.3;letter-spacing:.11em;color:var(--dim);text-transform:uppercase}
+.d3card .top .pill{font-size:10.5px;padding:3px 7px;letter-spacing:.06em}
+.d3card h4{font-family:var(--display);font-weight:700;font-size:21.5px;letter-spacing:-.02em;margin:1px 0 0;color:#f2f7ff;line-height:1.12}
+.d3card .big{font-family:var(--display);font-weight:700;font-size:40px;letter-spacing:-.04em;line-height:1.05}
+.d3card .rowline{font-family:var(--mono);font-size:12px;line-height:1.4;color:#b9cdeb;display:flex;justify-content:space-between;gap:10px;white-space:nowrap;overflow:hidden}
+.d3card .rowline b{color:#e7f0ff;font-weight:500}
+.d3card .sub{font-family:var(--mono);font-size:12px;line-height:1.42;color:var(--muted)}
+.d3card .sub.green{color:var(--green)}
+.d3card.lit{border-color:var(--c);box-shadow:0 0 54px -20px var(--c), inset 0 0 70px -64px var(--c)}
+.gov-states{display:flex;align-items:center;gap:6px;margin:2px 0 3px;flex-wrap:nowrap;overflow:hidden}
+.gov-states .st{font-family:var(--mono);font-weight:600;font-size:11px;padding:3px 6px;border-radius:7px;border:1px solid var(--line);color:#bdcdea;white-space:nowrap}
+.gov-states .st.red{border-color:rgba(255,115,115,.6);background:rgba(255,115,115,.12);color:#ffd3d3;box-shadow:0 0 24px -10px rgba(255,115,115,.8)}
+.gov-states .st.amber{border-color:rgba(255,200,87,.5);color:#ffe0a3}
+.gov-states .st.green{border-color:rgba(91,227,140,.45);color:#bff3d1}
+.gov-states .ar{color:var(--dim);font-size:14px}
+
+/* TUI mock */
+.tuiwin{height:642px;background:#050a12;border:1.5px solid rgba(133,164,255,.34);border-radius:20px;overflow:hidden;display:flex;flex-direction:column;font-family:var(--mono);box-shadow:0 24px 70px rgba(0,0,0,.35)}
+.tui-top{height:44px;flex:0 0 44px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:#0a1322;border-bottom:1px solid var(--line);font-size:14px;color:#c4d4ef}
+.tui-brand{font-weight:700;letter-spacing:.04em;white-space:nowrap}
+.tui-status{font-size:12px;color:var(--dim);display:flex;align-items:center;gap:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:12px}
+.tui-status i{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 10px rgba(91,227,140,.9);display:inline-block;flex:0 0 auto}
+.tui-tabs{display:flex;gap:6px;padding:8px 12px;flex:0 0 auto;border-bottom:1px solid var(--line);background:#070e1b;font-size:13.5px}
+.tui-tab{padding:6px 11px;border-radius:6px;color:var(--dim);white-space:nowrap;border:1px solid transparent}
+.tui-tab.active{background:var(--cyan);color:#041018;font-weight:700}
+.tui-main{flex:1;min-height:0;position:relative}
+.tui-pane{display:none;position:absolute;inset:10px 12px;grid-template-columns:224px 1fr;gap:9px}
+.tui-pane.active{display:grid}
+.tui-list,.tui-detail{border:1px solid var(--line);background:rgba(8,14,28,.82);border-radius:9px;padding:9px 10px;overflow:hidden;min-height:0}
+.tui-lrow{display:flex;gap:8px;padding:5px 6px;border-radius:5px;font-size:13px;line-height:1.5;color:#b9cbe8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tui-lrow .tid{min-width:12px;text-align:right;color:var(--dim)}
+.tui-lrow.sel{background:rgba(154,140,255,.22);color:#f2f6ff;font-weight:600}
+.tui-lrow.sel .tid{color:#fff}
+.tui-dtitle{font-family:var(--display);font-weight:700;font-size:19px;color:#f2f7ff;margin-bottom:6px;letter-spacing:-.01em}
+.tui-row{display:flex;gap:8px;font-size:13px;line-height:1.45;margin-bottom:3px}
+.tui-row .k{color:var(--cyan);flex:0 0 106px}
+.tui-row .v{color:#cbdbf5;word-break:break-all;overflow-wrap:anywhere;min-width:0}
+.tui-notes-h{font-family:var(--display);font-weight:700;font-size:15px;color:#e9f1ff;margin:8px 0 4px}
+.tui-note{font-size:12.5px;color:#aec2e2;line-height:1.5;word-break:break-word}
+.tui-foot{flex:0 0 auto;padding:7px 14px 8px;border-top:1px solid var(--line);background:#070e1b;font-size:12px;line-height:1.55;color:var(--dim)}
+.tui-foot .ok{color:var(--muted)}
+
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="bg">
+    <div class="orb one" id="orb1"></div>
+    <div class="orb two" id="orb2"></div>
+    <div class="orb three" id="orb3"></div>
+    <div class="grid" id="grid"></div>
+    <div class="particles" id="particles"></div>
+    <div class="vignette"></div>
+  </div>
+
+  <div class="chrome">
+    <div class="chrome-left">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <defs><linearGradient id="bm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38e8d0"/><stop offset="1" stop-color="#9a8cff"/></linearGradient></defs>
+        <path d="M16 2 28 9v14L16 30 4 23V9Z" fill="none" stroke="url(#bm)" stroke-width="1.7"/>
+        <path d="M10 12h12M10 16h12M10 20h7" stroke="url(#bm)" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+      <b>AILR</b><span class="sep"></span><span class="lbl">OPEN AI LICENSING REGISTRY</span>
+    </div>
+    <div class="chrome-right"><span id="chapter">00 / OPEN AI LICENSING REGISTRY</span></div>
+  </div>
+
+  <!-- ========== 00 TITLE ========== -->
+  <section class="scene" data-id="title">
+    <div class="scene-inner title-wrap">
+      <div class="title-left">
+        <div class="brand-hero rv" data-at="0.12">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="bm2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38e8d0"/><stop offset="1" stop-color="#9a8cff"/></linearGradient></defs><path d="M16 2 28 9v14L16 30 4 23V9Z" fill="none" stroke="url(#bm2)" stroke-width="1.7"/><path d="M10 12h12M10 16h12M10 20h7" stroke="url(#bm2)" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <b>AILR</b><em>Open AI Licensing Registry</em>
+        </div>
+        <h1 class="hero-title">
+          <span class="line rv" data-at="0.28">Open AI</span>
+          <span class="line grad rv" data-at="0.44" data-y="38">Licensing Registry</span>
+        </h1>
+        <p class="hero-sub rv" data-at="0.62">Provable, metered, revocable licenses for creative works and voices.</p>
+        <div class="hero-pills">
+          <span class="tagpill cyan rv" data-part="1" data-offset="0.0" data-y="18">Open source</span>
+          <span class="tagpill cyan rv" data-part="1" data-offset="0.2" data-y="18">Self-deployable</span>
+          <span class="tagpill violet rv" data-part="2" data-offset="0.0" data-y="18">No token</span>
+          <span class="tagpill amber rv" data-part="2" data-offset="0.22" data-y="18">No protocol fee</span>
+          <span class="tagpill green rv" data-part="2" data-offset="0.5" data-y="18">No upgrade keys</span>
+        </div>
+      </div>
+      <div class="title-right">
+        <div class="ledger-tilt">
+          <div class="ledger card rv" data-at="0.5" data-scale="0.06" data-y="18">
+            <div class="ledger-scan"></div>
+            <div class="ledger-head mono"><span>Protocol at a glance</span><span class="live">● 4 contracts · 1 vault</span></div>
+            <div class="lrow rv" data-at="0.78" data-y="20"><span class="k cyan">EVIDENCE</span><span class="lbl">Claims, offers, grants, manifests, attestations<small>append-only events · never deleted</small></span></div>
+            <div class="lrow rv" data-at="0.94" data-y="20"><span class="k violet">LICENSE</span><span class="lbl">Soulbound or transferable license NFT<small>ERC-721 · EIP-5192 · ERC-4907</small></span></div>
+            <div class="lrow rv" data-at="1.10" data-y="20"><span class="k amber">OBLIGATION</span><span class="lbl">Deed &amp; scope live off-chain by hash<small>IPFS / Arweave · content-addressed</small></span></div>
+            <div class="lrow rv" data-at="1.26" data-y="20"><span class="k green">SETTLEMENT</span><span class="lbl">Metered usage, 100% to the beneficiary<small>USDC or any configured ERC-20</small></span></div>
+            <div class="ledger-hash rv" data-at="1.52" data-y="14"><b>prefix</b> "ailr:v1:&lt;type&gt;:" ++ payload → keccak256 → 32 bytes<br><b>work leaf</b> = keccak256(keccak256(abi.encode(workId)))</div>
+          </div>
+        </div>
+        <div class="float-chip fc1">100% → beneficiary</div>
+        <div class="float-chip fc2">locked() · soulbound</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 01 THESIS ========== -->
+  <section class="scene" data-id="thesis">
+    <div class="scene-inner">
+      <div class="shead">
+        <div class="eyebrow rv" data-at="0.1">01 / THE THESIS</div>
+        <h2 class="h2 rv" data-at="0.18">AI licensing needs <span class="grad">proof.</span></h2>
+        <p class="lead rv" data-at="0.48" style="margin-top:10px;max-width:1250px">The chain is the evidence layer. A hashed deed carries the obligation. Adjudication turns evidence into title.</p>
+      </div>
+      <div class="thesis-grid">
+        <div class="layer card rv" data-part="1" data-scale="0.05" data-glow-part="1" style="--c:var(--cyan)">
+          <div class="layer-top"><span class="lnum">01</span><span class="ltag">EVIDENCE LAYER</span></div>
+          <h3>Who claimed what — and when.</h3>
+          <p>Claims, verifications, offers, grants, manifests, attestations and payments. Append-only events; history is never deleted.</p>
+          <div class="layer-art"><span class="art-chip">claim</span><span class="art-chip">verify</span><span class="art-chip">offer</span><span class="art-chip">grant</span><span class="art-chip">attest</span><span class="art-chip">pay</span></div>
+        </div>
+        <div class="layer card c-v rv" data-part="2" data-scale="0.05" data-glow-part="2" style="--c:var(--violet)">
+          <div class="layer-top"><span class="lnum">02</span><span class="ltag">OBLIGATION LAYER</span></div>
+          <h3>A hashed deed carries the obligation.</h3>
+          <p>Full legal text and ODRL-style scope live off-chain on IPFS / Arweave. The chain stores only their content hashes.</p>
+          <div class="layer-art"><span class="art-chip">deedHash</span><span class="art-chip">scopeHash</span><span class="art-chip">IPFS / Arweave</span></div>
+        </div>
+        <div class="layer card c-a rv" data-part="3" data-scale="0.05" data-glow-part="3" style="--c:var(--amber)">
+          <div class="layer-top"><span class="lnum">03</span><span class="ltag">TITLE LAYER</span></div>
+          <h3>Arbitration turns evidence into title.</h3>
+          <p>Disputes pause licenses; independent arbiters reinstate or void. Status changes append history — records are never erased.</p>
+          <div class="layer-art"><span class="art-chip">dispute</span><span class="art-chip">adjudicate</span><span class="art-chip">void / reinstate</span></div>
+        </div>
+      </div>
+      <div class="thesis-base rv" data-at="0.75"><span class="dot"></span><b>Public, content-hashed evidence</b><span>·</span><span>not a marketplace</span><span>·</span><span>no protocol fee</span><span>·</span><span>non-upgradeable</span></div>
+    </div>
+  </section>
+
+  <!-- ========== 02 FLOW ========== -->
+  <section class="scene" data-id="flow">
+    <div class="scene-inner">
+      <div class="shead">
+        <div class="eyebrow rv" data-at="0.1">02 / END-TO-END FLOW</div>
+        <h2 class="h2 rv" data-at="0.18">One lifecycle, <span class="grad">eight on-chain steps.</span></h2>
+      </div>
+      <div class="flow-grid">
+        <div class="fcard" data-step="0" style="--c:var(--cyan)">
+          <div class="fhead"><span class="fnum">01</span><span class="fact">Artist</span></div>
+          <h4>Claim</h4><p><span class="fn">claimWork(contentHash, metadataURI)</span> → soulbound WORK token</p>
+        </div>
+        <div class="fcard" data-step="1" style="--c:var(--cyan)">
+          <div class="fhead"><span class="fnum">02</span><span class="fact">Verifier</span></div>
+          <h4>Verify</h4><p><span class="fn">verifyWork(workId, attestationUid)</span> opens licensing</p>
+        </div>
+        <div class="fcard" data-step="2" style="--c:var(--violet)">
+          <div class="fhead"><span class="fnum">03</span><span class="fact">Artist</span></div>
+          <h4>Offer</h4><p><span class="fn">createOffer</span> with deedHash, scopeHash, price, window</p>
+        </div>
+        <div class="fcard" data-step="3" style="--c:var(--violet)">
+          <div class="fhead"><span class="fnum">04</span><span class="fact">AI Lab</span></div>
+          <h4>Accept</h4><p><span class="fn">acceptOffer</span> pays beneficiary directly → AIL token</p>
+        </div>
+        <div class="fcard" data-step="4" style="--c:var(--amber)">
+          <div class="fhead"><span class="fnum">05</span><span class="fact">AI Lab</span></div>
+          <h4>Manifest</h4><p><span class="fn">publish(manifestHash, manifestURI)</span> declares the model</p>
+        </div>
+        <div class="fcard" data-step="5" style="--c:var(--amber)">
+          <div class="fhead"><span class="fnum">06</span><span class="fact">AI Lab</span></div>
+          <h4>Declare</h4><p><span class="fn">declareLicenses</span> — up to 64 live licenses</p>
+        </div>
+        <div class="fcard" data-step="6" style="--c:var(--amber)">
+          <div class="fhead"><span class="fnum">07</span><span class="fact">Auditor</span></div>
+          <h4>Attest</h4><p><span class="fn">attestCoverage</span> anchors the off-chain review</p>
+        </div>
+        <div class="fcard" data-step="7" style="--c:var(--green)">
+          <div class="fhead"><span class="fnum">08</span><span class="fact">Lab / Renter</span></div>
+          <h4>Settle</h4><p><span class="fn">payLicense</span> → 100% to the beneficiary</p>
+        </div>
+      </div>
+      <div class="flow-foot rv" data-at="0.8">
+        <div class="left"><span class="warn">DISPUTES CAN PAUSE ANY STEP</span><span>append-only events · full history replayable</span></div>
+        <span>one token · four contracts</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 03 CLAIM & VERIFY ========== -->
+  <section class="scene" data-id="claim">
+    <div class="scene-inner">
+      <div class="shead">
+        <div class="eyebrow rv" data-at="0.1">03 / CLAIM &amp; VERIFY</div>
+        <h2 class="h2 rv" data-at="0.18">Permissionless to claim. <span class="grad">Verifier-gated to license.</span></h2>
+      </div>
+      <div class="claim-grid">
+        <div class="claim-left">
+          <div class="feat card rv" data-part="0" data-glow-part="0" style="--c:var(--cyan)">
+            <div class="feat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h10l4 4v12H5z"/><path d="M9 12h7M9 16h5"/></svg></div>
+            <div><h3>Anyone can claim</h3><p>File a contentHash and metadataURI. A soulbound WORK token is minted; no gate to start.</p></div>
+          </div>
+          <div class="feat card rv" data-part="1" data-glow-part="1" style="--c:var(--cyan)">
+            <div class="feat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 19 6v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg></div>
+            <div><h3>Verifier attests</h3><p>Only VERIFIER_ROLE can move Claimed → Verified with a non-zero attestation UID. Metadata freezes once verified.</p></div>
+          </div>
+          <div class="feat card rv" data-part="2" data-glow-part="2" style="--c:var(--cyan)">
+            <div class="feat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div>
+            <div><h3>History is append-only</h3><p>Verified periods live as intervals, so past answers never change. Attestation UIDs can be rotated on Verified.</p></div>
+          </div>
+          <div class="warn-note rv" data-part="3">
+            <div class="wi">!</div>
+            <p><b>A verifier can never verify or overturn a Disputed claim.</b> Only ARBITER can reinstate — and only with an existing attestation. A disputed unverified claim can only be voided.</p>
+          </div>
+        </div>
+        <div class="claim-diagram card rv" data-at="0.5">
+          <div class="card-top"><span>WORK REGISTRY · STATUS</span><span class="pill cyan">soulbound WORK</span></div>
+          <div class="claim-state-row">
+            <div class="state-box claimed"><div class="sm">Step 1</div><div class="st">Claimed</div><div class="sd">anyone · hash committed</div></div>
+            <svg class="claim-arrow" viewBox="0 0 170 60" aria-hidden="true">
+              <defs><marker id="arrow-claim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#38e8d0"/></marker></defs>
+              <path class="claim-line" pathLength="1" d="M6 30 H152"/>
+            </svg>
+            <div class="state-box verified"><div class="verify-check">✓</div><div class="sm">Step 2</div><div class="st">Verified</div><div class="sd">licensable · attested</div></div>
+          </div>
+          <div class="claim-tl">
+            <div class="tt"><span>Verified intervals · append-only</span><span>answer is stable</span></div>
+            <div class="ivbar">
+              <div class="iv ok rv" data-part="2" data-offset="0.0" style="width:38%">verified interval</div>
+              <div class="iv gap rv" data-part="2" data-offset="0.3" style="width:16%">gap</div>
+              <div class="iv ok rv" data-part="2" data-offset="0.6" style="width:46%">reinstated interval</div>
+            </div>
+            <div class="iv-marks"><span style="width:38%">verified</span><span style="width:16%;color:#ffc7c7">disputed</span><span style="width:46%">verified again</span></div>
+          </div>
+          <div class="claim-note rv" data-part="2" data-offset="1.0"><span class="k">NOTE</span> A dispute gap stays invalid forever — pre-dispute usage remains provable.</div>
+          <div class="claim-foot"><code>verifyWork(workId, attestationUid)</code><span>work / root dispute suspends every resting grant</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 04 OFFERS & TOKENS ========== -->
+  <section class="scene" data-id="offer">
+    <div class="scene-inner">
+      <div class="shead">
+        <div class="eyebrow rv" data-at="0.1">04 / OFFERS &amp; LICENSE TOKENS</div>
+        <h2 class="h2 rv" data-at="0.18">Standing offers. Direct payment. <span class="grad">Soulbound licenses.</span></h2>
+      </div>
+      <div class="offer-grid">
+        <div class="offer-card card rv" data-at="0.45">
+          <div class="card-top"><span>LICENSE REGISTRY · createOffer</span><span class="pill violet">Open</span></div>
+          <h3>VOICE LICENSE · v1</h3>
+          <div class="sub">Standing offer · full legal text lives off-chain</div>
+          <div class="orow rv" data-part="0" data-offset="0.05"><span class="k">deedHash</span><span class="v">0x9f3c…a71e</span></div>
+          <div class="orow rv" data-part="0" data-offset="0.22"><span class="k">scopeHash</span><span class="v">0x4b71…02d9</span></div>
+          <div class="orow rv" data-part="0" data-offset="0.40"><span class="k">price</span><span class="v big">750 USDC</span></div>
+          <div class="orow rv" data-part="0" data-offset="0.58"><span class="k">window</span><span class="v">365 days</span></div>
+          <div class="orow rv" data-part="0" data-offset="0.76"><span class="k">beneficiary</span><span class="v">collective treasury</span></div>
+          <div class="orow rv" data-part="0" data-offset="0.94"><span class="k">flags</span><span class="v">single-work · exclusive</span></div>
+          <div class="oflag rv" data-part="0" data-offset="1.1"><span class="pill violet">deed &amp; scope hashed</span><span class="pill">price paid upfront</span><span class="pill">offer expires in 30d</span></div>
+        </div>
+
+        <div class="pay-col rv" data-at="0.75">
+          <div class="pay-title mono">acceptOffer · pay upfront</div>
+          <div class="pay-track">
+            <div class="pay-rail"></div>
+            <div class="arrowhead"></div>
+            <div class="coin">USDC</div>
+          </div>
+          <div class="pay-labels"><div><b>Lab</b>acceptor</div><div style="text-align:right"><b>Beneficiary</b>paid directly · 100%</div></div>
+          <div class="fee-shield">✕ fee-on-transfer tokens rejected<br>received balance delta is measured</div>
+          <div class="accept-code"><b>acceptOffer(offerId)</b><br>atomic · self-payment is a no-op</div>
+        </div>
+
+        <div class="token-card card rv" data-at="0.75">
+          <div class="mint-burst"></div>
+          <div class="token-pre">
+            <div class="big">AWAITING PAYMENT</div>
+            <div class="sub">The accepter pays the beneficiary, then a soulbound AIL license token is minted.</div>
+          </div>
+          <div class="token-post">
+            <div class="card-top"><span>LICENSE REGISTRY · AIL</span><span class="pill green">Active</span></div>
+            <h3>AIL #1</h3>
+            <div class="holder">holder: Lab</div>
+            <div class="tr"><span class="k">grantor</span><span class="v">Artist</span></div>
+            <div class="tr"><span class="k">beneficiary</span><span class="v">Collective treasury</span></div>
+            <div class="tr"><span class="k">terms</span><span class="v">deedHash · scopeHash · 1 year</span></div>
+            <div class="tr"><span class="k">locked(tokenId)</span><span class="v">true · permanent</span></div>
+            <div class="token-flags"><span class="pill violet">ERC-721</span><span class="pill cyan">EIP-5192 soulbound</span><span class="pill">not transferable</span></div>
+            <div class="excl-box">
+              <div class="lic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></div>
+              <div><b>EXCLUSIVE · NON-TRANSFERABLE</b><span>This license can never be transferred and can never be rented.</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 05 RIGHTS ========== -->
+  <section class="scene" data-id="rights">
+    <div class="scene-inner">
+      <div class="shead">
+        <div class="eyebrow rv" data-at="0.1">05 / RIGHTS ARE TOKEN BEHAVIOUR</div>
+        <h2 class="h2 rv" data-at="0.18">Transferable. Soulbound. Rentable. <span class="grad">Composable.</span></h2>
+      </div>
+      <div class="rights-grid">
+        <div class="right-card card rc0 rv" data-part="0" data-glow-part="0" data-scale="0.03">
+          <div class="card-top"><span>ERC-721 · AIL LICENSE</span><span class="pill violet">transferable</span></div>
+          <h3>Move only while fully live</h3>
+          <p class="desc">A transfer succeeds only when every condition holds:</p>
+          <div class="rc-body">
+            <div class="cond"><span class="bul"></span><code>transferable == true</code></div>
+            <div class="cond"><span class="bul"></span><code>status == Active</code></div>
+            <div class="cond"><span class="bul"></span>window open + underlying work / root Verified</div>
+            <div class="cond"><span class="bul"></span>transfer clears the active renter &amp; records ownership interval</div>
+          </div>
+        </div>
+        <div class="right-card card rc1 rv" data-part="1" data-glow-part="1" data-scale="0.03">
+          <div class="card-top"><span>EIP-5192 · SOULBOUND</span><span class="pill cyan">permanent</span></div>
+          <h3>Locked forever</h3>
+          <p class="desc">Soulbound status is permanent and never toggles. Liveness is a separate question.</p>
+          <div class="rc-body">
+            <div class="mini-lock"><div class="lock-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></div><code>locked(tokenId) == true</code></div>
+            <div class="cond"><span class="bul"></span>Locked event at mint · Unlocked is never emitted</div>
+            <div class="cond"><span class="bul"></span>Exclusive grants must be soulbound</div>
+          </div>
+        </div>
+        <div class="right-card card rc2 rv" data-part="2" data-glow-part="2" data-scale="0.03">
+          <div class="card-top"><span>ERC-4907 · TIME-BOUNDED RENTAL</span><span class="pill green">holder-only</span></div>
+          <h3>Rent the use, not title</h3>
+          <p class="desc">Only the holder sets a renter, on an active grant, never on an exclusive license.</p>
+          <div class="rc-body">
+            <div class="rental-bar"><div class="rental-fill" style="width:64%">renter interval · since → expires</div><div class="rental-exp">expires ≤ now</div></div>
+            <div class="cond"><span class="bul"></span>history kept per renter — arrears remain settleable</div>
+            <div class="cond"><span class="bul"></span>cleared on transfer · revoke · supersede · dispute · void</div>
+          </div>
+        </div>
+        <div class="right-card card rc3 rv" data-part="3" data-glow-part="3" data-scale="0.03">
+          <div class="card-top"><span>COLLECTIVE MERKLE GRANT</span><span class="pill blue">one root · many works</span></div>
+          <h3>Prove coverage with a path</h3>
+          <p class="desc">One registered, verifier-attested root covers many works; one beneficiary.</p>
+          <div class="rc-body">
+            <svg class="merkle-svg" style="height:84px" viewBox="0 0 420 128" aria-hidden="true">
+              <path class="medge merkle-draw" pathLength="1" d="M45 104L110 80"/>
+              <path class="medge merkle-draw" pathLength="1" d="M150 104L165 80"/>
+              <path class="medge merkle-draw" pathLength="1" d="M140 50L205 36"/>
+              <path class="medge merkle-draw" pathLength="1" d="M365 104L285 36"/>
+              <rect class="mroot" x="175" y="10" width="150" height="32" rx="8"/>
+              <text x="250" y="31" class="t2">worksRoot</text>
+              <rect class="mnode" x="78" y="52" width="124" height="28" rx="7"/>
+              <text x="140" y="71">hashPair(L1,L2)</text>
+              <rect class="mnode" x="8" y="104" width="78" height="24" rx="6"/>
+              <text x="47" y="120">work 1</text>
+              <rect class="mnode" x="112" y="104" width="78" height="24" rx="6"/>
+              <text x="151" y="120">work 2</text>
+              <rect class="mnode" x="316" y="104" width="96" height="24" rx="6"/>
+              <text x="364" y="120">work 3</text>
+            </svg>
+            <div class="cond"><span class="bul"></span>leaf = keccak256(keccak256(abi.encode(workId)))</div>
+            <div class="cond"><span class="bul"></span>sorted work ids · duplicates rejected · order-independent root</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 06 LIFECYCLE ========== -->
+  <section class="scene" data-id="lifecycle">
+    <div class="scene-inner">
+      <div class="shead">
+        <div class="eyebrow rv" data-at="0.1">06 / LIFECYCLE &amp; DISPUTES</div>
+        <h2 class="h2 rv" data-at="0.18">Append-only state machines. <span class="grad">No deletion.</span></h2>
+      </div>
+      <div class="life-grid">
+        <div class="life-left">
+          <div class="life-item card rv" data-part="0" data-glow-part="0" style="--c:var(--violet)">
+            <div class="lic">G</div><div><b>Grantor — revoke or supersede</b><span>revoke clears live rights; supersede records a live successor on the same work or root.</span></div>
+          </div>
+          <div class="life-item card rv" data-part="1" data-glow-part="1" style="--c:var(--amber)">
+            <div class="lic">D</div><div><b>Disputer suspends · Arbiter resolves</b><span>dispute() sets Disputed and revokedAt. Arbiter reinstates, voids, or calls voidGrant.</span></div>
+          </div>
+          <div class="life-item card rv" data-part="2" data-glow-part="2" style="--c:var(--cyan)">
+            <div class="lic">W</div><div><b>Work or root dispute suspends grants</b><span>isActive requires the source Verified — every resting grant turns inactive immediately.</span></div>
+          </div>
+          <div class="life-item card callout rv" data-part="3" data-glow-part="3" style="--c:var(--amber)">
+            <div class="lic">!</div><div><b>Gaps never become payable</b><span>Revocation, supersede and dispute gaps stay invalid in history — even after reinstatement.</span></div>
+          </div>
+        </div>
+        <div class="life-card card rv" data-at="0.45">
+          <div class="life-badge rv" data-part="2" data-y="14"><b>WORK / ROOT DISPUTE</b>Every grant resting on it is suspended — not deleted.</div>
+          <svg class="life-svg" viewBox="0 0 1020 600" aria-hidden="true">
+            <defs>
+              <marker id="arr-gray" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8ea2c6"/></marker>
+              <marker id="arr-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9a8cff"/></marker>
+              <marker id="arr-cyan" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#38e8d0"/></marker>
+              <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5be38c"/></marker>
+              <marker id="arr-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff7373"/></marker>
+            </defs>
+            <rect class="active-halo" x="362" y="232" width="306" height="144" rx="26"/>
+            <rect class="nrect n-disputed" x="380" y="52" width="270" height="96" rx="18"/>
+            <text x="515" y="96" text-anchor="middle" class="nt">Disputed</text>
+            <text x="515" y="122" text-anchor="middle" class="ns">suspended · revokedAt set</text>
+            <rect class="nrect n-voided" x="760" y="230" width="220" height="96" rx="18"/>
+            <text x="870" y="274" text-anchor="middle" class="nt">Voided</text>
+            <text x="870" y="300" text-anchor="middle" class="ns">never valid in history</text>
+            <rect class="nrect n-active" x="380" y="250" width="270" height="108" rx="18"/>
+            <text x="515" y="294" text-anchor="middle" class="nt">Active</text>
+            <text x="515" y="322" text-anchor="middle" class="ns">window open · source verified</text>
+            <rect class="nrect n-revoked" x="80" y="470" width="260" height="92" rx="18"/>
+            <text x="210" y="508" text-anchor="middle" class="nt">Revoked</text>
+            <text x="210" y="534" text-anchor="middle" class="ns">by grantor</text>
+            <rect class="nrect n-super" x="580" y="470" width="380" height="92" rx="18"/>
+            <text x="770" y="508" text-anchor="middle" class="nt">Superseded</text>
+            <text x="770" y="534" text-anchor="middle" class="ns">successor token recorded</text>
+
+            <g class="anim" data-part="0" data-delay="0.0">
+              <path class="edge gray" pathLength="1" d="M420 358 L300 466" marker-end="url(#arr-gray)"/>
+              <text x="346" y="420" text-anchor="middle" class="elabel">revoke()</text>
+            </g>
+            <g class="anim" data-part="0" data-delay="0.28">
+              <path class="edge violet" pathLength="1" d="M610 358 L700 466" marker-end="url(#arr-violet)"/>
+              <text x="702" y="414" text-anchor="middle" class="elabel">supersede(tokenId, successor)</text>
+            </g>
+            <g class="anim" data-part="1" data-delay="0.0">
+              <path class="edge cyan" pathLength="1" d="M450 250 V152" marker-end="url(#arr-cyan)"/>
+              <text x="438" y="208" text-anchor="end" class="elabel">dispute()</text>
+            </g>
+            <g class="anim" data-part="1" data-delay="0.22">
+              <path class="edge green" pathLength="1" d="M590 148 V246" marker-end="url(#arr-green)"/>
+              <text x="602" y="204" class="elabel">adjudicate(false)</text>
+            </g>
+            <g class="anim" data-part="1" data-delay="0.44">
+              <path class="edge red" pathLength="1" d="M650 100 H870 V226" marker-end="url(#arr-red)"/>
+              <text x="760" y="88" text-anchor="middle" class="elabel">adjudicate(true)</text>
+            </g>
+            <g class="anim" data-part="1" data-delay="0.66">
+              <path class="edge red" pathLength="1" d="M650 300 H756" marker-end="url(#arr-red)"/>
+              <text x="702" y="290" text-anchor="middle" class="elabel">voidGrant</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 07 HASHING ========== -->
+  <section class="scene" data-id="hashing">
+    <div class="scene-inner">
+      <div class="shead">
+        <div class="eyebrow rv" data-at="0.1">07 / COMMITMENTS, NOT PROSE</div>
+        <h2 class="h2 rv" data-at="0.18">The chain stores hashes. <span class="grad">Evidence lives off-chain.</span></h2>
+      </div>
+      <div class="hash-grid">
+        <div class="hash-list">
+          <div class="hash-row card cyan rv" data-part="1" data-offset="0.0" data-y="22">
+            <div class="htag">DEED</div>
+            <div class="hmid"><div class="hpayload">Legal deed text <small>UTF-8 · IPFS / Arweave</small></div><div class="hformula">keccak256(<b>"ailr:v1:deed:"</b> ++ deedText)</div></div>
+            <div class="hout">0x9f2c…a71e<small>32 BYTES</small></div>
+          </div>
+          <div class="hash-row card violet rv" data-part="1" data-offset="0.34" data-y="22">
+            <div class="htag">SCOPE</div>
+            <div class="hmid"><div class="hpayload">ODRL-style scope <small>canonical JSON</small></div><div class="hformula">keccak256(<b>"ailr:v1:scope:"</b> ++ canonicalJson(scope))</div></div>
+            <div class="hout">0x4b71…02d9<small>32 BYTES</small></div>
+          </div>
+          <div class="hash-row card amber rv" data-part="1" data-offset="0.68" data-y="22">
+            <div class="htag">MANIFEST</div>
+            <div class="hmid"><div class="hpayload">Model manifest <small>canonical JSON · model + declarations</small></div><div class="hformula">keccak256(<b>"ailr:v1:manifest:"</b> ++ canonicalJson(manifest))</div></div>
+            <div class="hout">0xd275…3037<small>32 BYTES</small></div>
+          </div>
+          <div class="hash-row card green rv" data-part="1" data-offset="1.02" data-y="22">
+            <div class="htag">REPORT</div>
+            <div class="hmid"><div class="hpayload">Usage report <small>signed metered period report</small></div><div class="hformula">keccak256(<b>"ailr:v1:report:"</b> ++ canonicalJson(report))</div></div>
+            <div class="hout">0xb9bb…5a9c<small>32 BYTES</small></div>
+          </div>
+        </div>
+        <div class="hright">
+          <div class="canon card rv" data-at="0.55">
+            <div class="card-top"><span>ENCODING CONTRACT</span><span class="pill blue">ailr:v1</span></div>
+            <h3>Canonical JSON</h3>
+            <ul>
+              <li class="rv" data-part="2" data-offset="0.0">Object keys sorted; no whitespace; array order kept.</li>
+              <li class="rv" data-part="2" data-offset="0.3">Strings escape identically in every language.</li>
+              <li class="rv reject" data-part="2" data-offset="0.6"><span><b>Reject non-integer numbers</b> — integers or strings, never floats.</span></li>
+              <li class="rv" data-part="2" data-offset="0.9">Versioned prefix separates deed / scope / manifest / report.</li>
+            </ul>
+            <div class="mini-note rv" data-part="3" data-offset="0.0"><span>◆</span> Golden vectors pin the bytes · cross-checked on-chain</div>
+          </div>
+          <div class="merkle card rv" data-at="0.75">
+            <div class="card-top"><span>WORK SETS</span><span class="pill cyan">leafFor(workId)</span></div>
+            <h3>Merkle root, order-independent</h3>
+            <svg class="merkle-svg" viewBox="0 0 520 170" aria-hidden="true">
+              <path class="medge merkle-draw" pathLength="1" d="M60 124L112 102"/>
+              <path class="medge merkle-draw" pathLength="1" d="M175 124L168 102"/>
+              <path class="medge merkle-draw" pathLength="1" d="M140 64L232 46"/>
+              <path class="medge merkle-draw" pathLength="1" d="M440 124L330 46"/>
+              <rect class="mnode mroot" x="175" y="6" width="170" height="38" rx="9"/>
+              <text x="260" y="31" class="t2">worksRoot</text>
+              <rect class="mnode" x="60" y="64" width="160" height="36" rx="9"/>
+              <text x="140" y="87" class="t2">hashPair(L1,L2)</text>
+              <rect class="mnode" x="10" y="124" width="100" height="36" rx="9"/>
+              <text x="60" y="147">work 1</text>
+              <rect class="mnode" x="125" y="124" width="100" height="36" rx="9"/>
+              <text x="175" y="147">work 2</text>
+              <rect class="mnode" x="385" y="124" width="110" height="36" rx="9"/>
+              <text x="440" y="147">work 3</text>
+            </svg>
+            <div class="cap"><b>leaf = keccak256(keccak256(abi.encode(id)))</b><br>sorted ids · duplicates rejected · odd node promoted</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 08 METERING ========== -->
+  <section class="scene" data-id="metering">
+    <div class="scene-inner">
+      <div class="shead">
+        <div class="eyebrow rv" data-at="0.1">08 / METERING &amp; SETTLEMENT</div>
+        <h2 class="h2 rv" data-at="0.18">Settle usage in arrears. <span class="grad">100% to the beneficiary.</span></h2>
+      </div>
+      <div class="meter-grid">
+        <div class="pay-card card rv" data-at="0.45">
+          <div class="card-top"><span>ROYALTY VAULT · payLicense</span><span class="pill green">nonReentrant</span></div>
+          <div class="sig"><span class="dim">function</span> <b>payLicense</b>(tokenId, amount,<br>&nbsp;&nbsp;periodStart, periodEnd, units, reportHash) <span class="dim">external</span></div>
+          <div class="checks">
+            <div class="chk rv" data-part="1" data-offset="0.0"><div class="box"><svg viewBox="0 0 24 24"><path class="tick" pathLength="1" d="M4 12.5l5.2 5.2L20 6.5"/></svg></div><div><b>Period inside the license window</b><small>[validFrom, validTo] · periodEnd ≤ now · no future period</small></div></div>
+            <div class="chk rv" data-part="1" data-offset="0.55"><div class="box"><svg viewBox="0 0 24 24"><path class="tick" pathLength="1" d="M4 12.5l5.2 5.2L20 6.5"/></svg></div><div><b>Grant continuously Active</b><small>revoke, supersede and dispute gaps rejected</small></div></div>
+            <div class="chk rv" data-part="1" data-offset="1.1"><div class="box"><svg viewBox="0 0 24 24"><path class="tick" pathLength="1" d="M4 12.5l5.2 5.2L20 6.5"/></svg></div><div><b>Source Verified throughout</b><small>work or collective root verified for the whole period</small></div></div>
+            <div class="chk rv" data-part="1" data-offset="1.65"><div class="box"><svg viewBox="0 0 24 24"><path class="tick" pathLength="1" d="M4 12.5l5.2 5.2L20 6.5"/></svg></div><div><b>Payer covered the whole period</b><small>recorded owner or renter interval — former holders can settle arrears</small></div></div>
+          </div>
+          <div class="pay-chips rv" data-part="0" data-offset="1.7"><span class="pill green">amount, units, reportHash ≠ 0</span><span class="pill">credits received delta</span><span class="pill red">payments are final</span></div>
+        </div>
+        <div class="meter-right">
+          <div class="settle-card card rv" data-at="0.55">
+            <div class="card-top"><span>SETTLEMENT FLOW</span><span class="pill green">pull withdrawals</span></div>
+            <div class="coin-rail"><div class="line"></div><div class="coin2">+</div></div>
+            <div class="settle-flow">
+              <div class="sf-box" style="--c:var(--violet)"><div class="k">Usage report</div><div class="t">units · reportHash</div><div class="s">signed off-chain · period committed</div></div>
+              <div class="sf-arrow">→</div>
+              <div class="sf-box" style="--c:var(--cyan)"><div class="k">Royalty vault</div><div class="t">received amount</div><div class="s">balance delta · fee-on-transfer safe</div></div>
+              <div class="sf-arrow">→</div>
+              <div class="sf-box" style="--c:var(--green)"><div class="k">Beneficiary</div><div class="t">accrued += paid</div><div class="s">withdraw() / withdrawTo(to)</div></div>
+            </div>
+            <div class="settle-stamp rv" data-part="2" data-offset="0.55" data-y="18">
+              <div class="pct grad">100%</div>
+              <div class="txt"><b>to the grant beneficiary</b><span>no protocol fee · no admin · no reversal</span></div>
+            </div>
+            <div class="pay-chips rv" data-part="3" data-offset="0.0" data-y="12" style="margin-top:8px"><span class="pill green">no fee</span><span class="pill green">no admin</span><span class="pill red">final payment</span></div>
+          </div>
+          <div class="period-card card rv" data-at="0.9">
+            <div class="period-head"><span>WHOLE-PERIOD CHECK</span><span class="pill cyan">in arrears allowed</span></div>
+            <div class="period-bar">
+              <div class="pb-valid" style="width:100%"></div>
+              <div class="pb-accepted" style="left:26%;width:20%"></div>
+              <div class="pb-bad" style="left:46%;width:22%"></div>
+              <div class="pb-term" style="left:58%"></div>
+            </div>
+            <div class="pb-labels"><span>validFrom</span><span>periodEnd ≤ termination</span><span>validTo</span></div>
+            <div class="period-notes"><span class="ok">✓ ends at/before termination</span><span class="no">✗ straddles termination</span><span class="no">✗ voided grant</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 09 TRUST & TOOLING ========== -->
+  <section class="scene" data-id="trust">
+    <div class="scene-inner">
+      <div class="shead">
+        <div class="eyebrow rv" data-at="0.1">09 / TRUST &amp; TOOLING</div>
+        <h2 class="h2 rv" data-at="0.18">Explicit roles. No back doors. <span class="grad">Read-only inspectors.</span></h2>
+      </div>
+      <div class="roles-row">
+        <div class="role rv" data-at="0.45" style="--c:var(--cyan)"><span class="rn">VERIFIER_ROLE</span><span class="rd">verify claims &amp; roots · dispute</span></div>
+        <div class="role rv" data-at="0.5" style="--c:var(--red)"><span class="rn">DISPUTER_ROLE</span><span class="rd">suspend an Active grant</span></div>
+        <div class="role rv" data-at="0.55" style="--c:var(--amber)"><span class="rn">ARBITER_ROLE</span><span class="rd">reinstate or void · voidGrant</span></div>
+        <div class="role rv" data-at="0.6" style="--c:var(--amber)"><span class="rn">AUDITOR_ROLE</span><span class="rd">anchor / clear coverage</span></div>
+        <div class="role rv" data-at="0.65" style="--c:var(--blue)"><span class="rn">DEFAULT_ADMIN</span><span class="rd">regrant / revoke roles</span></div>
+      </div>
+      <div class="trust-cols">
+        <div class="no-role card rv" data-part="1" data-glow-part="1">
+          <div class="card-top"><span>TRUST BOUNDARY</span><span class="pill red">0 admin back doors</span></div>
+          <h3>What no role can do.</h3>
+          <div class="nr-list">
+            <div class="nr rv" data-part="1" data-offset="0.05"><span class="x">✕</span>Move funds out of the vault</div>
+            <div class="nr rv" data-part="1" data-offset="0.4"><span class="x">✕</span>Alter a deed or scope hash</div>
+            <div class="nr rv" data-part="1" data-offset="0.75"><span class="x">✕</span>Delete history or events</div>
+            <div class="nr rv" data-part="1" data-offset="1.1"><span class="x">✕</span>Upgrade a contract</div>
+          </div>
+          <div class="nr-foot rv" data-part="1" data-offset="1.55"><b>Those powers do not exist in the code.</b> Roles only curate: verify · dispute · adjudicate · anchor · regrant.</div>
+        </div>
+        <div class="tools-card card rv" data-part="2">
+          <div class="card-top"><span>DEPLOY &amp; INSPECT</span><span class="pill green">read-only tools</span></div>
+          <div class="tool-block rv" data-part="2" data-offset="0.1">
+            <div class="tool-k">Deploy &amp; setup · any EVM chain</div>
+            <div class="term"><span class="p">$</span> <span class="c">registry-cli setup</span> <span class="o">— guided 6 steps</span></div>
+            <div class="term"><span class="g">✓</span> <span class="o">simulate → confirm → deploy → verify 4 contracts + roles</span></div>
+            <div class="tool-pills"><span class="pill">chain id check</span><span class="pill">handover / renounce</span><span class="pill">simulate → confirm</span><span class="pill">CI non-interactive</span></div>
+          </div>
+          <div class="tool-block rv" data-part="2" data-offset="0.6">
+            <div class="tool-k">Inspect · read-only Rust tools</div>
+            <div class="term"><span class="p">$</span> <span class="c">registry-cli grant 8453 1</span> <span class="o">·</span> <span class="p">$</span> <span class="c">registry-tui</span></div>
+            <div class="tool-pills"><span class="pill cyan">Works</span><span class="pill violet">Grants</span><span class="pill amber">Offers</span><span class="pill green">Manifests</span></div>
+            <div class="term"><span class="o">read-only · verifies chain id &amp; contract code before reporting</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== DEMO 01: GUIDED SETUP ========== -->
+  <section class="scene" data-id="demo_setup">
+    <div class="scene-inner">
+      <div class="shead">
+        <div class="eyebrow rv" data-at="0.1">DEMO 01 / GUIDED SETUP</div>
+        <h2 class="h2 rv" data-at="0.18">Guided setup: zero to a <span class="grad">verified deployment.</span></h2>
+      </div>
+      <div class="demo-grid">
+        <div class="termwin rv" data-at="0.35" data-scale="0.02">
+          <div class="term-top"><span class="tdots"><i></i><i></i><i></i></span><span class="term-title">registry-cli — setup</span><span class="term-tag">INTERACTIVE WIZARD</span></div>
+          <div class="term-body"><div class="term-scroll">
+            <div class="tline rv" data-part="0" data-offset="0.0" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">registry-cli setup</span></div>
+            <div class="tline rv" data-part="0" data-offset="0.28" data-dur="0.3" data-y="8"><span class="tdim">AILR - Open AI Licensing Registry deployment setup</span></div>
+            <div class="tline rv" data-part="1" data-offset="0.0" data-dur="0.3" data-y="8"><span class="tcyan">[1/6]</span> <span class="tkey">Network &amp; RPC</span></div>
+            <div class="tline rv" data-part="1" data-offset="0.16" data-dur="0.3" data-y="8">  <span class="tok">[ok]</span> Connected to chain 31337 (Local Anvil), block 0</div>
+            <div class="tline rv" data-part="1" data-offset="0.34" data-dur="0.3" data-y="8"><span class="tcyan">[2/6]</span> <span class="tkey">Deployer key &amp; balance</span></div>
+            <div class="tline rv" data-part="1" data-offset="0.50" data-dur="0.3" data-y="8">  Deployer: 0xf39Fd6e5…2266   Balance: 10000.0000 native</div>
+            <div class="tline rv" data-part="2" data-offset="0.0" data-dur="0.3" data-y="8"><span class="tcyan">[3/6]</span> <span class="tkey">Admin &amp; custodian roles</span></div>
+            <div class="tline rv" data-part="2" data-offset="0.16" data-dur="0.3" data-y="8">  Handover: verifier 0x90F7…b906  arbiter 0x15d3…6A65</div>
+            <div class="tline rv" data-part="2" data-offset="0.32" data-dur="0.3" data-y="8">            disputer 0x3C44…93BC  auditor 0x90F7…b906</div>
+            <div class="tline rv" data-part="2" data-offset="0.50" data-dur="0.3" data-y="8">  <span class="twarn">Renounce deployer admin roles: yes</span></div>
+            <div class="tline rv" data-part="3" data-offset="0.0" data-dur="0.3" data-y="8"><span class="tcyan">[4/6]</span> <span class="tkey">Payment token</span></div>
+            <div class="tline rv" data-part="3" data-offset="0.14" data-dur="0.3" data-y="8">  <span class="tok">[ok]</span> MockUSDC selected: 0x5FbDB231…0aa3 (test only)</div>
+            <div class="tline rv" data-part="3" data-offset="0.30" data-dur="0.3" data-y="8"><span class="tcyan">[5/6]</span> <span class="tkey">Review &amp; deploy</span></div>
+            <div class="tline rv" data-part="3" data-offset="0.46" data-dur="0.3" data-y="8">  <span class="tok">[ok]</span> Simulation succeeded.  (no transactions sent)</div>
+            <div class="tline rv" data-part="3" data-offset="0.66" data-dur="0.3" data-y="8">  Broadcast deployment now? <span class="tok">[Y/n]: y</span></div>
+            <div class="tline rv" data-part="3" data-offset="0.84" data-dur="0.3" data-y="8">  <span class="tok">[ok]</span> Deployment broadcast.</div>
+            <div class="tline rv" data-part="4" data-offset="0.0" data-dur="0.3" data-y="8"><span class="tcyan">[6/6]</span> <span class="tkey">Verify deployment</span></div>
+            <div class="tline rv" data-part="4" data-offset="0.14" data-dur="0.3" data-y="8">  <span class="tok">[ok]</span> WorkRegistry      0xe7f1725E…0512  (12654 bytes)</div>
+            <div class="tline rv" data-part="4" data-offset="0.28" data-dur="0.3" data-y="8">  <span class="tok">[ok]</span> LicenseRegistry   0x9fE46736…fa6e0 (22397 bytes)</div>
+            <div class="tline rv" data-part="4" data-offset="0.42" data-dur="0.3" data-y="8">  <span class="tok">[ok]</span> ModelRegistry     0xCf7Ed3Ac…0Fc9  (6762 bytes)</div>
+            <div class="tline rv" data-part="4" data-offset="0.56" data-dur="0.3" data-y="8">  <span class="tok">[ok]</span> RoyaltyVault      0xDc64a140…C6C9  (4022 bytes)</div>
+            <div class="tline rv" data-part="4" data-offset="0.70" data-dur="0.3" data-y="8">  <span class="tok">[ok]</span> DEFAULT_ADMIN_ROLE  expected=false actual=false</div>
+            <div class="tline rv" data-part="4" data-offset="0.84" data-dur="0.3" data-y="8">  <span class="tok">[ok]</span> VERIFIER_ROLE       expected=true  actual=true</div>
+            <div class="tline rv" data-part="4" data-offset="0.98" data-dur="0.3" data-y="8">  <span class="tok">[ok]</span> Contract code and expected role assignments verified.</div>
+          </div></div>
+        </div>
+        <div class="demo-rail">
+          <div class="dstep rv" data-at="0.5" data-glow-part="1" style="--c:var(--cyan)"><span class="dn">1</span><div><div class="dt">Network &amp; RPC</div><div class="dd">eth_chainId verified before anything else</div></div></div>
+          <div class="dstep rv" data-at="0.58" data-glow-part="1" style="--c:var(--blue)"><span class="dn">2</span><div><div class="dt">Deployer key &amp; balance</div><div class="dd">hidden input or env · gas balance shown</div></div></div>
+          <div class="dstep rv" data-at="0.66" data-glow-part="2" style="--c:var(--amber)"><span class="dn">3</span><div><div class="dt">Roles &amp; handover</div><div class="dd">admin, four custodians, optional renounce</div></div></div>
+          <div class="dstep rv" data-at="0.74" data-glow-part="3" style="--c:var(--violet)"><span class="dn">4</span><div><div class="dt">Payment token</div><div class="dd">built-in USDC · custom code check · MockUSDC</div></div></div>
+          <div class="dstep rv" data-at="0.82" data-glow-part="3" style="--c:var(--green)"><span class="dn">5</span><div><div class="dt">Simulate → confirm</div><div class="dd">no-send run · explicit y / DEPLOY prompt</div></div></div>
+          <div class="dstep rv" data-at="0.9" data-glow-part="4" style="--c:var(--cyan)"><span class="dn">6</span><div><div class="dt">Verify on-chain</div><div class="dd">contract code + every role · optional sources</div></div></div>
+          <div class="dstep rv" data-at="0.98" data-glow-part="0" style="--c:var(--pink)"><span class="dn">7</span><div><div class="dt">Non-interactive CI</div><div class="dd">same env vars · --non-interactive --yes</div></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== DEMO 02: LICENSE LIFECYCLE ========== -->
+  <section class="scene" data-id="demo_lifecycle">
+    <div class="scene-inner">
+      <div class="shead">
+        <div class="eyebrow rv" data-at="0.1">DEMO 02 / LICENSE LIFECYCLE</div>
+        <h2 class="h2 rv" data-at="0.18">Claim, buy, rent, transfer, revoke — <span class="grad">live in the terminal.</span></h2>
+      </div>
+      <div class="demo-grid d2">
+        <div class="termwin rv" data-at="0.35" data-scale="0.02">
+          <div class="term-top"><span class="tdots"><i></i><i></i><i></i></span><span class="term-title">bash — anvil 31337</span><span class="term-tag">LIVE LOCAL CHAIN</span></div>
+          <div class="term-body"><div class="term-scroll">
+            <div class="tline rv" data-part="0" data-offset="0.0" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">cast send WorkRegistry claimWork … --key artist</span></div>
+            <div class="tline rv" data-part="0" data-offset="0.15" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">cast send WorkRegistry verifyWork 1 --key verifier</span></div>
+            <div class="tline rv" data-part="0" data-offset="0.30" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">registry-cli work 31337 1</span></div>
+            <div class="tline rv" data-part="0" data-offset="0.42" data-dur="0.3" data-y="8">  status          <span class="tok">Verified (2)</span></div>
+            <div class="tline rv" data-part="0" data-offset="0.54" data-dur="0.3" data-y="8">  claimant        0x70997970C51812dc3A010C7d01b50e0d17dc79C8</div>
+            <div class="tline rv" data-part="0" data-offset="0.66" data-dur="0.3" data-y="8">  attestationUid  0x1e8a9927…880fd0e</div>
+            <div class="tline rv" data-part="1" data-offset="0.0" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">registry-cli offer 31337 1</span></div>
+            <div class="tline rv" data-part="1" data-offset="0.14" data-dur="0.3" data-y="8">  status          <span class="tok">Accepted (2)</span></div>
+            <div class="tline rv" data-part="1" data-offset="0.28" data-dur="0.3" data-y="8">  price           750000000000000000000 (mUSDC)</div>
+            <div class="tline rv" data-part="1" data-offset="0.42" data-dur="0.3" data-y="8">  acceptedBy      0x3C44CdDd…93BC  grantTokenId=1</div>
+            <div class="tline rv" data-part="1" data-offset="0.56" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">registry-cli grant 31337 1</span></div>
+            <div class="tline rv" data-part="1" data-offset="0.70" data-dur="0.3" data-y="8">  status          <span class="tok">Active (1)</span>  holder=0x3C44…93BC</div>
+            <div class="tline rv" data-part="1" data-offset="0.84" data-dur="0.3" data-y="8">  transferable    false   exclusive false</div>
+            <div class="tline rv" data-part="2" data-offset="0.0" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">cast call LicenseRegistry "userOf(1)"</span>  → 0x15d3…6A65</div>
+            <div class="tline rv" data-part="2" data-offset="0.18" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">cast send LicenseRegistry "setUser(2, renter, +1d)"</span></div>
+            <div class="tline rv" data-part="2" data-offset="0.36" data-dur="0.3" data-y="8">  Error: execution reverted: <span class="tbad">ExclusiveNotRentable()</span></div>
+            <div class="tline rv" data-part="3" data-offset="0.0" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">cast send LicenseRegistry "transferFrom(lab, renter, 3)"</span></div>
+            <div class="tline rv" data-part="3" data-offset="0.16" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">cast send LicenseRegistry "revoke(3)" --key artist</span></div>
+            <div class="tline rv" data-part="3" data-offset="0.32" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">registry-cli grant 31337 3</span></div>
+            <div class="tline rv" data-part="3" data-offset="0.46" data-dur="0.3" data-y="8">  status          <span class="twarn">Revoked (2)</span>  holder=0x15d3…6A65</div>
+            <div class="tline rv" data-part="3" data-offset="0.60" data-dur="0.3" data-y="8">  transferable    true   active false   revokedAt set</div>
+            <div class="tline rv" data-part="4" data-offset="0.0" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">registry-tui 31337 --rpc-url http://127.0.0.1:8545</span></div>
+            <div class="tline rv" data-part="4" data-offset="0.15" data-dur="0.3" data-y="8">  <span class="tok">[ok]</span> read-only · chain 31337 + contract code verified</div>
+            <div class="tline rv" data-part="4" data-offset="0.30" data-dur="0.3" data-y="8">  tabs: Works · Grants · Offers · Manifests  → live at right</div>
+            <div class="tline rv" data-part="4" data-offset="0.46" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">registry-cli grant 31337 1</span>   # same data, scriptable</div>
+          </div></div>
+        </div>
+
+        <div class="tuiwin rv" data-at="0.35" data-scale="0.02">
+          <div class="tui-top"><span class="tui-brand">AILR · registry-tui</span><span class="tui-status"><i></i> online · chain 31337 · RPC http://127.0.0.1:8545</span></div>
+          <div class="tui-tabs">
+            <span class="tui-tab active" data-tab="works">1 Works (2)</span>
+            <span class="tui-tab" data-tab="grants">2 Grants (3)</span>
+            <span class="tui-tab" data-tab="offers">3 Offers (1)</span>
+            <span class="tui-tab" data-tab="manifests">4 Manifests (1)</span>
+          </div>
+          <div class="tui-main">
+            <div class="tui-pane active" data-pane="works">
+              <div class="tui-list">
+                <div class="tui-lrow sel"><span class="tid">1</span><span>Verified · 0x7099…79C8</span></div>
+                <div class="tui-lrow"><span class="tid">2</span><span>Verified · 0x7099…79C8</span></div>
+              </div>
+              <div class="tui-detail">
+                <div class="tui-dtitle">Work #1</div>
+                <div class="tui-row"><span class="k">claimant</span><span class="v">0x70997970C51812dc3A010C7d01b50e0d17dc79C8</span></div>
+                <div class="tui-row"><span class="k">status</span><span class="v">Verified (2)</span></div>
+                <div class="tui-row"><span class="k">contentHash</span><span class="v">0x55b50680afa8c15421bcee22c732811c8fbd202cf5a7f0ea8edea1614e9a7128</span></div>
+                <div class="tui-row"><span class="k">metadataURI</span><span class="v">ipfs://aria-v1.json</span></div>
+                <div class="tui-row"><span class="k">attestationUid</span><span class="v">0x1e8a9927ebdda1cc7f8128e1f5e2e046728645f215bb7d451cf86fd1c880fd0e</span></div>
+                <div class="tui-row"><span class="k">claimedAt</span><span class="v">2026-12-17 22:43:52 UTC (1797547432)</span></div>
+                <div class="tui-row"><span class="k">verifiedAt</span><span class="v">2026-12-17 22:43:53 UTC (1797547433)</span></div>
+                <div class="tui-row"><span class="k">terminatedAt</span><span class="v">(not terminated)</span></div>
+              </div>
+            </div>
+            <div class="tui-pane" data-pane="offers">
+              <div class="tui-list">
+                <div class="tui-lrow sel"><span class="tid">1</span><span>Accepted · 750 mUSDC</span></div>
+              </div>
+              <div class="tui-detail">
+                <div class="tui-dtitle">Offer #1</div>
+                <div class="tui-row"><span class="k">status</span><span class="v">Accepted (2)</span></div>
+                <div class="tui-row"><span class="k">grantor</span><span class="v">0x70997970C51812dc3A010C7d01b50e0d17dc79C8</span></div>
+                <div class="tui-row"><span class="k">beneficiary</span><span class="v">0x70997970C51812dc3A010C7d01b50e0d17dc79C8</span></div>
+                <div class="tui-row"><span class="k">price</span><span class="v">750000000000000000000 (token 0x5FbDB2315678afecb367f032d93F642f64180aa3)</span></div>
+                <div class="tui-row"><span class="k">workId</span><span class="v">1</span></div>
+                <div class="tui-row"><span class="k">offerExpiresAt</span><span class="v">(never)</span></div>
+                <div class="tui-row"><span class="k">acceptedBy</span><span class="v">0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC</span></div>
+                <div class="tui-row"><span class="k">grantTokenId</span><span class="v">1</span></div>
+              </div>
+            </div>
+            <div class="tui-pane" data-pane="grants">
+              <div class="tui-list">
+                <div class="tui-lrow sel"><span class="tid">1</span><span>Active · 0x3C44…93BC</span></div>
+                <div class="tui-lrow"><span class="tid">2</span><span>Voided · 0x3C44…93BC</span></div>
+                <div class="tui-lrow"><span class="tid">3</span><span>Revoked · 0x15d3…6A65</span></div>
+              </div>
+              <div class="tui-detail">
+                <div class="tui-dtitle">Grant #1</div>
+                <div class="tui-row"><span class="k">status</span><span class="v">Active (1)</span></div>
+                <div class="tui-row"><span class="k">active</span><span class="v">true</span></div>
+                <div class="tui-row"><span class="k">holder</span><span class="v">0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC</span></div>
+                <div class="tui-row"><span class="k">grantor</span><span class="v">0x70997970C51812dc3A010C7d01b50e0d17dc79C8</span></div>
+                <div class="tui-row"><span class="k">beneficiary</span><span class="v">0x70997970C51812dc3A010C7d01b50e0d17dc79C8</span></div>
+                <div class="tui-row"><span class="k">transferable</span><span class="v">false</span></div>
+                <div class="tui-row"><span class="k">exclusive</span><span class="v">false</span></div>
+                <div class="tui-row"><span class="k">workId</span><span class="v">1</span></div>
+                <div class="tui-row"><span class="k">validTo</span><span class="v">(perpetual)</span></div>
+                <div class="tui-row"><span class="k">revokedAt</span><span class="v">(never)</span></div>
+              </div>
+            </div>
+            <div class="tui-pane" data-pane="grants3">
+              <div class="tui-list">
+                <div class="tui-lrow"><span class="tid">1</span><span>Active · 0x3C44…93BC</span></div>
+                <div class="tui-lrow"><span class="tid">2</span><span>Voided · 0x3C44…93BC</span></div>
+                <div class="tui-lrow sel"><span class="tid">3</span><span>Revoked · 0x15d3…6A65</span></div>
+              </div>
+              <div class="tui-detail">
+                <div class="tui-dtitle">Grant #3</div>
+                <div class="tui-row"><span class="k">status</span><span class="v">Revoked (2)</span></div>
+                <div class="tui-row"><span class="k">active</span><span class="v">false</span></div>
+                <div class="tui-row"><span class="k">holder</span><span class="v">0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65</span></div>
+                <div class="tui-row"><span class="k">grantor</span><span class="v">0x70997970C51812dc3A010C7d01b50e0d17dc79C8</span></div>
+                <div class="tui-row"><span class="k">beneficiary</span><span class="v">0x70997970C51812dc3A010C7d01b50e0d17dc79C8</span></div>
+                <div class="tui-row"><span class="k">transferable</span><span class="v">true</span></div>
+                <div class="tui-row"><span class="k">exclusive</span><span class="v">false</span></div>
+                <div class="tui-row"><span class="k">workId</span><span class="v">1</span></div>
+                <div class="tui-row"><span class="k">revokedAt</span><span class="v">2026-12-17 22:44:04 UTC (1797547444)</span></div>
+              </div>
+            </div>
+            <div class="tui-pane" data-pane="manifests">
+              <div class="tui-list">
+                <div class="tui-lrow sel"><span class="tid">1</span><span>active · licenses=1</span></div>
+              </div>
+              <div class="tui-detail">
+                <div class="tui-dtitle">Manifest #1</div>
+                <div class="tui-row"><span class="k">operator</span><span class="v">0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC</span></div>
+                <div class="tui-row"><span class="k">manifestHash</span><span class="v">0xa0b4a9a20a9383b7563b0cfe8d97ea3a9b5fc5318aab08f6d338f6a88a4b7163</span></div>
+                <div class="tui-row"><span class="k">manifestURI</span><span class="v">ipfs://aria-voice-3.manifest.json</span></div>
+                <div class="tui-row"><span class="k">publishedAt</span><span class="v">2026-12-17 22:44:05 UTC (1797547445)</span></div>
+                <div class="tui-row"><span class="k">active</span><span class="v">true</span></div>
+                <div class="tui-row"><span class="k">coverageUid</span><span class="v">0xc2dec5008e411d6abe3512eebbb22d81a85e2326ade66c0adc4475212aea5c8d</span></div>
+                <div class="tui-notes-h">Declared licenses (1)</div>
+                <div class="tui-note">#1  Active (active)  holder=0x3C44…93BC  workId=1, live for operator</div>
+              </div>
+            </div>
+          </div>
+          <div class="tui-foot">
+            <div class="ok">Connected — 2 works · 3 grants · 1 offers · 1 manifests</div>
+            <div>↑↓/jk move · PgUp/PgDn ±10 · Tab/1-4 tab · Enter reload · / jump · ? help · q quit</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== DEMO 03: COVERAGE, ROYALTIES & GOVERNANCE ========== -->
+  <section class="scene" data-id="demo_governance">
+    <div class="scene-inner">
+      <div class="shead">
+        <div class="eyebrow rv" data-at="0.1">DEMO 03 / COVERAGE, ROYALTIES &amp; GOVERNANCE</div>
+        <h2 class="h2 rv" data-at="0.18">Coverage, royalties and governance — <span class="grad">all on-chain.</span></h2>
+      </div>
+      <div class="demo-grid">
+        <div class="termwin rv" data-at="0.35" data-scale="0.02">
+          <div class="term-top"><span class="tdots"><i></i><i></i><i></i></span><span class="term-title">bash — anvil 31337</span><span class="term-tag">LIVE LOCAL CHAIN</span></div>
+          <div class="term-body"><div class="term-scroll">
+            <div class="tline rv" data-part="0" data-offset="0.0" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">registry-cli manifest 31337 1</span></div>
+            <div class="tline rv" data-part="0" data-offset="0.12" data-dur="0.3" data-y="8">  operator          0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC</div>
+            <div class="tline rv" data-part="0" data-offset="0.24" data-dur="0.3" data-y="8">  manifestHash      0xa0b4a9a20a9383b7563b0cfe8d97ea3a9b5fc5318aab08f6d338f6a88a4b7163</div>
+            <div class="tline rv" data-part="0" data-offset="0.36" data-dur="0.3" data-y="8">  active            <span class="tok">true</span></div>
+            <div class="tline rv" data-part="0" data-offset="0.48" data-dur="0.3" data-y="8">  coverageUid       0xc2dec5008e411d6abe3512eebbb22d81a85e2326ade66c0adc4475212aea5c8d</div>
+            <div class="tline rv" data-part="0" data-offset="0.60" data-dur="0.3" data-y="8">  linked licenses (1):</div>
+            <div class="tline rv" data-part="0" data-offset="0.72" data-dur="0.3" data-y="8">    #1  Active (active)  holder=0x3C44…93BC  workId=1, live for operator</div>
+            <div class="tline rv" data-part="1" data-offset="0.0" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">cast call RoyaltyVault "accrued(address)(uint256)" 0x7099…79C8</span></div>
+            <div class="tline rv" data-part="1" data-offset="0.16" data-dur="0.3" data-y="8">  → <span class="tok">100000000000000000000</span>   [100 mUSDC metered usage]</div>
+            <div class="tline rv" data-part="1" data-offset="0.32" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">cast send RoyaltyVault "withdraw()" --key artist</span></div>
+            <div class="tline rv" data-part="1" data-offset="0.48" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">cast call MockUSDC "balanceOf(address)(uint256)" 0x7099…79C8</span></div>
+            <div class="tline rv" data-part="1" data-offset="0.62" data-dur="0.3" data-y="8">  → <span class="tok">850000000000000000000</span>   [750 upfront + 100 usage]</div>
+            <div class="tline rv" data-part="2" data-offset="0.0" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">cast send LicenseRegistry "dispute(uint256)" 2 --key disputer</span></div>
+            <div class="tline rv" data-part="2" data-offset="0.14" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">registry-cli grant 31337 2</span></div>
+            <div class="tline rv" data-part="2" data-offset="0.26" data-dur="0.3" data-y="8">  status          <span class="twarn">Disputed (3)</span>  active false</div>
+            <div class="tline rv" data-part="2" data-offset="0.40" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">cast send LicenseRegistry "adjudicate(uint256,bool)" 2 false</span></div>
+            <div class="tline rv" data-part="2" data-offset="0.54" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">cast send LicenseRegistry "voidGrant(uint256)" 2 --key arbiter</span></div>
+            <div class="tline rv" data-part="2" data-offset="0.66" data-dur="0.3" data-y="8">  → registry-cli: <span class="tbad">Voided (4)</span>  active false</div>
+            <div class="tline rv" data-part="3" data-offset="0.0" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tdim"># append-only: Active → Disputed → Active → Voided kept in events</span></div>
+            <div class="tline rv" data-part="3" data-offset="0.16" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">registry-cli work 31337 1</span>   → <span class="tok">Verified (2)</span></div>
+            <div class="tline rv" data-part="3" data-offset="0.32" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">registry-cli grant 31337 3</span>  → <span class="twarn">Revoked (2)</span>  holder=0x15d3…6A65</div>
+            <div class="tline rv" data-part="3" data-offset="0.48" data-dur="0.3" data-y="8"><span class="tp">$</span> <span class="tc">forge test</span>  → 122 passed · <span class="tc">cargo test</span> → 53 passed</div>
+          </div></div>
+        </div>
+        <div class="demo-rail tight">
+          <div class="d3card card rv" data-at="0.5" data-glow-part="0" style="--c:var(--amber)">
+            <div class="top"><span>MODEL MANIFEST #1</span><span class="pill green">attested</span></div>
+            <h4>1 license declared · live for operator</h4>
+            <div class="rowline"><span>manifestHash</span><b>0xa0b4a9a2…a4b7163</b></div>
+            <div class="rowline"><span>coverageUid</span><b>0xc2dec500…a5c8d</b></div>
+            <div class="sub green">isCoverageValid() → true</div>
+            <div class="sub">stale on update · expiry · revoke · void</div>
+          </div>
+          <div class="d3card card rv" data-at="0.58" data-glow-part="1" style="--c:var(--green)">
+            <div class="top"><span>ROYALTY LEDGER</span><span class="pill green">withdrawn</span></div>
+            <div class="big grad">850 mUSDC</div>
+            <div class="sub">750 upfront + 100 metered usage</div>
+            <div class="sub green">0 fee · paid in arrears · credited what arrives</div>
+          </div>
+          <div class="d3card card rv" data-at="0.66" data-glow-part="2" style="--c:var(--red)">
+            <div class="top"><span>GOVERNANCE · GRANT #2</span><span class="pill red">voided</span></div>
+            <h4>Reinstate, then void</h4>
+            <div class="gov-states"><span class="st">Active</span><span class="ar">→</span><span class="st amber">Disputed</span><span class="ar">→</span><span class="st green">Active</span><span class="ar">→</span><span class="st red">Voided</span></div>
+            <div class="sub">Every state kept in events · gaps never payable</div>
+          </div>
+          <div class="d3card card rv" data-at="0.74" data-glow-part="3" style="--c:var(--cyan)">
+            <div class="top"><span>EVIDENCE &amp; ASSURANCE</span><span class="pill amber">external audit pending</span></div>
+            <div class="big grad">175 tests</div>
+            <div class="sub">122 Foundry · 53 Rust · 4 internal audits</div>
+            <div class="sub green">guided setup + live demos included</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 10 AUDIT & CLOSE ========== -->
+  <section class="scene" data-id="audit">
+    <div class="scene-inner">
+      <div class="shead">
+        <div class="eyebrow rv" data-at="0.1">10 / AUDIT TRAIL &amp; CLOSE</div>
+        <h2 class="h2 rv" data-at="0.18">Internally reviewed. <span class="grad">Externally pending.</span></h2>
+      </div>
+      <div class="audit-grid">
+        <div class="audit-left">
+          <div class="aud-row card rv" data-part="0" data-offset="0.0"><div class="an">01</div><div class="ab"><b>Initial critical audit</b><span>AUDIT.md · C1–C6 · H1–H7 · M1–M13 · L1–L13</span></div><span class="aud-badge">FIXED</span></div>
+          <div class="aud-row card rv" data-part="0" data-offset="0.3"><div class="an">02</div><div class="ab"><b>Fix review</b><span>AUDIT-FOLLOWUP.md · R1–R17 findings</span></div><span class="aud-badge">FIXED</span></div>
+          <div class="aud-row card rv" data-part="0" data-offset="0.6"><div class="an">03</div><div class="ab"><b>Merge review</b><span>AUDIT-FOLLOWUP-2.md · S1–S10 findings</span></div><span class="aud-badge">FIXED</span></div>
+          <div class="aud-row card rv" data-part="0" data-offset="0.9"><div class="an">04</div><div class="ab"><b>Final review</b><span>AUDIT-FOLLOWUP-3.md · G1 grant intervals · doc nits</span></div><span class="aud-badge">FIXED</span></div>
+          <div class="audit-stat card rv" data-part="0" data-offset="1.8">
+            <div class="big-num grad test-count">175</div>
+            <div class="txt"><b>automated tests in CI</b><span>122 Foundry · 53 Rust · fuzz + invariants<br>4 internal audit passes · every finding remediated</span></div>
+          </div>
+        </div>
+        <div class="audit-right">
+          <div class="warn-card card rv" data-part="1" data-glow-part="1">
+            <div class="warn-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3.5 21.5 20h-19z"/><path d="M12 9.5v5M12 17.3v.2"/></svg></div>
+            <div><h3>Not independently audited</h3><p>Four internal audits are <b>not</b> an external review. Do not deploy with real money or real artists' rights before an independent audit.</p><div class="wf">SECURITY.md · responsible disclosure</div></div>
+          </div>
+          <div class="closing-card card rv" data-part="2" data-glow-part="3">
+            <div class="close-brand"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="bm3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38e8d0"/><stop offset="1" stop-color="#9a8cff"/></linearGradient></defs><path d="M16 2 28 9v14L16 30 4 23V9Z" fill="none" stroke="url(#bm3)" stroke-width="1.7"/><path d="M10 12h12M10 16h12M10 20h7" stroke="url(#bm3)" stroke-width="1.8" stroke-linecap="round"/></svg><b>Open AI Licensing Registry</b></div>
+            <p class="close-tag rv" data-part="3" data-offset="0.0" data-y="16" style="margin-top:0"><span class="grad">Provable, metered, revocable licenses.</span></p>
+            <div class="close-pills rv" data-part="2" data-offset="0.55" data-y="14"><span class="pill cyan">Open source</span><span class="pill violet">MIT licensed</span><span class="pill green">Self-deployable</span><span class="pill blue">Any EVM chain</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="caption" id="caption"></div>
+  <div class="progress"><div class="progress-fill" id="progressFill"></div><div class="ticks" id="ticks"></div></div>
+  <div class="veil" id="veil"></div>
+</div>
+<script src="timeline-v2.js"></script>
+<script>
+(() => {
+  const TL = window.TIMELINE;
+  const SCENES = TL.scenes;
+  const TOTAL = TL.duration;
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  const easeOut = (p) => 1 - Math.pow(1 - clamp(p), 3);
+  const easeInOut = (p) => {
+    p = clamp(p);
+    return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+  };
+
+  const sceneEls = {};
+  $$('.scene').forEach((el) => { sceneEls[el.dataset.id] = el; });
+  const chapterEl = $('#chapter');
+  const captionEl = $('#caption');
+  const progressEl = $('#progressFill');
+  const ticksEl = $('#ticks');
+  const veilEl = $('#veil');
+  const orb1 = $('#orb1'), orb2 = $('#orb2'), orb3 = $('#orb3'), grid = $('#grid');
+  const particleHost = $('#particles');
+
+  // deterministic pseudo-random particles
+  let seed = 0x5eed1234;
+  const rnd = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const particles = [];
+  for (let i = 0; i < 36; i++) {
+    const size = 2.4 + rnd() * 4.2;
+    const el = document.createElement('div');
+    el.className = 'particle';
+    el.style.width = `${size}px`;
+    el.style.height = `${size}px`;
+    el.style.transform = 'translate3d(-100px,-100px,0)';
+    particleHost.appendChild(el);
+    particles.push({
+      el,
+      x: rnd() * 1920,
+      y: rnd() * 1080,
+      ampX: 18 + rnd() * 46,
+      ampY: 12 + rnd() * 34,
+      sp: 0.16 + rnd() * 0.36,
+      ph: rnd() * Math.PI * 2,
+      baseO: 0.10 + rnd() * 0.36,
+    });
+  }
+
+  SCENES.forEach((s, i) => {
+    if (i === 0) return;
+    const tick = document.createElement('div');
+    tick.className = 'tick';
+    tick.style.left = `${(s.start / TOTAL) * 100}%`;
+    ticksEl.appendChild(tick);
+  });
+
+  const partTimes = (s, i) => {
+    const p = s.parts[Math.min(Math.max(i, 0), s.parts.length - 1)];
+    return p || { local_start: 0, local_end: 0 };
+  };
+
+  const revealTime = (el, s) => {
+    const pv = el.dataset.part;
+    if (pv !== undefined && pv !== '') {
+      const p = partTimes(s, parseInt(pv, 10));
+      return p.local_start + parseFloat(el.dataset.offset || '0') - 0.06;
+    }
+    return parseFloat(el.dataset.at || '0');
+  };
+
+  function updateBackground(t) {
+    orb1.style.transform = `translate3d(${Math.sin(t * 0.12) * 130}px, ${Math.cos(t * 0.1) * 80}px, 0)`;
+    orb2.style.transform = `translate3d(${Math.cos(t * 0.1 + 1) * 150}px, ${Math.sin(t * 0.085 + 0.5) * 100}px, 0)`;
+    orb3.style.transform = `translate3d(${Math.sin(t * 0.07 + 2) * 180}px, ${Math.cos(t * 0.06) * 90}px, 0)`;
+    grid.style.transform = `translate3d(${(t * 4.2) % 92}px, ${(t * 2.6) % 92}px, 0)`;
+    for (const p of particles) {
+      const x = p.x + Math.sin(t * p.sp + p.ph) * p.ampX;
+      const y = p.y + Math.cos(t * p.sp * 0.8 + p.ph * 1.6) * p.ampY;
+      const tw = 0.55 + 0.45 * Math.sin(t * p.sp * 1.7 + p.ph * 2.2);
+      p.el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      p.el.style.opacity = String(p.baseO * (0.35 + 0.65 * tw));
+    }
+  }
+
+  function applyReveals(el, lt, s) {
+    for (const node of $$('.rv', el)) {
+      const at = revealTime(node, s);
+      const dur = parseFloat(node.dataset.dur || '0.62');
+      let p = clamp((lt - at) / dur);
+      if (node.dataset.out) p *= 1 - clamp((lt - parseFloat(node.dataset.out)) / 0.35);
+      const e = easeOut(p);
+      const dy = parseFloat(node.dataset.y ?? '28');
+      const dx = parseFloat(node.dataset.x ?? '0');
+      const sc = parseFloat(node.dataset.scale ?? '0');
+      node.style.opacity = String(e);
+      node.style.transform =
+        `translate3d(${(1 - e) * dx}px, ${(1 - e) * dy}px, 0)` + (sc ? ` scale(${1 - (1 - e) * sc})` : '');
+    }
+    for (const node of $$('[data-glow-part]', el)) {
+      const p = partTimes(s, parseInt(node.dataset.glowPart, 10));
+      const on = lt >= p.local_start - 0.12 && lt <= p.local_end + 0.22;
+      node.classList.toggle('lit', on);
+    }
+  }
+
+  function updateTerminalScroll(el, lt, s) {
+    const term = $('.termwin', el);
+    if (!term) return;
+    const lines = $$('.tline', term);
+    const scroll = $('.term-scroll', term);
+    const body = $('.term-body', term);
+    if (!scroll || !body || !lines.length) return;
+    const lh = lines[0].getBoundingClientRect().height || 27;
+    let visH = 0;
+    for (const line of lines) {
+      const at = revealTime(line, s);
+      const dur = parseFloat(line.dataset.dur || '0.62');
+      visH += easeOut(clamp((lt - at) / dur)) * lh;
+    }
+    const cs = getComputedStyle(scroll);
+    const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    const off = Math.max(0, visH + pad - body.clientHeight);
+    const q = Math.max(0, Math.ceil(off / lh - 0.02)) * lh;
+    scroll.style.transform = `translate3d(0, ${-q}px, 0)`;
+  }
+
+  const ANIM = {
+    title(el, lt) {
+      const scan = $('.ledger-scan', el);
+      if (scan) scan.style.top = `${8 + ((lt * 0.24) % 1) * 74}%`;
+      $$('.float-chip', el).forEach((c, i) => {
+        const p = easeOut(clamp((lt - 1.15 - i * 0.22) / 0.6));
+        c.style.opacity = String(p);
+        c.style.transform = `translate3d(0, ${Math.sin(lt * (0.8 + i * 0.2) + i * 1.7) * 9}px, 0)`;
+      });
+    },
+
+    flow(el, lt, s) {
+      const cards = $$('.fcard', el);
+      const map = [
+        { p: 0, a: 0, b: 1 },
+        { p: 1, a: 0, b: 1 },
+        { p: 2, a: 0, b: 1 },
+        { p: 3, a: 0, b: 1 },
+        { p: 4, a: 0, b: 0.5 },
+        { p: 4, a: 0.5, b: 1 },
+        { p: 5, a: 0, b: 1 },
+        { p: 6, a: 0, b: 1 },
+      ];
+      map.forEach((m, j) => {
+        const card = cards[j];
+        if (!card) return;
+        const p = partTimes(s, m.p);
+        const span = p.local_end - p.local_start;
+        const ds = p.local_start + span * m.a;
+        const de = p.local_start + span * m.b;
+        const prog = easeOut(clamp((lt - (ds - 0.42)) / 0.52));
+        card.style.opacity = String(prog);
+        card.style.transform = `translate3d(0, ${(1 - prog) * 32}px, 0) scale(${0.965 + 0.035 * prog})`;
+        card.classList.toggle('now', lt >= ds - 0.1 && lt <= de + 0.22);
+        card.classList.toggle('done', lt >= ds + 0.25 && !(lt >= ds - 0.1 && lt <= de + 0.22));
+      });
+    },
+
+    claim(el, lt, s) {
+      const p1 = partTimes(s, 1);
+      const arrow = $('.claim-line', el);
+      if (arrow) {
+        const p = clamp((lt - (p1.local_start + 0.15)) / 0.8);
+        arrow.style.strokeDashoffset = String(1 - easeInOut(p));
+        arrow.style.opacity = String(clamp(p * 5));
+      }
+      const check = $('.verify-check', el);
+      if (check) {
+        const cp = easeOut(clamp((lt - (p1.local_start + 0.72)) / 0.35));
+        check.style.opacity = String(cp);
+        check.style.transform = `scale(${0.55 + 0.45 * cp}) rotate(${(1 - cp) * -50}deg)`;
+      }
+    },
+
+    offer(el, lt, s) {
+      const p1 = partTimes(s, 1), p2 = partTimes(s, 2), p3 = partTimes(s, 3);
+      const track = $('.pay-track', el), coin = $('.coin', el);
+      if (coin && track) {
+        const dur = Math.max(0.8, p1.local_end - p1.local_start - 0.3);
+        const prog = easeInOut(clamp((lt - (p1.local_start + 0.12)) / dur));
+        const w = Math.max(0, track.clientWidth - 72);
+        coin.style.transform = `translate3d(${prog * w}px, 0, 0)`;
+        coin.style.opacity = String(clamp((lt - (p1.local_start - 0.05)) / 0.3));
+      }
+      const mintStart = p2.local_start + 0.2;
+      const mint = clamp((lt - mintStart) / 0.72);
+      const pre = $('.token-pre', el), post = $('.token-post', el), burst = $('.mint-burst', el);
+      if (pre) pre.style.opacity = String(1 - easeOut(mint));
+      if (post) {
+        const e = easeOut(mint);
+        post.style.opacity = String(e);
+        post.style.transform = `translate3d(0, ${(1 - e) * 22}px, 0)`;
+      }
+      if (burst) {
+        if (lt < mintStart) {
+          burst.style.opacity = '0';
+        } else {
+          const bp = clamp((lt - mintStart) / 0.95);
+          burst.style.opacity = String((1 - bp) * 0.95);
+          burst.style.transform = `scale(${0.65 + bp * 0.95}) rotate(${bp * 70}deg)`;
+        }
+      }
+      const fee = $('.fee-shield', el);
+      if (fee) fee.classList.toggle('lit', lt >= p2.local_start - 0.08 && lt <= p2.local_end + 0.18);
+      const excl = $('.excl-box', el);
+      if (excl) excl.classList.toggle('lit', lt >= p3.local_start - 0.1 && lt <= p3.local_end + 0.2);
+    },
+
+    rights(el, lt, s) {
+      const p2 = partTimes(s, 2), p3 = partTimes(s, 3);
+      const fill = $('.rental-fill', el);
+      if (fill) {
+        const rp = clamp((lt - p2.local_start) / Math.max(0.7, p2.local_end - p2.local_start));
+        fill.style.width = `${30 + easeInOut(rp) * 48}%`;
+      }
+      const mp = clamp((lt - (p3.local_start - 0.15)) / 1.15);
+      $$('.merkle-draw', el).forEach((path, i) => {
+        const p = easeInOut(clamp(mp * 1.2 - i * 0.08));
+        path.style.strokeDashoffset = String(1 - p);
+      });
+    },
+
+    lifecycle(el, lt, s) {
+      $$('svg.life-svg .anim', el).forEach((g) => {
+        const p = partTimes(s, parseInt(g.dataset.part, 10));
+        const delay = parseFloat(g.dataset.delay || '0');
+        const prog = clamp((lt - (p.local_start + delay - 0.1)) / 0.8);
+        g.style.opacity = String(clamp(prog * 2.6));
+        const path = $('path.edge', g);
+        if (path) path.style.strokeDashoffset = String(1 - easeInOut(prog));
+      });
+      const halo = $('.active-halo', el);
+      if (halo) halo.style.opacity = String(0.22 + 0.18 * Math.sin(lt * 2.4));
+    },
+
+    hashing(el, lt, s) {
+      const p2 = partTimes(s, 2);
+      const on = lt >= p2.local_start - 0.08 && lt <= p2.local_end + 0.15;
+      $$('.hash-row', el).forEach((r) => r.classList.toggle('lit', on));
+      const mp = clamp((lt - (p2.local_start + 0.4)) / 1.7);
+      $$('.merkle-draw', el).forEach((path, i) => {
+        const p = easeInOut(clamp(mp * 1.25 - i * 0.1));
+        path.style.strokeDashoffset = String(1 - p);
+      });
+    },
+
+    metering(el, lt, s) {
+      const p2 = partTimes(s, 2);
+      $$('.chk', el).forEach((chk) => {
+        const at = revealTime(chk, s);
+        const on = lt >= at + 0.05;
+        chk.classList.toggle('on', on);
+        const tick = $('.tick', chk);
+        if (tick) tick.style.strokeDashoffset = String(1 - easeOut(clamp((lt - (at + 0.12)) / 0.42)));
+      });
+      const rail = $('.coin-rail', el), coin2 = $('.coin2', el);
+      if (rail && coin2) {
+        const dur = Math.max(0.8, p2.local_end - p2.local_start);
+        const prog = easeInOut(clamp((lt - p2.local_start) / dur));
+        const w = Math.max(0, rail.clientWidth - 46);
+        coin2.style.transform = `translate3d(${prog * w}px, 0, 0)`;
+        coin2.style.opacity = String(clamp((lt - (p2.local_start - 0.1)) / 0.25));
+        const boxes = $$('.sf-box', el);
+        if (boxes[0]) boxes[0].classList.toggle('lit', lt >= p2.local_start - 0.1 && prog < 0.42);
+        if (boxes[1]) boxes[1].classList.toggle('lit', prog >= 0.28 && prog < 0.82);
+        if (boxes[2]) boxes[2].classList.toggle('lit', prog >= 0.7);
+        $$('.sf-arrow', el).forEach((a, i) => a.classList.toggle('on', i === 0 ? prog >= 0.35 : prog >= 0.78));
+      }
+    },
+
+    trust(el, lt, s) {
+      const p0 = partTimes(s, 0);
+      const dur = Math.max(0.8, p0.local_end - p0.local_start);
+      $$('.role', el).forEach((r, i) => {
+        let now = false;
+        if (i < 4) {
+          const a = p0.local_start + dur * (i / 4) - 0.05;
+          const b = p0.local_start + dur * ((i + 1) / 4) + 0.03;
+          now = lt >= a && lt < b;
+        }
+        r.classList.toggle('now', now);
+      });
+    },
+
+    demo_setup(el, lt, s) {
+      updateTerminalScroll(el, lt, s);
+    },
+
+    demo_lifecycle(el, lt, s) {
+      updateTerminalScroll(el, lt, s);
+      const p = i => partTimes(s, i);
+      const p1 = p(1), p2 = p(2), p3 = p(3), p4 = p(4);
+      let tab = 'works', pane = 'works';
+      if (lt >= p1.local_start - 0.08 && lt < p2.local_start - 0.08) {
+        tab = 'offers'; pane = 'offers';
+      } else if (lt >= p2.local_start - 0.08 && lt < p3.local_start - 0.08) {
+        tab = 'grants'; pane = 'grants';
+      } else if (lt >= p3.local_start - 0.08 && lt < p4.local_start - 0.08) {
+        tab = 'grants'; pane = 'grants3';
+      } else if (lt >= p4.local_start - 0.08) {
+        const dur = Math.max(1.2, p4.local_end - p4.local_start + 0.4);
+        const frac = clamp((lt - (p4.local_start - 0.08)) / dur);
+        const cycle = ['works', 'grants', 'offers', 'manifests'];
+        const idx = Math.min(cycle.length - 1, Math.floor(frac * cycle.length));
+        tab = cycle[idx]; pane = cycle[idx];
+      }
+      $$('.tui-tab', el).forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+      $$('.tui-pane', el).forEach(pn => pn.classList.toggle('active', pn.dataset.pane === pane));
+    },
+
+    demo_governance(el, lt, s) {
+      updateTerminalScroll(el, lt, s);
+    },
+
+    audit(el, lt, s) {
+      const p0 = partTimes(s, 0);
+      const cnt = $('.test-count', el);
+      if (cnt) {
+        const cp = easeOut(clamp((lt - (p0.local_start + 2.25)) / 1.15));
+        cnt.textContent = String(Math.round(cp * 175));
+      }
+    },
+  };
+
+  function updateCaption(t) {
+    let active = null;
+    for (const s of SCENES) {
+      if (t < s.start - 0.6 || t > s.end + 0.6) continue;
+      for (const p of s.parts) {
+        if (t >= p.start - 0.06) active = p;
+      }
+    }
+    if (!active || t > active.end + 0.42) {
+      captionEl.style.opacity = '0';
+      return;
+    }
+    const tin = clamp((t - (active.start - 0.06)) / 0.12);
+    const tout = clamp((active.end + 0.42 - t) / 0.18);
+    captionEl.style.opacity = String(Math.min(tin, tout));
+    if (captionEl.textContent !== active.show) captionEl.textContent = active.show;
+  }
+
+  function seek(rawT) {
+    const t = Math.max(0, Math.min(TOTAL - 1e-5, rawT));
+    updateBackground(t);
+    let idx = 0;
+    for (let i = 0; i < SCENES.length; i++) {
+      if (t >= SCENES[i].start && t < SCENES[i].end) { idx = i; break; }
+      if (t >= SCENES[i].end) idx = i;
+    }
+    const s = SCENES[idx];
+    for (const [id, el] of Object.entries(sceneEls)) {
+      el.style.display = id === s.id ? 'block' : 'none';
+    }
+    const el = sceneEls[s.id];
+    if (!el) return;
+    const lt = t - s.start;
+    const inner = $('.scene-inner', el);
+    const en = easeOut(clamp(lt / 0.46));
+    inner.style.opacity = String(en);
+    inner.style.transform = `translate3d(0, ${(1 - en) * 24}px, 0) scale(${0.986 + 0.014 * en})`;
+
+    applyReveals(el, lt, s);
+    const fn = ANIM[s.id];
+    if (fn) fn(el, lt, s);
+
+    chapterEl.textContent = s.chapter;
+    updateCaption(t);
+    progressEl.style.width = `${(t / TOTAL) * 100}%`;
+
+    let open = clamp(1 - t / 0.8);
+    let close = Math.pow(clamp((t - (TOTAL - 2.0)) / 2.0), 1.15);
+    let dips = 0;
+    for (let i = 1; i < SCENES.length; i++) {
+      const d = Math.abs(t - SCENES[i].start);
+      if (d < 0.17) dips = Math.max(dips, Math.pow(1 - d / 0.17, 2) * 0.34);
+    }
+    veilEl.style.opacity = String(Math.min(1, Math.max(open, close, dips)));
+  }
+
+  window.seek = seek;
+  window.STORY_READY = true;
+  seek(0);
+})();
+</script>
+</body>
+</html>

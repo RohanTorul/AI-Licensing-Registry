@@ -1,0 +1,1713 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Open AI Licensing Registry — Infographic</title>
+<script>document.documentElement.classList.add('js');</script>
+<meta name="description" content="An illustrated guide to the Open AI Licensing Registry: how artists claim and license works and voices to AI models, how verification, licenses, manifests, coverage and metered royalties work on-chain.">
+<style>
+  :root{
+    --bg:#060a13;
+    --bg2:#0a1120;
+    --panel:rgba(16,25,44,.78);
+    --panel-solid:#0f182b;
+    --panel-2:rgba(22,33,57,.7);
+    --line:rgba(133,164,255,.16);
+    --line-strong:rgba(133,164,255,.32);
+    --text:#e9effc;
+    --muted:#9aabcc;
+    --dim:#7486a8;
+    --cyan:#38e8d0;
+    --violet:#9a8cff;
+    --amber:#ffc857;
+    --green:#5be38c;
+    --red:#ff7373;
+    --blue:#5eb6ff;
+    --pink:#ff7fae;
+    --mono: ui-monospace, SFMono-Regular, "Cascadia Code", "Roboto Mono", Menlo, Consolas, monospace;
+    --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --radius:18px;
+    --radius-sm:12px;
+    --maxw:1180px;
+    --shadow: 0 24px 70px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth; scroll-padding-top:84px}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    font-size:16px;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  body::before{
+    content:"";
+    position:fixed; inset:0; z-index:-2; pointer-events:none;
+    background:
+      radial-gradient(900px 600px at 12% -5%, rgba(56,232,208,.16), transparent 60%),
+      radial-gradient(900px 700px at 95% 8%, rgba(154,140,255,.18), transparent 62%),
+      radial-gradient(800px 600px at 60% 105%, rgba(255,200,87,.08), transparent 60%),
+      linear-gradient(180deg, #070c17 0%, #060a13 45%, #070c17 100%);
+  }
+  body::after{
+    content:"";
+    position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.35;
+    background-image:
+      linear-gradient(rgba(133,164,255,.055) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(133,164,255,.055) 1px, transparent 1px);
+    background-size:64px 64px;
+    mask-image:linear-gradient(180deg, rgba(0,0,0,.9), rgba(0,0,0,.25) 45%, rgba(0,0,0,.6));
+    -webkit-mask-image:linear-gradient(180deg, rgba(0,0,0,.9), rgba(0,0,0,.25) 45%, rgba(0,0,0,.6));
+  }
+  a{color:var(--cyan); text-decoration:none}
+  a:hover{text-decoration:underline}
+  code, .mono{font-family:var(--mono)}
+  code{font-size:.88em; color:#c6d5fa; background:rgba(94,182,255,.1); border:1px solid rgba(94,182,255,.16); padding:.12em .38em; border-radius:6px; white-space:nowrap}
+  pre code{background:none;border:0;padding:0;white-space:pre;color:inherit;font-size:inherit}
+  h1,h2,h3,h4{line-height:1.15; margin:0}
+  p{margin:0 0 1em}
+  ul{margin:0; padding:0; list-style:none}
+  .wrap{max-width:var(--maxw); margin:0 auto; padding:0 24px}
+
+  /* ---------- top bar ---------- */
+  .topbar{
+    position:sticky; top:0; z-index:50;
+    background:rgba(6,10,19,.78);
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--line);
+  }
+  .topbar-inner{display:flex; align-items:center; gap:22px; height:64px}
+  .brand{display:flex; align-items:center; gap:11px; color:var(--text); font-weight:700; letter-spacing:.02em; white-space:nowrap}
+  .brand:hover{text-decoration:none}
+  .brand-mark{width:30px; height:30px; flex:0 0 auto}
+  .brand small{display:block; font-weight:500; color:var(--dim); font-size:.66rem; letter-spacing:.16em; text-transform:uppercase; font-family:var(--mono); line-height:1.2}
+  .brand b{font-size:.96rem; letter-spacing:-.01em}
+  .nav{display:flex; gap:4px; overflow-x:auto; scrollbar-width:none; font-size:.83rem; margin-left:auto}
+  .nav::-webkit-scrollbar{display:none}
+  .nav a{
+    color:var(--muted); padding:7px 11px; border-radius:999px; white-space:nowrap;
+    transition:color .15s, background .15s; font-weight:500;
+  }
+  .nav a:hover{color:var(--text); background:rgba(133,164,255,.09); text-decoration:none}
+  .nav a.active{color:#061014; background:var(--cyan); font-weight:700}
+
+  /* ---------- hero ---------- */
+  .hero{padding:78px 0 54px; position:relative}
+  .hero-grid{display:grid; grid-template-columns:1.18fr .82fr; gap:44px; align-items:center}
+  .eyebrow{
+    display:inline-flex; align-items:center; gap:9px; flex-wrap:wrap;
+    font-family:var(--mono); font-size:.72rem; letter-spacing:.1em; text-transform:uppercase;
+    color:#abd7ff; background:rgba(94,182,255,.09); border:1px solid rgba(94,182,255,.25);
+    padding:7px 13px; border-radius:999px; margin-bottom:22px;
+  }
+  .eyebrow .dot{width:7px; height:7px; border-radius:50%; background:var(--cyan); box-shadow:0 0 12px var(--cyan)}
+  .hero h1{
+    font-size:clamp(2.7rem, 6vw, 4.5rem);
+    letter-spacing:-.045em;
+    line-height:1.03;
+    margin-bottom:20px;
+    background:linear-gradient(100deg, #f4f8ff 5%, #9ee9ff 38%, #b5a8ff 70%, #ffd78a 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .hero .lead{font-size:1.08rem; color:#c4d2ee; max-width:60ch; margin-bottom:20px}
+  .hero .lead strong{color:var(--text)}
+  .tags{display:flex; flex-wrap:wrap; gap:8px; margin:0 0 26px}
+  .tag{
+    font-family:var(--mono); font-size:.7rem; letter-spacing:.05em; text-transform:uppercase;
+    padding:5px 10px; border-radius:999px; border:1px solid var(--line);
+    color:var(--muted); background:rgba(15,24,43,.6);
+  }
+  .tag.t-cyan{color:var(--cyan); border-color:rgba(56,232,208,.35)}
+  .tag.t-violet{color:var(--violet); border-color:rgba(154,140,255,.38)}
+  .tag.t-amber{color:var(--amber); border-color:rgba(255,200,87,.38)}
+  .tag.t-green{color:var(--green); border-color:rgba(91,227,140,.36)}
+  .cta{display:flex; flex-wrap:wrap; gap:12px}
+  .btn{
+    display:inline-flex; align-items:center; gap:8px; padding:11px 18px; border-radius:999px;
+    font-weight:650; font-size:.9rem; border:1px solid transparent; transition:transform .15s, background .15s, border-color .15s;
+  }
+  .btn:hover{text-decoration:none; transform:translateY(-1px)}
+  .btn.primary{background:linear-gradient(120deg, var(--cyan), #74f0ff); color:#041018; box-shadow:0 10px 34px rgba(56,232,208,.25)}
+  .btn.ghost{border-color:var(--line-strong); color:var(--text); background:rgba(15,24,43,.5)}
+
+  .hero-card{
+    background:linear-gradient(160deg, rgba(19,31,55,.92), rgba(9,15,29,.92));
+    border:1px solid var(--line);
+    border-radius:22px; padding:22px; box-shadow:var(--shadow);
+    position:relative; overflow:hidden;
+  }
+  .hero-card::before{
+    content:""; position:absolute; inset:-1px;
+    background:radial-gradient(420px 180px at 85% -10%, rgba(154,140,255,.22), transparent 65%);
+    pointer-events:none;
+  }
+  .hc-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:14px}
+  .hc-title{font-family:var(--mono); font-size:.68rem; letter-spacing:.16em; text-transform:uppercase; color:var(--dim)}
+  .hc-live{display:inline-flex; align-items:center; gap:6px; font-family:var(--mono); font-size:.64rem; color:var(--cyan)}
+  .hc-live i{width:6px; height:6px; border-radius:50%; background:var(--cyan); box-shadow:0 0 10px var(--cyan)}
+  .stack{display:flex; flex-direction:column; gap:9px}
+  .stack-row{
+    display:flex; align-items:center; gap:11px; padding:9px 11px;
+    border:1px solid var(--line); border-radius:12px; background:rgba(8,14,27,.65);
+  }
+  .stack-row .k{
+    font-family:var(--mono); font-size:.63rem; letter-spacing:.08em; color:#061014;
+    border-radius:6px; padding:3px 7px; min-width:64px; text-align:center; font-weight:700;
+  }
+  .stack-row .k.k1{background:var(--cyan)}
+  .stack-row .k.k2{background:var(--violet); color:#100c22}
+  .stack-row .k.k3{background:var(--amber); color:#251a00}
+  .stack-row .k.k4{background:var(--green); color:#05200f}
+  .stack-row .t{font-size:.85rem; color:#d6e2fa}
+  .stack-row .t span{display:block; color:var(--dim); font-size:.75rem; font-family:var(--mono)}
+  .hc-hash{
+    margin-top:15px; padding:11px 12px; border:1px dashed rgba(94,182,255,.28); border-radius:11px;
+    background:rgba(5,10,20,.7); font-family:var(--mono); font-size:.68rem; color:#9bc6ff;
+    line-height:1.7; white-space:normal; overflow-wrap:anywhere;
+  }
+  .hc-hash b{color:var(--cyan); font-weight:500}
+  .hc-hash .fade{color:#55688a}
+
+  /* ---------- stat strip ---------- */
+  .stats{
+    display:grid; grid-template-columns:repeat(5, 1fr); gap:14px;
+    margin-top:46px;
+  }
+  .stat{
+    background:linear-gradient(165deg, rgba(18,29,51,.8), rgba(10,17,31,.8));
+    border:1px solid var(--line); border-radius:16px; padding:18px 18px 16px;
+    position:relative; overflow:hidden;
+  }
+  .stat::after{content:""; position:absolute; left:0; top:0; width:100%; height:2px; background:var(--stat-c, var(--cyan)); opacity:.8}
+  .stat .num{font-size:2rem; font-weight:800; letter-spacing:-.04em; line-height:1; color:var(--stat-c, var(--cyan))}
+  .stat .lbl{font-size:.79rem; color:var(--muted); margin-top:7px; line-height:1.35}
+  .stat .sub{font-family:var(--mono); font-size:.64rem; color:var(--dim); margin-top:5px}
+
+  /* ---------- sections ---------- */
+  .section{padding:72px 0; border-top:1px solid var(--line); position:relative}
+  .section-head{max-width:760px; margin-bottom:36px}
+  .snum{
+    display:inline-block; font-family:var(--mono); font-size:.7rem; letter-spacing:.16em;
+    text-transform:uppercase; color:var(--cyan); margin-bottom:12px;
+  }
+  .section h2{font-size:clamp(1.8rem, 3vw, 2.55rem); letter-spacing:-.035em; margin-bottom:13px}
+  .section .lede{color:var(--muted); font-size:1.02rem; margin:0}
+  .section .lede strong{color:var(--text)}
+  .subsection{margin-top:44px}
+  .subsection > h3{
+    font-size:1.12rem; letter-spacing:-.01em; margin:0 0 16px; display:flex; align-items:center; gap:10px;
+  }
+  .subsection > h3::before{content:""; width:8px; height:8px; border-radius:2px; background:var(--cyan); transform:rotate(45deg)}
+
+  .grid{display:grid; gap:16px}
+  .g2{grid-template-columns:repeat(2, minmax(0,1fr))}
+  .g3{grid-template-columns:repeat(3, minmax(0,1fr))}
+  .g4{grid-template-columns:repeat(4, minmax(0,1fr))}
+  .span-2{grid-column:span 2}
+
+  .card{
+    background:linear-gradient(165deg, rgba(17,28,50,.86), rgba(9,15,29,.86));
+    border:1px solid var(--line); border-radius:var(--radius); padding:22px;
+    position:relative; transition:border-color .2s, transform .2s;
+  }
+  .card:hover{border-color:var(--line-strong)}
+  .card h3{font-size:1.04rem; letter-spacing:-.015em; margin:0 0 8px}
+  .card h4{font-size:.9rem; margin:0 0 8px; color:#dce8ff}
+  .card p{color:var(--muted); font-size:.91rem; margin:0 0 10px}
+  .card p:last-child{margin-bottom:0}
+  .card.accent-cyan{border-top:2px solid var(--cyan)}
+  .card.accent-violet{border-top:2px solid var(--violet)}
+  .card.accent-amber{border-top:2px solid var(--amber)}
+  .card.accent-green{border-top:2px solid var(--green)}
+  .card.accent-red{border-top:2px solid var(--red)}
+  .card.accent-blue{border-top:2px solid var(--blue)}
+  .card-head{display:flex; align-items:center; gap:12px; margin-bottom:12px}
+  .monogram{
+    width:38px; height:38px; border-radius:11px; display:grid; place-items:center;
+    font-family:var(--mono); font-weight:700; font-size:.78rem; letter-spacing:.02em; flex:0 0 auto;
+    border:1px solid var(--line-strong); background:rgba(10,18,34,.8); color:var(--c, var(--cyan));
+  }
+  .card-head .title-wrap{min-width:0}
+  .card-head .title-wrap h3{margin:0}
+  .card-head .kicker{font-family:var(--mono); font-size:.63rem; letter-spacing:.1em; text-transform:uppercase; color:var(--dim); margin-top:2px}
+
+  .pill{
+    display:inline-flex; align-items:center; gap:6px; font-family:var(--mono); font-size:.65rem;
+    letter-spacing:.05em; text-transform:uppercase; padding:4px 8px; border-radius:999px;
+    border:1px solid var(--line); color:var(--muted); background:rgba(10,17,32,.6); white-space:nowrap;
+  }
+  .pill.c-cyan{color:var(--cyan); border-color:rgba(56,232,208,.35); background:rgba(56,232,208,.07)}
+  .pill.c-violet{color:var(--violet); border-color:rgba(154,140,255,.38); background:rgba(154,140,255,.08)}
+  .pill.c-amber{color:var(--amber); border-color:rgba(255,200,87,.38); background:rgba(255,200,87,.07)}
+  .pill.c-green{color:var(--green); border-color:rgba(91,227,140,.36); background:rgba(91,227,140,.07)}
+  .pill.c-red{color:var(--red); border-color:rgba(255,115,115,.36); background:rgba(255,115,115,.07)}
+  .pill.c-blue{color:var(--blue); border-color:rgba(94,182,255,.36); background:rgba(94,182,255,.07)}
+  .pill.c-pink{color:var(--pink); border-color:rgba(255,127,174,.36); background:rgba(255,127,174,.07)}
+  .pill-row{display:flex; flex-wrap:wrap; gap:7px; margin-top:12px}
+
+  .check-list li, .cross-list li, .mini-list li{
+    position:relative; padding-left:22px; margin:8px 0; font-size:.89rem; color:#c8d6ef;
+  }
+  .check-list li::before{
+    content:"✓"; position:absolute; left:0; top:0; color:var(--green); font-weight:700; font-size:.82rem;
+  }
+  .cross-list li::before{
+    content:"✕"; position:absolute; left:0; top:0; color:var(--red); font-weight:700; font-size:.8rem;
+  }
+  .mini-list li{padding-left:16px}
+  .mini-list li::before{content:""; position:absolute; left:0; top:.55em; width:6px; height:6px; border-radius:2px; background:var(--c, var(--cyan))}
+  .mini-list code{white-space:normal}
+  .muted{color:var(--muted)}
+  .dim{color:var(--dim)}
+  .small{font-size:.84rem}
+  .mono-small{font-family:var(--mono); font-size:.72rem; letter-spacing:.02em}
+
+  .callout{
+    border:1px solid var(--line); border-left:3px solid var(--c, var(--cyan));
+    background:linear-gradient(120deg, rgba(17,29,52,.8), rgba(9,15,29,.6));
+    border-radius:14px; padding:16px 18px; margin:18px 0;
+  }
+  .callout strong{color:var(--text)}
+  .callout p{margin:0; color:var(--muted); font-size:.9rem}
+  .callout p + p{margin-top:8px}
+  .callout.warn{border-left-color:var(--amber); background:linear-gradient(120deg, rgba(45,34,10,.55), rgba(20,16,8,.35))}
+  .callout.danger{border-left-color:var(--red); background:linear-gradient(120deg, rgba(52,17,20,.55), rgba(22,10,12,.4))}
+
+  .codeblock{
+    margin:0; padding:15px 17px; background:#050a13; border:1px solid var(--line);
+    border-radius:calc(var(--radius-sm) + 2px); font-family:var(--mono); font-size:.77rem;
+    line-height:1.65; color:#c8d9fa; overflow-x:auto; tab-size:2;
+  }
+  .codeblock .cm{color:#5f7396}
+  .codeblock .kw{color:#9fb6ff}
+  .codeblock .st{color:#9de8b9}
+  .codeblock .fn{color:#86d9ff}
+  .codeblock .nb{color:#ffca7a}
+  .codecap{font-family:var(--mono); font-size:.64rem; text-transform:uppercase; letter-spacing:.12em; color:var(--dim); margin-bottom:7px}
+
+  /* ---------- flow ---------- */
+  .actor-strip{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:34px}
+  .actor{
+    border:1px solid var(--line); border-radius:14px; padding:13px 14px; background:rgba(12,20,36,.72);
+    border-left:3px solid var(--c, var(--cyan));
+  }
+  .actor b{display:block; font-size:.87rem; margin-bottom:2px}
+  .actor span{font-size:.76rem; color:var(--dim); font-family:var(--mono)}
+  .flow{position:relative; display:flex; flex-direction:column; gap:14px}
+  .flow-step{display:grid; grid-template-columns:54px minmax(0,1fr); gap:16px; position:relative}
+  .flow-step:not(:last-child)::before{
+    content:""; position:absolute; left:26px; top:44px; bottom:-28px; width:2px;
+    background:linear-gradient(180deg, rgba(56,232,208,.55), rgba(154,140,255,.3)); opacity:.55;
+  }
+  .flow-num{
+    width:44px; height:44px; border-radius:50%; display:grid; place-items:center; z-index:1;
+    font-family:var(--mono); font-weight:700; font-size:.84rem; color:#061014;
+    background:var(--c, var(--cyan)); box-shadow:0 0 0 5px rgba(6,10,19,.9), 0 0 26px -6px var(--c, var(--cyan));
+  }
+  .flow-card{
+    border:1px solid var(--line); border-radius:16px; padding:16px 18px;
+    background:linear-gradient(150deg, rgba(17,28,50,.82), rgba(9,15,29,.8));
+  }
+  .flow-card .fhead{display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:6px}
+  .flow-card .fhead h3{font-size:1rem; margin:0; letter-spacing:-.01em}
+  .flow-card p{color:var(--muted); font-size:.89rem; margin:0 0 8px}
+  .flow-card p:last-child{margin-bottom:0}
+  .fmeta{display:flex; flex-wrap:wrap; gap:7px; margin-top:10px}
+  .fn-chip{
+    font-family:var(--mono); font-size:.7rem; padding:3px 7px; border-radius:6px;
+    background:rgba(5,10,20,.7); border:1px solid var(--line); color:#bcd0f4;
+  }
+
+  /* ---------- diagrams ---------- */
+  .diagram{
+    border:1px solid var(--line); border-radius:var(--radius); padding:14px 14px 10px;
+    background:radial-gradient(120% 120% at 10% 0%, rgba(19,32,58,.72), rgba(6,11,22,.86));
+    overflow:hidden;
+  }
+  .diagram svg{width:100%; height:auto; display:block}
+  .diagram-cap{font-family:var(--mono); font-size:.66rem; color:var(--dim); letter-spacing:.04em; margin:8px 4px 2px}
+  .diagram svg text{font-family:var(--sans); fill:#d9e5fb}
+  .diagram svg text.colh{font-family:var(--mono); font-size:10px; letter-spacing:1.6px; fill:#7f93b8; font-weight:600}
+  .diagram svg text.h{font-size:13px; font-weight:700; fill:#f0f5ff}
+  .diagram svg text.s{font-size:10.5px; fill:#9fb1d2}
+  .diagram svg text.ss{font-size:9.5px; fill:#8ea2c6}
+  .diagram svg text.mono{font-family:var(--mono); font-size:9.5px; fill:#9bb9ef}
+  .diagram svg text.n{font-size:12.5px; font-weight:700; fill:#f3f7ff}
+  .diagram svg text.ns{font-size:10px; fill:#a7b8d8}
+  .diagram svg text.lbl{font-size:9.5px; fill:#a8bbdd}
+  .diagram svg text.lbl-mono{font-family:var(--mono); font-size:9px; fill:#9ab5e6}
+  .diagram svg .bx{fill:rgba(16,27,49,.9); stroke:#2a3c63; stroke-width:1.2}
+  .diagram svg .bx-cyan{fill:rgba(56,232,208,.07); stroke:rgba(56,232,208,.55); stroke-width:1.2}
+  .diagram svg .bx-violet{fill:rgba(154,140,255,.08); stroke:rgba(154,140,255,.6); stroke-width:1.2}
+  .diagram svg .bx-amber{fill:rgba(255,200,87,.07); stroke:rgba(255,200,87,.55); stroke-width:1.2}
+  .diagram svg .bx-green{fill:rgba(91,227,140,.07); stroke:rgba(91,227,140,.55); stroke-width:1.2}
+  .diagram svg .bx-red{fill:rgba(255,115,115,.08); stroke:rgba(255,115,115,.55); stroke-width:1.2}
+  .diagram svg .bx-act{fill:rgba(91,227,140,.11); stroke:var(--green); stroke-width:1.6}
+  .diagram svg .bx-dis{fill:rgba(255,200,87,.1); stroke:var(--amber); stroke-width:1.5}
+  .diagram svg .bx-vd{fill:rgba(255,115,115,.1); stroke:var(--red); stroke-width:1.5}
+  .diagram svg .ln{stroke:#516692; stroke-width:1.3; fill:none}
+  .diagram svg .ln-cyan{stroke:rgba(56,232,208,.7); stroke-width:1.3; fill:none}
+  .diagram svg .ln-violet{stroke:rgba(154,140,255,.72); stroke-width:1.3; fill:none}
+  .diagram svg .ln-green{stroke:rgba(91,227,140,.7); stroke-width:1.3; fill:none}
+  .diagram svg .ln-faint{stroke:#465b84; stroke-width:1.1; fill:none; stroke-dasharray:4 4}
+  .diagram svg .bus{stroke:#3a4f79; stroke-width:1.2; stroke-dasharray:3 4}
+  .diagram svg text.lbl-b{font-size:9.5px; fill:#ffd68a; font-weight:600}
+  .two-diagrams{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+  .diagram-note{font-size:.79rem; color:var(--dim); margin-top:10px}
+  .diagram-note code{white-space:normal}
+
+  /* ---------- tables ---------- */
+  .table-wrap{overflow-x:auto; border:1px solid var(--line); border-radius:var(--radius); background:rgba(9,15,29,.72)}
+  table{width:100%; border-collapse:collapse; font-size:.86rem; min-width:640px}
+  th{
+    text-align:left; font-family:var(--mono); font-size:.66rem; letter-spacing:.1em; text-transform:uppercase;
+    color:var(--dim); font-weight:600; padding:13px 16px; border-bottom:1px solid var(--line);
+    background:rgba(15,25,45,.6); white-space:nowrap;
+  }
+  td{padding:12px 16px; border-top:1px solid var(--line); color:#c6d4ee; vertical-align:top}
+  tr:first-child td{border-top:0}
+  td strong{color:var(--text)}
+  td code{white-space:normal}
+  .role-name{font-family:var(--mono); font-size:.74rem; color:var(--c, var(--cyan)); white-space:nowrap; font-weight:600}
+
+  /* ---------- audit trail ---------- */
+  .audit-grid{display:grid; grid-template-columns:repeat(4, 1fr); gap:14px}
+  .audit-card{
+    border:1px solid var(--line); border-radius:16px; padding:17px;
+    background:linear-gradient(165deg, rgba(17,28,50,.8), rgba(9,15,29,.82));
+    position:relative;
+  }
+  .audit-card .an{font-family:var(--mono); font-size:.66rem; color:var(--dim); letter-spacing:.12em; text-transform:uppercase}
+  .audit-card h3{font-size:.97rem; margin:6px 0 8px}
+  .audit-card .file{font-family:var(--mono); font-size:.68rem; color:var(--blue); margin-bottom:10px; display:block}
+  .audit-card p{font-size:.82rem; color:var(--muted); margin:0}
+  .audit-card .badge{position:absolute; top:14px; right:14px; font-family:var(--mono); font-size:.6rem; padding:3px 7px; border-radius:999px; background:rgba(91,227,140,.12); color:var(--green); border:1px solid rgba(91,227,140,.3)}
+  .gate-grid{display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; margin-top:14px}
+  .gate{
+    display:flex; gap:8px; align-items:flex-start; font-size:.79rem; color:var(--muted);
+    border:1px solid var(--line); border-radius:11px; padding:10px 12px; background:rgba(9,15,29,.55);
+  }
+  .gate b{display:block; color:#d7e4fa; font-size:.81rem; margin-bottom:1px; font-family:var(--mono); font-weight:600}
+  .gate .gdot{width:8px; height:8px; border-radius:50%; background:var(--green); margin-top:5px; flex:0 0 auto; box-shadow:0 0 10px rgba(91,227,140,.6)}
+
+  /* ---------- roadmap / limits / footer ---------- */
+  .roadmap{display:grid; grid-template-columns:1fr 1fr; gap:9px 24px}
+  .roadmap li{
+    position:relative; padding-left:28px; font-size:.88rem; color:#c7d5ef; margin:0;
+  }
+  .roadmap li::before{
+    content:"○"; position:absolute; left:0; top:-1px; color:var(--dim); font-size:.95rem;
+  }
+  .roadmap li.done{color:var(--muted)}
+  .roadmap li.done::before{content:"✓"; color:var(--green); font-weight:700; font-size:.82rem; top:1px}
+
+  .footer{border-top:1px solid var(--line); padding:34px 0 46px; color:var(--dim); font-size:.8rem}
+  .footer-grid{display:flex; flex-wrap:wrap; gap:20px; justify-content:space-between; align-items:flex-start}
+  .footer .fname{color:var(--text); font-weight:700; font-size:.95rem; margin-bottom:4px}
+  .footer-links{display:flex; flex-wrap:wrap; gap:8px 16px; font-family:var(--mono); font-size:.72rem}
+  .footer-links a{color:#9bb8e8}
+  .legend{display:flex; flex-wrap:wrap; gap:14px; margin-top:0; font-family:var(--mono); font-size:.67rem; color:var(--dim)}
+  .legend span{display:inline-flex; align-items:center; gap:6px}
+  .legend i{width:9px; height:9px; border-radius:3px; display:inline-block}
+
+  /* reveal animation */
+  .js .reveal{opacity:0; transform:translateY(14px); transition:opacity .55s ease, transform .55s ease}
+  .js .reveal.in{opacity:1; transform:none}
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto}
+    .js .reveal{opacity:1 !important; transform:none !important; transition:none !important}
+    .btn:hover{transform:none}
+  }
+
+  /* responsive */
+  @media (max-width: 1020px){
+    .hero-grid{grid-template-columns:1fr; gap:28px}
+    .hero-card{max-width:620px}
+    .stats{grid-template-columns:repeat(3, 1fr)}
+    .g4, .audit-grid{grid-template-columns:repeat(2, 1fr)}
+    .g3{grid-template-columns:repeat(2, 1fr)}
+    .gate-grid{grid-template-columns:repeat(2, 1fr)}
+  }
+  @media (max-width: 760px){
+    .topbar-inner{height:58px; gap:12px}
+    .brand small{display:none}
+    .nav{margin-left:0}
+    .hero{padding-top:48px}
+    .stats{grid-template-columns:repeat(2, 1fr)}
+    .g2, .g3, .g4, .audit-grid, .two-diagrams, .actor-strip{grid-template-columns:1fr}
+    .span-2{grid-column:auto}
+    .gate-grid{grid-template-columns:1fr}
+    .roadmap{grid-template-columns:1fr}
+    .section{padding:52px 0}
+    .flow-step{grid-template-columns:40px minmax(0,1fr); gap:12px}
+    .flow-num{width:36px; height:36px; font-size:.76rem}
+    .flow-step:not(:last-child)::before{left:18px; top:38px}
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="#top" aria-label="Open AI Licensing Registry — top">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <defs>
+          <linearGradient id="bm" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#38e8d0"/><stop offset="1" stop-color="#9a8cff"/>
+          </linearGradient>
+        </defs>
+        <path d="M16 2 28 9v14L16 30 4 23V9Z" fill="none" stroke="url(#bm)" stroke-width="1.7"/>
+        <path d="M10 12h12M10 16h12M10 20h7" stroke="url(#bm)" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+      <span><b>AILR</b><small>Open AI Licensing Registry</small></span>
+    </a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#what">What</a>
+      <a href="#flow">Flow</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#lifecycle">Lifecycle</a>
+      <a href="#tokens">Tokens</a>
+      <a href="#metering">Metering</a>
+      <a href="#hashing">Hashing</a>
+      <a href="#trust">Trust</a>
+      <a href="#deploy">Deploy</a>
+      <a href="#tooling">Tools</a>
+      <a href="#audit">Audit</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ============ HERO ============ -->
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-grid">
+        <div>
+          <div class="eyebrow"><span class="dot"></span> Open-source · self-deployable · no company · no token · no protocol fee · no upgrade keys</div>
+          <h1>Open AI<br>Licensing Registry</h1>
+          <p class="lead">
+            A public, append-only <strong>evidence layer for licensing creative works and voices to AI models</strong>.
+            Artists claim their work and get a verifier attestation. They publish standing terms as hashed
+            deeds and machine-readable scopes. Anyone — typically an AI lab — can pay to accept those terms
+            and receive an on-chain license token. Labs declare those licenses in model manifests, auditors
+            attest coverage, and metered usage royalties settle <strong>100% to the beneficiary</strong>.
+          </p>
+          <div class="tags">
+            <span class="tag t-cyan">Solidity 0.8.26 · Foundry</span>
+            <span class="tag t-violet">ERC-721 · EIP-5192 · ERC-4907</span>
+            <span class="tag t-amber">Canonical JSON + keccak256</span>
+            <span class="tag t-green">Rust CLI + TUI</span>
+          </div>
+          <div class="cta">
+            <a class="btn primary" href="#flow">See the end-to-end flow ↓</a>
+            <a class="btn ghost" href="#architecture">Explore the contracts</a>
+            <a class="btn ghost" href="video/ailr-registry-overview-v2-1080p-compact.mp4">Watch the 3½-min demo video (19 MB) ▶</a>
+            <a class="btn ghost" href="video/ailr-registry-overview-1080p.mp4">Original 2-min cut</a>
+          </div>
+        </div>
+
+        <div class="hero-card" aria-label="Protocol at a glance">
+          <div class="hc-head">
+            <span class="hc-title">Protocol at a glance</span>
+            <span class="hc-live"><i></i>4 registries · 1 vault</span>
+          </div>
+          <div class="stack">
+            <div class="stack-row">
+              <span class="k k1">EVIDENCE</span>
+              <span class="t">Claims, offers, grants, manifests, attestations<span>append-only events · never deleted</span></span>
+            </div>
+            <div class="stack-row">
+              <span class="k k2">LICENSE</span>
+              <span class="t">Soulbound or transferable NFT per grant<span>ERC-721 + EIP-5192 + ERC-4907 rental</span></span>
+            </div>
+            <div class="stack-row">
+              <span class="k k3">OBLIGATION</span>
+              <span class="t">Deed &amp; scope live off-chain by hash<span>deedHash · scopeHash → IPFS / Arweave</span></span>
+            </div>
+            <div class="stack-row">
+              <span class="k k4">SETTLEMENT</span>
+              <span class="t">Metered payment credits 100% to beneficiary<span>USDC or any configured ERC-20</span></span>
+            </div>
+          </div>
+          <div class="hc-hash">
+            <b>prefix</b> "ailr:v1:&lt;type&gt;:" ++ payload → keccak256 → DEED · SCOPE · MANIFEST · REPORT<br>
+            <b>work leaf</b> = keccak256(keccak256(abi.encode(workId))) · 32-byte commitments only
+          </div>
+        </div>
+      </div>
+
+      <div class="stats" role="list" aria-label="Key numbers">
+        <div class="stat" role="listitem" style="--stat-c:var(--cyan)">
+          <div class="num">4</div>
+          <div class="lbl">on-chain contracts</div>
+          <div class="sub">Work · License · Model · Vault</div>
+        </div>
+        <div class="stat" role="listitem" style="--stat-c:var(--violet)">
+          <div class="num">3</div>
+          <div class="lbl">token standards composed</div>
+          <div class="sub">ERC-721 · EIP-5192 · ERC-4907</div>
+        </div>
+        <div class="stat" role="listitem" style="--stat-c:var(--green)">
+          <div class="num">100%</div>
+          <div class="lbl">of royalties go to beneficiary</div>
+          <div class="sub">0 protocol fee · no admin in vault</div>
+        </div>
+        <div class="stat" role="listitem" style="--stat-c:var(--amber)">
+          <div class="num">0</div>
+          <div class="lbl">upgrade keys or proxy admins</div>
+          <div class="sub">contracts are non-upgradeable</div>
+        </div>
+        <div class="stat" role="listitem" style="--stat-c:var(--blue)">
+          <div class="num">∞</div>
+          <div class="lbl">chains — deploy to any EVM network</div>
+          <div class="sub">122 Foundry + 53 Rust tests at time of writing</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 01 WHAT ============ -->
+  <section class="section" id="what">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="snum">01 — What it is</span>
+        <h2>A registry of provable, metered, revocable licenses</h2>
+        <p class="lede">
+          The product is not a marketplace and not a judge of training data. It is a <strong>public, content-hashed
+          evidence trail</strong>: who claimed a work, what a verifier attested, what terms were granted, who
+          holds which license, what a model manifest declares, what an auditor attested, and what usage was
+          paid. Legal deeds and rate cards live off-chain; the chain stores commitments and events.
+        </p>
+      </div>
+
+      <div class="grid g2">
+        <div class="card accent-cyan reveal">
+          <div class="card-head">
+            <div class="monogram" style="--c:var(--cyan)">YES</div>
+            <div class="title-wrap"><h3>What it is</h3><div class="kicker">public · permissionless · auditable</div></div>
+          </div>
+          <ul class="check-list">
+            <li>A public, append-only <strong>evidence layer for licensing</strong> — claims, verifications, offers, grants, transfers, disputes, manifests, attestations and payments are all events.</li>
+            <li>A <strong>permissionless claim</strong> system: anyone can file a claim; a verifier gate (<code>VERIFIER_ROLE</code>) turns it into a licensable work.</li>
+            <li>A <strong>standing-offer</strong> system: an artist publishes terms and price once; any lab can accept and pay without the artist being online.</li>
+            <li>A minimal, content-hashed <strong>Solidity codebase</strong> deployable to any EVM chain in minutes, plus Rust hashing and inspection tools.</li>
+            <li>An <strong>attestation anchor</strong>: off-chain verifier/auditor statements (EAS) are referenced by UID — verifiable without trusting a website.</li>
+            <li>A <strong>roles-based trust model</strong> where governance is explicit: hand roles to a multisig, guild or DAO, or renounce them.</li>
+          </ul>
+        </div>
+
+        <div class="card accent-red reveal">
+          <div class="card-head">
+            <div class="monogram" style="--c:var(--red)">NO</div>
+            <div class="title-wrap"><h3>What it is not</h3><div class="kicker">honest scope boundaries</div></div>
+          </div>
+          <ul class="cross-list">
+            <li>It <strong>cannot prove what a model was trained on</strong>. It certifies <em>declared</em> licenses and <em>attested</em> coverage — never proof of a negative.</li>
+            <li>It is <strong>not a marketplace with a built-in fee</strong> and not an admin that can rewrite issued records. No protocol fee exists.</li>
+            <li>It does <strong>not</strong> store deed prose, rate cards, dataset detail or usage reports on-chain. Only hashes and scope commitments are public.</li>
+            <li>It does not enforce every scope term on-chain. Uses, territory and sublicensing live in the hashed scope JSON; audit and off-chain process apply.</li>
+            <li>It is not financial advice and it is <strong>not independently audited</strong>. See the audit trail and limits below.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout reveal" style="--c:var(--violet); margin-top:20px">
+        <p><strong>The three layers.</strong> <strong>Evidence layer</strong> — the chain records who did what and when. <strong>Obligation layer</strong> — the deedHash points to full legal text held on IPFS/Arweave. <strong>Title layer</strong> — disputes are adjudicated by an arbiter: the ledger is evidence, adjudication turns evidence into title.</p>
+      </div>
+
+      <div class="legend reveal" aria-label="Colour legend">
+        <span><i style="background:var(--cyan)"></i>works &amp; verification</span>
+        <span><i style="background:var(--violet)"></i>licenses &amp; offers</span>
+        <span><i style="background:var(--amber)"></i>manifests &amp; coverage</span>
+        <span><i style="background:var(--green)"></i>royalties &amp; settlement</span>
+        <span><i style="background:var(--red)"></i>disputes &amp; voiding</span>
+        <span><i style="background:var(--blue)"></i>tooling &amp; hashes</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 02 FLOW ============ -->
+  <section class="section" id="flow">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="snum">02 — The flow in one picture</span>
+        <h2>From an artist's claim to a paid, attested model manifest</h2>
+        <p class="lede">
+          A reproducible walk-through — mirrored by the Foundry test <code>test_EndToEndDemo</code>.
+          Every arrow is a public transaction and an event; every hash points to off-chain evidence.
+        </p>
+      </div>
+
+      <div class="actor-strip reveal">
+        <div class="actor" style="--c:var(--cyan)"><b>Artist / rightsholder</b><span>claimant · grantor · beneficiary</span></div>
+        <div class="actor" style="--c:var(--amber)"><b>Verifier &amp; Auditor</b><span>attestations · disputes · coverage</span></div>
+        <div class="actor" style="--c:var(--violet)"><b>AI Lab / Operator</b><span>acceptor · manifest publisher · payer</span></div>
+        <div class="actor" style="--c:var(--red)"><b>Arbiter &amp; Disputer</b><span>resolve · reinstate · void · suspend</span></div>
+      </div>
+
+      <div class="flow">
+        <div class="flow-step reveal" style="--c:var(--cyan)">
+          <div class="flow-num">01</div>
+          <div class="flow-card">
+            <div class="fhead"><h3>Artist claims work</h3><span class="pill c-cyan">Artist → WorkRegistry</span></div>
+            <p>Calls <code>claimWork(contentHash, metadataURI)</code>. A soulbound <strong>WORK</strong> NFT is minted to the artist; status starts <code>Claimed</code>. Anyone can claim — only a verifier attestation makes it licensable. Metadata is editable only while <code>Claimed</code>.</p>
+            <div class="fmeta"><span class="fn-chip">contentHash = keccak256(asset)</span><span class="fn-chip">WorkStatus.Claimed</span><span class="fn-chip">emits WorkClaimed</span></div>
+          </div>
+        </div>
+
+        <div class="flow-step reveal" style="--c:var(--cyan)">
+          <div class="flow-num">02</div>
+          <div class="flow-card">
+            <div class="fhead"><h3>Verifier attests authorship</h3><span class="pill c-cyan">VERIFIER_ROLE → WorkRegistry</span></div>
+            <p>An off-chain verifier checks evidence and calls <code>verifyWork(workId, attestationUid)</code>. Only <code>Claimed</code> claims can be verified; a verifier can never overturn a <code>Disputed</code> claim. Verified works are now <strong>licensable</strong>; verification intervals are recorded append-only.</p>
+            <div class="fmeta"><span class="fn-chip">Claimed → Verified</span><span class="fn-chip">attestationUid ≠ 0</span><span class="fn-chip">wasVerifiedAt / wasVerifiedThroughout</span></div>
+          </div>
+        </div>
+
+        <div class="flow-step reveal" style="--c:var(--violet)">
+          <div class="flow-num">03</div>
+          <div class="flow-card">
+            <div class="fhead"><h3>Artist publishes a standing offer</h3><span class="pill c-violet">Artist → LicenseRegistry</span></div>
+            <p>Calls <code>createOffer(OfferParams)</code> with <code>deedHash</code> (legal text), <code>scopeHash</code> (ODRL-style terms), price/ERC-20 token, license window, offer expiry, transferable/exclusive flags and a beneficiary (defaults to grantor). Exclusive offers must be non-transferable and single-work; already-expired windows are rejected.</p>
+            <div class="fmeta"><span class="fn-chip">OfferStatus.Open</span><span class="fn-chip">price == 0 → free</span><span class="fn-chip">beneficiary = collective allowed</span></div>
+          </div>
+        </div>
+
+        <div class="flow-step reveal" style="--c:var(--violet)">
+          <div class="flow-num">04</div>
+          <div class="flow-card">
+            <div class="fhead"><h3>Lab accepts and pays upfront</h3><span class="pill c-violet">Lab → LicenseRegistry</span></div>
+            <p>Calls <code>acceptOffer(offerId)</code>. The upfront price flows <strong>directly to the beneficiary</strong>; fee-on-transfer tokens are rejected by measuring the received delta (self-payment when acceptor == beneficiary is a no-op). A license NFT <strong>AIL</strong> (ERC-721) is minted to the acceptor, carrying immutable hashed terms. If the acceptor is not the beneficiary, payment happens atomically with issuance; if the work was voided or the window expired, the whole call reverts.</p>
+            <div class="fmeta"><span class="fn-chip">OfferStatus.Accepted</span><span class="fn-chip">GrantStatus.Active</span><span class="fn-chip">emits OfferAccepted, GrantIssued</span></div>
+          </div>
+        </div>
+
+        <div class="flow-step reveal" style="--c:var(--amber)">
+          <div class="flow-num">05</div>
+          <div class="flow-card">
+            <div class="fhead"><h3>Lab publishes a model manifest</h3><span class="pill c-amber">Lab → ModelRegistry</span></div>
+            <p>Calls <code>publish(manifestHash, manifestURI)</code>. The manifest is canonical JSON describing the model, version, operator, dataset summary and licenses; its hash is public and can be bound to the model artifact C2PA-style. Operators own and manage their manifests; <code>deactivate</code> is one-way.</p>
+            <div class="fmeta"><span class="fn-chip">manifestHash = domain-separated canonical JSON</span><span class="fn-chip">active = true</span></div>
+          </div>
+        </div>
+
+        <div class="flow-step reveal" style="--c:var(--amber)">
+          <div class="flow-num">06</div>
+          <div class="flow-card">
+            <div class="fhead"><h3>Lab declares the license tokens it holds</h3><span class="pill c-amber">Lab → ModelRegistry</span></div>
+            <p>Calls <code>declareLicenses(manifestId, [tokenIds])</code>. Each declaration is checked live: the operator must currently be the holder or an active ERC-4907 renter. A manifest can declare at most <strong>64</strong> licenses; duplicates revert <code>AlreadyDeclared</code>. Changing the declaration set invalidates any existing coverage opinion.</p>
+            <div class="fmeta"><span class="fn-chip">MAX_DECLARED_LICENSES = 64</span><span class="fn-chip">unlinkLicense</span><span class="fn-chip">isDeclarationLive</span></div>
+          </div>
+        </div>
+
+        <div class="flow-step reveal" style="--c:var(--amber)">
+          <div class="flow-num">07</div>
+          <div class="flow-card">
+            <div class="fhead"><h3>Auditor attests coverage</h3><span class="pill c-amber">AUDITOR_ROLE → ModelRegistry</span></div>
+            <p>After off-chain dataset review, the auditor issues a <code>LicenseCoverage</code> attestation and anchors its UID via <code>attestCoverage(manifestId, attestationUid)</code>. The manifest must be active with a non-empty set of declarations and every declared license must be live for the operator. Coverage is dynamic: <code>isCoverageValid</code> revalidates liveness; revocations, expiry, work voids or lapsed rentals turn it false even though the UID remains anchored.</p>
+            <div class="fmeta"><span class="fn-chip">emits CoverageAttested</span><span class="fn-chip">clearCoverage → CoverageCleared</span><span class="fn-chip">not proof of a negative</span></div>
+          </div>
+        </div>
+
+        <div class="flow-step reveal" style="--c:var(--green)">
+          <div class="flow-num">08</div>
+          <div class="flow-card">
+            <div class="fhead"><h3>Metered usage settles — 100% to the beneficiary</h3><span class="pill c-green">Lab / renter → RoyaltyVault</span></div>
+            <p>Calls <code>payLicense(licenseTokenId, amount, periodStart, periodEnd, units, reportHash)</code>. The vault validates the period, source history, grant activity and payer history, pulls the ERC-20 into the vault, credits the amount actually received to <code>accrued[beneficiary]</code>, and emits <code>UsagePaid</code>. The beneficiary later pulls funds with <code>withdraw()</code> or <code>withdrawTo(to)</code>. No fee, no admin, no reversal.</p>
+            <div class="fmeta"><span class="fn-chip">USDC or any ERC-20</span><span class="fn-chip">in-arrears settlement</span><span class="fn-chip">fee-on-transfer safe</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout warn reveal" style="--c:var(--amber); margin-top:22px">
+        <p><strong>Disputes can happen at any step — and the registry is built to contain them.</strong> A verifier can flag a work/root as <code>Disputed</code> (suspending all grants resting on it); a <code>DISPUTER_ROLE</code> can suspend an <code>Active</code> grant; an <code>ARBITER_ROLE</code> resolves disputes, reinstates with an existing attestation, or permanently voids a forged grant. Lifecycle details are in <a href="#lifecycle">§04</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 03 ARCHITECTURE ============ -->
+  <section class="section" id="architecture">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="snum">03 — Architecture</span>
+        <h2>Four boring registries and one vault</h2>
+        <p class="lede">
+          Four non-upgradeable contracts split identity, licenses, manifests and money. Every contract stores
+          <strong>commitments</strong> and emits append-only events; the supporting evidence stays off-chain.
+        </p>
+      </div>
+
+      <div class="diagram reveal">
+        <svg viewBox="0 0 960 482" role="img" aria-labelledby="archTitle archDesc">
+          <title id="archTitle">Registry architecture and data flow</title>
+          <desc id="archDesc">Actors call four on-chain registries and vault through role-gated transactions. The contracts store commitments to off-chain deeds, manifests, attestations, usage reports and an ERC-20 payment token.</desc>
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6f86b3"/></marker>
+          </defs>
+          <rect x="2" y="2" width="956" height="478" rx="18" fill="#08101f" stroke="#1b2946"/>
+
+          <text x="99" y="30" text-anchor="middle" class="colh">ACTORS</text>
+          <text x="442" y="30" text-anchor="middle" class="colh">ON-CHAIN · NON-UPGRADEABLE</text>
+          <text x="803" y="30" text-anchor="middle" class="colh">OFF-CHAIN COMMITMENTS &amp; TOKEN</text>
+
+          <!-- actors -->
+          <g>
+            <rect class="bx" x="20" y="52" width="158" height="42" rx="9"/>
+            <text x="32" y="70" class="n">Artist</text>
+            <text x="32" y="85" class="ss">claimant · grantor · payee</text>
+
+            <rect class="bx" x="20" y="104" width="158" height="42" rx="9"/>
+            <text x="32" y="122" class="n">Verifier</text>
+            <text x="32" y="137" class="ss">VERIFIER_ROLE</text>
+
+            <rect class="bx" x="20" y="156" width="158" height="42" rx="9"/>
+            <text x="32" y="174" class="n">Arbiter / Disputer</text>
+            <text x="32" y="189" class="ss">ARBITER · DISPUTER roles</text>
+
+            <rect class="bx" x="20" y="208" width="158" height="42" rx="9"/>
+            <text x="32" y="226" class="n">AI Lab / Operator</text>
+            <text x="32" y="241" class="ss">acceptor · publisher · payer</text>
+
+            <rect class="bx" x="20" y="260" width="158" height="42" rx="9"/>
+            <text x="32" y="278" class="n">Auditor</text>
+            <text x="32" y="293" class="ss">AUDITOR_ROLE</text>
+
+            <rect class="bx" x="20" y="312" width="158" height="42" rx="9"/>
+            <text x="32" y="330" class="n">Beneficiary</text>
+            <text x="32" y="345" class="ss">artist / collective treasury</text>
+          </g>
+
+          <!-- actor to bus connectors + bus -->
+          <path class="bus" d="M178 73H232M178 125H232M178 177H232M178 229H232M178 281H232M178 333H232M232 73V386"/>
+          <path class="ln" d="M232 86H288" marker-end="url(#arr)"/>
+          <path class="ln" d="M232 186H288" marker-end="url(#arr)"/>
+          <path class="ln" d="M232 282H288" marker-end="url(#arr)"/>
+          <path class="ln" d="M232 386H288" marker-end="url(#arr)"/>
+          <text x="232" y="404" text-anchor="middle" class="ss">role-gated calls</text>
+
+          <!-- registries -->
+          <g>
+            <rect class="bx-cyan" x="296" y="52" width="292" height="78" rx="11"/>
+            <text x="312" y="74" class="n">WorkRegistry</text>
+            <text x="574" y="74" text-anchor="end" class="mono">WORK · soulbound</text>
+            <text x="312" y="92" class="s">claims · verify gate · disputes · works roots</text>
+            <text x="312" y="107" class="s">append-only verified intervals · attestation rotation</text>
+            <text x="312" y="121" class="ss">WorkStatus: None · Claimed · Verified · Disputed · Voided</text>
+          </g>
+          <g>
+            <rect class="bx-violet" x="296" y="144" width="292" height="90" rx="11"/>
+            <text x="312" y="166" class="n">LicenseRegistry</text>
+            <text x="574" y="166" text-anchor="end" class="mono">AIL · ERC-721</text>
+            <text x="312" y="184" class="s">offers · grants · revoke / supersede / dispute / void</text>
+            <text x="312" y="199" class="s">EIP-5192 soulbound · ERC-4907 rental · exclusivity guard</text>
+            <text x="312" y="214" class="s">grant-active · ownership · rental interval histories</text>
+            <text x="312" y="228" class="ss">Merkle collective grants · leafFor(workId) = double hash</text>
+          </g>
+          <g>
+            <rect class="bx-amber" x="296" y="248" width="292" height="78" rx="11"/>
+            <text x="312" y="270" class="n">ModelRegistry</text>
+            <text x="574" y="270" text-anchor="end" class="mono">AUDITOR_ROLE</text>
+            <text x="312" y="288" class="s">manifests · declare ≤ 64 licenses · unlink</text>
+            <text x="312" y="303" class="s">attestCoverage needs active + all-live declarations</text>
+            <text x="312" y="317" class="ss">isDeclarationLive · isCoverageValid dynamic views</text>
+          </g>
+          <g>
+            <rect class="bx-green" x="296" y="340" width="292" height="82" rx="11"/>
+            <text x="312" y="362" class="n">RoyaltyVault</text>
+            <text x="574" y="362" text-anchor="end" class="mono">no admin · no fee</text>
+            <text x="312" y="380" class="s">payLicense: period · active · source · payer checks</text>
+            <text x="312" y="395" class="s">credits received amount · withdraw / withdrawTo</text>
+            <text x="312" y="410" class="ss">payments final · no rescue · 100% to beneficiary</text>
+          </g>
+
+          <!-- notes under registries -->
+          <text x="296" y="446" class="ss">Work/root disputes suspend grants · every mutator reentrancy-guarded</text>
+          <text x="296" y="461" class="ss">AccessControl roles · constructors reject zero addresses · non-upgradeable</text>
+
+          <!-- offchain boxes -->
+          <g>
+            <rect class="bx" x="666" y="52" width="274" height="62" rx="10"/>
+            <text x="680" y="73" class="n">EAS attestations</text>
+            <text x="680" y="90" class="ss">verifier: work/root verificationUid</text>
+            <text x="680" y="103" class="ss">auditor: coverageUid anchored on manifest</text>
+          </g>
+          <g>
+            <rect class="bx" x="666" y="128" width="274" height="62" rx="10"/>
+            <text x="680" y="149" class="n">Deed + Scope</text>
+            <text x="680" y="166" class="ss">off-chain legal text (UTF-8) + ODRL JSON</text>
+            <text x="680" y="179" class="ss">IPFS / Arweave → deedHash / scopeHash</text>
+          </g>
+          <g>
+            <rect class="bx" x="666" y="204" width="274" height="62" rx="10"/>
+            <text x="680" y="225" class="n">Model manifest + artefact</text>
+            <text x="680" y="242" class="ss">canonical JSON → manifestHash</text>
+            <text x="680" y="255" class="ss">C2PA-style binding lives off-chain</text>
+          </g>
+          <g>
+            <rect class="bx" x="666" y="280" width="274" height="62" rx="10"/>
+            <text x="680" y="301" class="n">Usage report + evidence</text>
+            <text x="680" y="318" class="ss">signed report: period · units · amount</text>
+            <text x="680" y="331" class="ss">reportHash commitment (domain-separated)</text>
+          </g>
+          <g>
+            <rect class="bx-green" x="666" y="356" width="274" height="58" rx="10"/>
+            <text x="680" y="377" class="n">ERC-20 payment token</text>
+            <text x="680" y="394" class="ss">USDC defaults · 10 / 8453 / 42161 / 84532</text>
+            <text x="680" y="407" class="ss">or any configured token with code</text>
+          </g>
+
+          <!-- registry → offchain links -->
+          <path class="ln-faint" d="M588 86H660" marker-end="url(#arr)"/>
+          <path class="ln-faint" d="M588 176H660" marker-end="url(#arr)"/>
+          <path class="ln-faint" d="M588 282H660" marker-end="url(#arr)"/>
+          <path class="ln-faint" d="M588 368L660 322" marker-end="url(#arr)"/>
+          <path class="ln-faint" d="M588 390H660" marker-end="url(#arr)"/>
+          <text x="628" y="79" text-anchor="middle" class="mono">uids</text>
+          <text x="628" y="169" text-anchor="middle" class="mono">hashes</text>
+          <text x="628" y="275" text-anchor="middle" class="mono">manifest</text>
+        </svg>
+        <div class="diagram-cap">FIG. 1 — Actors → role-gated calls → four on-chain contracts → hashed commitments to off-chain evidence. The vault pulls/pushes ERC-20; no role can alter hashes or move funds out of turn.</div>
+      </div>
+
+      <div class="subsection">
+        <h3>The four contracts</h3>
+        <div class="grid g2">
+          <div class="card accent-cyan reveal">
+            <div class="card-head">
+              <div class="monogram" style="--c:var(--cyan)">WR</div>
+              <div class="title-wrap"><h3>WorkRegistry</h3><div class="kicker">identity · verification · disputes · works roots</div></div>
+            </div>
+            <p>Who claimed which work (or collective Merkle root), and whether a verifier attested it. Soulbound ERC-721 <strong>WORK</strong> tokens; metadata frozen once verified; append-only verification timeline.</p>
+            <ul class="mini-list" style="--c:var(--cyan)">
+              <li><code>claimWork</code>, <code>updateMetadata</code> (only while <code>Claimed</code>)</li>
+              <li><code>verifyWork(workId, attestationUid)</code> — only from <code>Claimed</code>; non-zero UID</li>
+              <li><code>registerWorksRoot</code>, <code>verifyWorksRoot</code>, <code>disputeWorksRoot</code>, <code>adjudicateWorksRoot</code> — collective roots require an owner and verifier attestation</li>
+              <li><code>updateWorkAttestation</code> / <code>updateWorksRootAttestation</code> — rotate a UID without changing status</li>
+              <li><code>disputeWork</code>, <code>adjudicate(workId, voided)</code> — reinstatement requires an existing attestation</li>
+              <li>Views: <code>isLicensable</code>, <code>worksRootOwner</code>, <code>wasVerifiedAt</code>, <code>wasVerifiedThroughout</code></li>
+            </ul>
+            <div class="pill-row"><span class="pill c-cyan">ERC-721</span><span class="pill c-cyan">soulbound</span><span class="pill c-red">VERIFIER_ROLE</span><span class="pill c-red">ARBITER_ROLE</span><span class="pill">ReentrancyGuard</span></div>
+          </div>
+
+          <div class="card accent-violet reveal">
+            <div class="card-head">
+              <div class="monogram" style="--c:var(--violet)">LR</div>
+              <div class="title-wrap"><h3>LicenseRegistry</h3><div class="kicker">offers · grants · rentals · exclusivity · lifecycle</div></div>
+            </div>
+            <p>Every issued license is an ERC-721 <strong>AIL</strong> token carrying immutable hashed terms (<code>deedHash</code>, <code>scopeHash</code>, validity window, flags, beneficiary). It also hosts standing offers and collective Merkle-root grants.</p>
+            <ul class="mini-list" style="--c:var(--violet)">
+              <li><code>grant(GrantParams)</code> — claimant-only for single works; root owner-only for collective roots; requires verified source</li>
+              <li><code>createOffer</code>, <code>cancelOffer</code>, <code>acceptOffer</code> — upfront price paid straight to beneficiary; fee-on-transfer rejected</li>
+              <li><code>revoke</code>, <code>supersede(tokenId, successor)</code>, <code>dispute</code>, <code>adjudicate</code>, <code>voidGrant</code></li>
+              <li><code>setUser</code> / <code>userOf</code> / <code>rentalOf</code> — ERC-4907 holder-only rental, never on exclusive grants</li>
+              <li><code>wasValidAt</code>, <code>wasActiveThroughout</code>, <code>wasLicensedThroughout</code>, <code>wasAuthorizedUserFor</code>, <code>isWorkCovered</code></li>
+              <li>Exclusive tokens are non-transferable; live conflicts block a second exclusive (including future windows and reinstatement)</li>
+            </ul>
+            <div class="pill-row"><span class="pill c-violet">ERC-721</span><span class="pill c-violet">EIP-5192</span><span class="pill c-violet">ERC-4907</span><span class="pill c-red">DISPUTER_ROLE</span><span class="pill c-red">ARBITER_ROLE</span></div>
+          </div>
+
+          <div class="card accent-amber reveal">
+            <div class="card-head">
+              <div class="monogram" style="--c:var(--amber)">MR</div>
+              <div class="title-wrap"><h3>ModelRegistry</h3><div class="kicker">manifests · declared licenses · coverage anchor</div></div>
+            </div>
+            <p>What a model operator declares and what an auditor is willing to attest. A manifest is a hash + URI owned by its operator; declared license tokens are checked live at declaration time.</p>
+            <ul class="mini-list" style="--c:var(--amber)">
+              <li><code>publish(manifestHash, manifestURI)</code>, <code>update</code>, <code>deactivate</code> (one-way)</li>
+              <li><code>declareLicenses(manifestId, tokenIds)</code> — per-token holder check, max <strong>64</strong> declarations (<code>MAX_DECLARED_LICENSES</code>)</li>
+              <li><code>unlinkLicense</code> — withdraw a declaration; removing or changing declarations clears coverage</li>
+              <li><code>update</code> clears all declarations and any coverage opinion — the operator must re-declare</li>
+              <li><code>attestCoverage(manifestId, uid)</code> — active manifest, non-empty, every declaration live for the operator</li>
+              <li><code>clearCoverage</code> emits <code>CoverageCleared</code>; dynamic views <code>isDeclarationLive</code>, <code>isCoverageValid</code></li>
+            </ul>
+            <div class="pill-row"><span class="pill c-amber">AUDITOR_ROLE</span><span class="pill">≤ 64 declarations</span><span class="pill">non-upgradeable</span></div>
+          </div>
+
+          <div class="card accent-green reveal">
+            <div class="card-head">
+              <div class="monogram" style="--c:var(--green)">RV</div>
+              <div class="title-wrap"><h3>RoyaltyVault</h3><div class="kicker">metered usage settlement · 100% to beneficiary</div></div>
+            </div>
+            <p>A deliberately simple, admin-less vault. One ERC-20 payment token, one beneficiary per grant, pull withdrawals. No protocol fee, no upgrade path, no rescue function.</p>
+            <ul class="mini-list" style="--c:var(--green)">
+              <li><code>payLicense(licenseTokenId, amount, periodStart, periodEnd, units, reportHash)</code></li>
+              <li>Validates: period inside window · grant continuously active · source verified · authorization history · non-zero fields · no future period</li>
+              <li>Credits <strong>received</strong> amount (balance delta) so fee-on-transfer tokens cannot over-count</li>
+              <li>Ledgers: <code>accrued[beneficiary]</code>, <code>totalPaid</code>, <code>totalUnits</code>, <code>reportCount</code></li>
+              <li><code>withdraw()</code> / <code>withdrawTo(to)</code> — beneficiary-initiated, final</li>
+              <li>Events: <code>UsagePaid</code>, <code>Withdrawn</code>, <code>WithdrawnTo</code></li>
+            </ul>
+            <div class="pill-row"><span class="pill c-green">0 protocol fee</span><span class="pill c-green">no admin</span><span class="pill c-red">final payments</span><span class="pill">ReentrancyGuard</span></div>
+          </div>
+        </div>
+
+        <div class="grid g3" style="margin-top:16px">
+          <div class="card reveal">
+            <h4>Timestamps &amp; status encoding</h4>
+            <p><code>uint64</code> Unix seconds via a shared <code>Time.nowTs()</code> helper. <code>0</code> means unset / perpetual (on <code>validTo</code>) / never (on <code>revokedAt</code>). Enums: <code>WorkStatus</code> (5), <code>GrantStatus</code> (6), <code>OfferStatus</code> (4).</p>
+          </div>
+          <div class="card reveal">
+            <h4>Append-only interval histories</h4>
+            <p><code>TimeInterval{start,end}</code> arrays record verified work/root periods, grant-active periods, ownership and rentals. Later events close or open intervals; past timestamps never change answers.</p>
+          </div>
+          <div class="card reveal">
+            <h4>Guards &amp; access control</h4>
+            <p>All mutating entry points are <code>nonReentrant</code> and role-gated where needed. Constructors reject zero admin/registry. Contracts are plain, non-upgradeable deployments with no proxy admin.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 04 LIFECYCLE ============ -->
+  <section class="section" id="lifecycle">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="snum">04 — Lifecycles &amp; state machines</span>
+        <h2>Two append-only machines: works and grants</h2>
+        <p class="lede">
+          Statuses change; records and history are never deleted. A grant is only live while its status is
+          <code>Active</code>, its window is open and its underlying work or collective root is still
+          <code>Verified</code> in <code>WorkRegistry</code>.
+        </p>
+      </div>
+
+      <div class="two-diagrams">
+        <div class="diagram reveal">
+          <svg viewBox="0 0 560 240" role="img" aria-labelledby="workTitle workDesc">
+            <title id="workTitle">Work lifecycle state machine</title>
+            <desc id="workDesc">Claimed goes to Verified by verifyWork. Claimed or Verified can go to Disputed by disputeWork. Disputed goes to Verified by arbiter adjudicate false only if an attestation exists, or to Voided by adjudicate true. Voided is terminal.</desc>
+            <defs><marker id="warr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7f95c4"/></marker></defs>
+            <rect x="2" y="2" width="556" height="236" rx="14" fill="#08101f" stroke="#1b2946"/>
+
+            <rect class="bx-cyan" x="20" y="128" width="120" height="52" rx="10"/>
+            <text x="80" y="151" text-anchor="middle" class="n">Claimed</text>
+            <text x="80" y="167" text-anchor="middle" class="ns">permissionless claim</text>
+
+            <rect class="bx-act" x="210" y="128" width="140" height="52" rx="10"/>
+            <text x="280" y="151" text-anchor="middle" class="n">Verified</text>
+            <text x="280" y="167" text-anchor="middle" class="ns">licensable · has attestation</text>
+
+            <rect class="bx-dis" x="210" y="28" width="140" height="52" rx="10"/>
+            <text x="280" y="51" text-anchor="middle" class="n">Disputed</text>
+            <text x="280" y="67" text-anchor="middle" class="ns">grants on it suspend</text>
+
+            <rect class="bx-vd" x="410" y="28" width="130" height="52" rx="10"/>
+            <text x="475" y="51" text-anchor="middle" class="n">Voided</text>
+            <text x="475" y="67" text-anchor="middle" class="ns">terminal · never licensable</text>
+
+            <path class="ln-cyan" d="M140 154H204" marker-end="url(#warr)"/>
+            <text x="172" y="145" text-anchor="middle" class="lbl">verifyWork</text>
+
+            <path class="ln-faint" d="M68 128V54H204" marker-end="url(#warr)"/>
+            <text x="132" y="47" text-anchor="middle" class="lbl">disputeWork (unverified)</text>
+
+            <path class="ln-cyan" d="M260 128V84" marker-end="url(#warr)"/>
+            <text x="252" y="110" text-anchor="end" class="lbl">disputeWork</text>
+
+            <path class="ln-green" d="M308 84V124" marker-end="url(#warr)"/>
+            <text x="318" y="110" class="lbl">adjudicate(false)</text>
+
+            <path class="ln-faint" d="M350 54H406" marker-end="url(#warr)"/>
+            <text x="380" y="20" text-anchor="middle" class="lbl">adjudicate(true)</text>
+
+            <text x="20" y="198" class="ss">Metadata editable only while Claimed · verifier cannot verify a Disputed claim</text>
+            <text x="20" y="213" class="ss">An unverified (Claimed) dispute can only be voided — arbiter needs an existing attestation to reinstate</text>
+            <text x="20" y="228" class="ss">Voided is terminal · work/root status gates every grant resting on it</text>
+          </svg>
+          <div class="diagram-cap">FIG. 2 — Work / works-root lifecycle. Works roots use identical rules via <code>verifyWorksRoot</code>, <code>disputeWorksRoot</code>, <code>adjudicateWorksRoot</code>.</div>
+        </div>
+
+        <div class="diagram reveal">
+          <svg viewBox="0 0 600 320" role="img" aria-labelledby="grantTitle grantDesc">
+            <title id="grantTitle">License grant lifecycle state machine</title>
+            <desc id="grantDesc">Active grants can be revoked by the grantor, superseded by a live successor, disputed by the disputer role, or voided by the arbiter. Disputed grants can be reinstated by the arbiter or voided. Voided is terminal.</desc>
+            <defs><marker id="garr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7f95c4"/></marker></defs>
+            <rect x="2" y="2" width="596" height="316" rx="14" fill="#08101f" stroke="#1b2946"/>
+
+            <rect class="bx-dis" x="200" y="28" width="150" height="52" rx="10"/>
+            <text x="275" y="51" text-anchor="middle" class="n">Disputed</text>
+            <text x="275" y="67" text-anchor="middle" class="ns">suspended · revokedAt set</text>
+
+            <rect class="bx-vd" x="430" y="128" width="150" height="54" rx="10"/>
+            <text x="505" y="151" text-anchor="middle" class="n">Voided</text>
+            <text x="505" y="167" text-anchor="middle" class="ns">never valid in history</text>
+
+            <rect class="bx-act" x="200" y="140" width="150" height="58" rx="10"/>
+            <text x="275" y="164" text-anchor="middle" class="n">Active</text>
+            <text x="275" y="181" text-anchor="middle" class="ns">window open · source verified</text>
+
+            <rect class="bx" x="20" y="258" width="150" height="48" rx="10"/>
+            <text x="95" y="280" text-anchor="middle" class="n">Revoked</text>
+            <text x="95" y="295" text-anchor="middle" class="ns">by grantor</text>
+
+            <rect class="bx" x="380" y="258" width="200" height="48" rx="10"/>
+            <text x="480" y="280" text-anchor="middle" class="n">Superseded</text>
+            <text x="480" y="295" text-anchor="middle" class="ns">successor token recorded</text>
+
+            <path class="ln-cyan" d="M275 80V134" marker-end="url(#garr)"/>
+            <text x="282" y="112" class="lbl">adjudicate(false)</text>
+            <path class="ln" d="M225 140V86" marker-end="url(#garr)"/>
+            <text x="219" y="118" text-anchor="end" class="lbl">dispute()</text>
+
+            <path class="ln-faint" d="M350 50H505V124" marker-end="url(#garr)"/>
+            <text x="430" y="43" text-anchor="middle" class="lbl">adjudicate(true)</text>
+
+            <path class="ln-faint" d="M350 158H426" marker-end="url(#garr)"/>
+            <text x="388" y="150" text-anchor="middle" class="lbl">voidGrant</text>
+
+            <path class="ln-faint" d="M232 198L130 258" marker-end="url(#garr)"/>
+            <text x="160" y="236" text-anchor="middle" class="lbl">revoke()</text>
+
+            <path class="ln-violet" d="M318 198L430 258" marker-end="url(#garr)"/>
+            <text x="396" y="234" text-anchor="middle" class="lbl">supersede(tokenId, successor)</text>
+          </svg>
+          <div class="diagram-cap">FIG. 3 — Grant lifecycle. Natural expiry does not change status: <code>isActive</code> turns false after <code>validTo</code> or if the work/root is not <code>Verified</code>.</div>
+        </div>
+      </div>
+
+      <div class="grid g2" style="margin-top:16px">
+        <div class="card reveal">
+          <h4>Work / works-root transitions</h4>
+          <ul class="mini-list" style="--c:var(--cyan)">
+            <li><code>Claimed → Verified</code> by <code>verifyWork(workId, uid)</code> — <code>VERIFIER_ROLE</code>; requires non-zero UID.</li>
+            <li><code>Claimed</code> or <code>Verified → Disputed</code> by <code>disputeWork</code> — <code>VERIFIER_ROLE</code>. All grants resting on the work/root become inactive while disputed.</li>
+            <li><code>Disputed → Verified</code> by <code>adjudicate(workId, false)</code> — <code>ARBITER_ROLE</code>; allowed only if the claim already has a <code>verificationUid</code>.</li>
+            <li><code>Disputed → Voided</code> by <code>adjudicate(workId, true)</code> — <code>ARBITER_ROLE</code>; voided is terminal and never reinstatable.</li>
+            <li><code>updateMetadata</code> only while <code>Claimed</code>; attestation rotation via <code>updateWorkAttestation</code> only while <code>Verified</code> and never changes status or verified interval.</li>
+          </ul>
+        </div>
+        <div class="card reveal">
+          <h4>Grant &amp; offer transitions</h4>
+          <ul class="mini-list" style="--c:var(--violet)">
+            <li><code>Active → Revoked</code> by grantor <code>revoke(tokenId)</code>; <code>Active → Superseded</code> by grantor <code>supersede(tokenId, successorTokenId)</code> — successor must be live, same grantor, same work/root.</li>
+            <li><code>Active → Disputed</code> by <code>DISPUTER_ROLE</code> <code>dispute(tokenId)</code> — suspends the grant and sets <code>revokedAt</code>; rental rights cleared.</li>
+            <li><code>Disputed → Active</code> by <code>ARBITER_ROLE</code> <code>adjudicate(tokenId, false)</code> — exclusive reinstatement must not conflict with a newer live exclusive.</li>
+            <li><code>Disputed → Voided</code> by <code>adjudicate(tokenId, true)</code>; <code>Active</code> or <code>Disputed → Voided</code> by <code>ARBITER_ROLE</code> <code>voidGrant(tokenId)</code>.</li>
+            <li>Offer: <code>Open → Accepted</code> by <code>acceptOffer</code>; <code>Open → Cancelled</code> by grantor <code>cancelOffer</code>. Expired offers revert <code>OfferExpired</code>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout warn reveal" style="--c:var(--amber)">
+        <p><strong>History semantics.</strong> <code>wasValidAt</code> answers from append-only histories: work/root verified intervals, grant-active intervals and the grant window. <code>Voided</code> grants are treated as never valid by design. Revocation, supersede and dispute gaps stay invalid forever, even if a later adjudication reinstates the grant; periods before and after the gap remain provable. Exact transfer history still requires event replay through an indexer.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 05 TOKENS ============ -->
+  <section class="section" id="tokens">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="snum">05 — Token &amp; rights model</span>
+        <h2>ERC-721 plumbing, with soulbound and rental semantics</h2>
+        <p class="lede">
+          Pick behaviour per license shape: exclusive / identity-bound deals are soulbound; time-bounded use is
+          an ERC-4907 rental; collective coverage is one token with a Merkle proof. The NFT is transport; the
+          evidence is the hashed terms and events.
+        </p>
+      </div>
+
+      <div class="grid g3">
+        <div class="card accent-violet reveal">
+          <div class="card-head"><div class="monogram" style="--c:var(--violet)">721</div><div class="title-wrap"><h3>ERC-721 license token</h3><div class="kicker">“AIL” · one token per grant</div></div></div>
+          <p>Each grant mints a unique token id. The holder is the owner; the <code>Grant</code> struct stores terms hashes, grantor/beneficiary, windows and status. Approvals never create rental or transfer rights over inactive grants.</p>
+          <ul class="mini-list" style="--c:var(--violet)">
+            <li>Transfers require <code>transferable == true</code>, <code>status == Active</code> and <code>isActive</code> (window open + work/root verified)</li>
+            <li>Transfer clears any active renter and records the ownership interval</li>
+            <li>No burn path — tokens and history stay permanently queryable</li>
+          </ul>
+        </div>
+
+        <div class="card accent-cyan reveal">
+          <div class="card-head"><div class="monogram" style="--c:var(--cyan)">5192</div><div class="title-wrap"><h3>EIP-5192 soulbound flag</h3><div class="kicker">locked() = !transferable</div></div></div>
+          <p><code>locked(tokenId)</code> reports the permanent soulbound status: true for any non-transferable grant and false for any transferable one. <code>Locked</code> is emitted when a soulbound token is minted; <code>Unlocked</code> is never emitted. Liveness is a separate question answered by <code>isActive</code> / <code>isAuthorizedUser</code>.</p>
+          <ul class="mini-list" style="--c:var(--cyan)">
+            <li>Exclusive grants <strong>must</strong> be non-transferable</li>
+            <li>Work NFTs (WORK) are unconditionally soulbound</li>
+            <li>No resale leakage of revocable rights via free transfers</li>
+          </ul>
+        </div>
+
+        <div class="card accent-green reveal">
+          <div class="card-head"><div class="monogram" style="--c:var(--green)">4907</div><div class="title-wrap"><h3>ERC-4907 time-bounded rental</h3><div class="kicker">setUser(tokenId, user, expires)</div></div></div>
+          <p>Only the current holder can set a renter (approvals/operators cannot), only on an active grant, and <strong>never on an exclusive grant</strong>. <code>userOf</code> returns zero once <code>expires &lt;= now</code>; <code>userExpires</code> keeps the raw value. Rental history is stored per token/renter for arrears settlement.</p>
+          <ul class="mini-list" style="--c:var(--green)">
+            <li>Clears active rental on transfer, revoke, supersede, dispute or void</li>
+            <li>Recorded rental intervals let former renters settle usage they accrued</li>
+            <li>Extending the same active renter preserves the original start timestamp</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="grid g2" style="margin-top:16px">
+        <div class="card reveal">
+          <h4>Exclusivity is strict</h4>
+          <ul class="mini-list" style="--c:var(--red)">
+            <li>Exclusive grants are single-work only, non-transferable and not rentable.</li>
+            <li>One exclusive per work: <code>_issue</code> blocks a new exclusive while any earlier exclusive is live, including a future-dated window.</li>
+            <li>Reinstating a disputed exclusive checks for a newer live exclusive on the same work.</li>
+            <li>Revoking / superseding / voiding the current exclusive clears its slot; a stale marker can never clear a newer exclusive.</li>
+          </ul>
+        </div>
+        <div class="card reveal">
+          <h4>Collective (Merkle-root) grants</h4>
+          <ul class="mini-list" style="--c:var(--cyan)">
+            <li>A collective covers many work ids with one token; membership is proved by a Merkle proof checked in <code>isWorkCovered</code>.</li>
+            <li>The root must be registered in <code>WorkRegistry</code> by the grantor and verifier-attested before use — an unanchored root can never be licensed.</li>
+            <li>Collective grants cannot be exclusive and pay one <code>beneficiary</code>; splitting internal royalties is an off-chain arrangement.</li>
+            <li>Leaf convention: <code>keccak256(keccak256(abi.encode(workId)))</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 06 METERING ============ -->
+  <section class="section" id="metering">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="snum">06 — Metering &amp; settlement</span>
+        <h2>The chain cannot see usage — so the vault settles signed reports</h2>
+        <p class="lede">
+          Metering lives off-chain: an operator signs a usage report per license per period, publishes or
+          retains the evidence, and commits to it with <code>reportHash</code>. <code>RoyaltyVault.payLicense</code>
+          checks the period against the license's whole history and credits <strong>100% of what actually arrives</strong>
+          to the grant's beneficiary.
+        </p>
+      </div>
+
+      <div class="flow">
+        <div class="flow-step reveal" style="--c:var(--green)">
+          <div class="flow-num">A</div>
+          <div class="flow-card">
+            <div class="fhead"><h3>Operator produces a usage report</h3><span class="pill c-green">off-chain</span></div>
+            <p>A signed JSON report covers one license and a half-open period <code>[periodStart, periodEnd)</code>: metered <code>units</code>, <code>amount</code>, and evidence. The report hash is computed with the registry convention: <code>keccak256("ailr:v1:report:" ++ canonicalJson(report))</code>.</p>
+          </div>
+        </div>
+        <div class="flow-step reveal" style="--c:var(--green)">
+          <div class="flow-num">B</div>
+          <div class="flow-card">
+            <div class="fhead"><h3>Payer calls payLicense</h3><span class="pill c-green">nonReentrant</span></div>
+            <p><code>payLicense(licenseTokenId, amount, periodStart, periodEnd, units, reportHash)</code>. The payer must be a recorded owner or renter whose history covers the whole period. The vault pulls <code>amount</code> of the configured ERC-20 and measures the balance delta it actually received.</p>
+          </div>
+        </div>
+        <div class="flow-step reveal" style="--c:var(--green)">
+          <div class="flow-num">C</div>
+          <div class="flow-card">
+            <div class="fhead"><h3>Ledger &amp; event</h3><span class="pill c-green">UsagePaid</span></div>
+            <p><code>accrued[g.beneficiary] += received</code>; per-token <code>totalPaid</code>, <code>totalUnits</code>, <code>reportCount</code> increment; <code>UsagePaid</code> records the payer, beneficiary, received amount, period, units and <code>reportHash</code>. If nothing arrived, the call reverts.</p>
+          </div>
+        </div>
+        <div class="flow-step reveal" style="--c:var(--green)">
+          <div class="flow-num">D</div>
+          <div class="flow-card">
+            <div class="fhead"><h3>Beneficiary withdraws</h3><span class="pill c-green">pull pattern</span></div>
+            <p>The beneficiary (artist, collective or treasury) calls <code>withdraw()</code> or <code>withdrawTo(to)</code>. Accrued balance is zeroed before the token transfer. There is no admin, no fee, no reversal and no rescue path — beneficiaries must be able to call withdrawal.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid g2" style="margin-top:22px">
+        <div class="card accent-green reveal">
+          <h3>What the vault writes</h3>
+          <pre class="codeblock"><span class="kw">mapping</span>(address =&gt; <span class="nb">uint256</span>) <span class="kw">public</span> accrued;
+<span class="kw">mapping</span>(<span class="nb">uint256</span> =&gt; <span class="nb">uint256</span>) <span class="kw">public</span> totalPaid;
+<span class="kw">mapping</span>(<span class="nb">uint256</span> =&gt; <span class="nb">uint256</span>) <span class="kw">public</span> totalUnits;
+<span class="kw">mapping</span>(<span class="nb">uint256</span> =&gt; <span class="nb">uint256</span>) <span class="kw">public</span> reportCount;
+
+<span class="cm">// one event carries the whole proof-of-payment commitment</span>
+<span class="kw">event</span> <span class="fn">UsagePaid</span>(
+  <span class="nb">uint256</span> <span class="kw">indexed</span> licenseTokenId, <span class="kw">address</span> <span class="kw">indexed</span> payer,
+  <span class="kw">address</span> <span class="kw">indexed</span> beneficiary, <span class="nb">uint256</span> amount,
+  <span class="nb">uint64</span> periodStart, <span class="nb">uint64</span> periodEnd,
+  <span class="nb">uint256</span> units, <span class="nb">bytes32</span> reportHash
+);</pre>
+          <ul class="mini-list" style="--c:var(--green); margin-top:12px">
+            <li><code>payLicense</code> credits <code>received</code> (actual balance delta), not the nominal argument — fee-on-transfer tokens are accounted safely.</li>
+            <li>Events are the permanent ledger; the contract has no owner and no upgrade path.</li>
+            <li><code>withdraw</code> and <code>withdrawTo</code> emit <code>Withdrawn</code> / <code>WithdrawnTo</code>; transfers to self are valid.</li>
+          </ul>
+        </div>
+
+        <div class="card accent-red reveal">
+          <h3>Every payment must pass all checks</h3>
+          <ul class="check-list">
+            <li><code>amount &gt; 0</code>, <code>units &gt; 0</code>, <code>reportHash != 0</code></li>
+            <li><code>periodEnd &gt; periodStart</code> and <code>periodEnd &lt;= now</code> — no future periods</li>
+            <li>grant exists (<code>status != None</code>) and is <strong>not Voided</strong> — voided means never valid</li>
+            <li>period lies inside <code>[validFrom, validTo]</code> (perpetual if <code>validTo == 0</code>)</li>
+            <li>grant was <strong>continuously active</strong> for the whole period — <code>wasActiveThroughout</code> rejects any dispute / revoke / supersede gap, including gaps later reinstated</li>
+            <li>underlying work or collective root was <strong>Verified for the whole period</strong> — <code>wasLicensedThroughout</code></li>
+            <li>payer was an owner or renter whose recorded interval covers the <strong>whole period</strong> — <code>wasAuthorizedUserFor</code>; former owners/renters can pay arrears, new holders cannot back-claim periods before acquisition</li>
+            <li>token transfer succeeds and balance delta is non-zero; only then is <code>accrued</code> credited</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout reveal" style="--c:var(--green); margin-top:18px">
+        <p><strong>Arrears-friendly, gap-strict.</strong> Payments may arrive after a license window, rental or even a revocation ends — but only for periods wholly before that termination. A period <code>[start, end)</code> ending exactly at a termination boundary is valid; any period straddling it fails. Voided grants reject everything. Historical authorization and source verification use append-only intervals, so a later reinstatement never makes a dispute gap payable.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 07 HASHING ============ -->
+  <section class="section" id="hashing">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="snum">07 — Off-chain conventions &amp; evidence</span>
+        <h2>The chain stores commitments, not prose</h2>
+        <p class="lede">
+          Every commitment is a <code>bytes32</code> produced by one shared Rust crate and pinned by golden
+          vectors. Full legal deeds, ODRL-style scopes, model manifests and usage reports stay off-chain on
+          IPFS / Arweave; anyone can recompute a hash and prove the preimage matches what the registry recorded.
+        </p>
+      </div>
+
+      <div class="table-wrap reveal">
+        <table>
+          <thead>
+            <tr><th>Commitment</th><th>How it is computed</th><th>Where the preimage lives</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong><code>contentHash</code></strong></td><td><code>keccak256(asset bytes)</code>, or the root of a canonical set manifest for a collection</td><td>Asset / dataset (off-chain)</td></tr>
+            <tr><td><strong><code>deedHash</code></strong></td><td><code>keccak256("ailr:v1:deed:" ++ deedText)</code> — exact UTF-8 bytes</td><td>Full legal license text: IPFS / Arweave</td></tr>
+            <tr><td><strong><code>scopeHash</code></strong></td><td><code>keccak256("ailr:v1:scope:" ++ canonicalJson(scope))</code></td><td>ODRL-style JSON: uses, models, territory, rate, audit rights</td></tr>
+            <tr><td><strong><code>manifestHash</code></strong></td><td><code>keccak256("ailr:v1:manifest:" ++ canonicalJson(manifest))</code></td><td>Canonical JSON manifest, optionally attached via C2PA</td></tr>
+            <tr><td><strong><code>reportHash</code></strong></td><td><code>keccak256("ailr:v1:report:" ++ canonicalJson(report))</code></td><td>Signed usage report + metered export evidence</td></tr>
+            <tr><td><strong>Work leaf</strong></td><td><code>keccak256(keccak256(abi.encode(workId)))</code></td><td>On-chain leaf convention for collective grants</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid g3" style="margin-top:18px">
+        <div class="card reveal">
+          <h3>Canonical JSON</h3>
+          <ul class="mini-list" style="--c:var(--blue)">
+            <li>Object keys sorted lexicographically; no whitespace between tokens; arrays keep order.</li>
+            <li>Strings JSON-escaped exactly as <code>serde_json</code> does.</li>
+            <li><strong>Non-integer numbers are rejected.</strong> Use integers or quoted decimal strings like <code>"0.0004"</code>; never floats — so every language encodes the same bytes.</li>
+            <li><code>canonical_json</code> is the only public serialisation path; the raw value serialiser is private.</li>
+          </ul>
+        </div>
+        <div class="card reveal">
+          <h3>Domain separation</h3>
+          <p>Each commitment is prefixed with a versioned domain (<code>ailr:v1:deed:</code>, <code>:scope:</code>, <code>:manifest:</code>, <code>:report:</code>). A digest produced for one role cannot be reinterpreted as another role's commitment.</p>
+          <p>The contracts treat every commitment as an opaque <code>bytes32</code>, so the string convention can evolve (v2, etc.) without changing deployed contracts.</p>
+          <div class="pill-row"><span class="pill c-blue">ailr:v1:*</span><span class="pill">backwards-compatible hashing</span></div>
+        </div>
+        <div class="card reveal">
+          <h3>What stays off-chain</h3>
+          <p>Public chain, private terms: voice contracts and pricing are often confidential. Deed text, rate cards, legal identities, dataset detail, audit workpapers and usage records live off-chain; the chain holds only hashes, statuses, roles, timestamps and events.</p>
+          <div class="pill-row"><span class="pill c-cyan">hashes public</span><span class="pill">preimage revealable</span><span class="pill c-red">no privacy guarantees</span></div>
+        </div>
+      </div>
+
+      <div class="subsection">
+        <h3>Collective Merkle trees</h3>
+        <div class="two-diagrams">
+          <div class="diagram reveal">
+            <svg viewBox="0 0 520 286" role="img" aria-labelledby="merkleTitle merkleDesc">
+              <title id="merkleTitle">Merkle tree for three work ids</title>
+              <desc id="merkleDesc">Work ids sorted ascending. Leaf 1 and leaf 2 hash together into H12. Leaf 3 is promoted unchanged. Root is hashPair(H12, leaf3).</desc>
+              <rect x="2" y="2" width="516" height="282" rx="14" fill="#08101f" stroke="#1b2946"/>
+              <defs><marker id="marr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7f95c4"/></marker></defs>
+              <rect class="bx-cyan" x="165" y="20" width="220" height="46" rx="10"/>
+              <text x="275" y="40" text-anchor="middle" class="n">Merkle root (worksRoot)</text>
+              <text x="275" y="55" text-anchor="middle" class="ns">committed in the grant / offer</text>
+
+              <rect class="bx" x="55" y="104" width="170" height="44" rx="10"/>
+              <text x="140" y="123" text-anchor="middle" class="n">hashPair(L1, L2)</text>
+              <text x="140" y="137" text-anchor="middle" class="ns">sorted commutative hash</text>
+
+              <rect class="bx-violet" x="15" y="204" width="95" height="48" rx="10"/>
+              <text x="62" y="224" text-anchor="middle" class="n">work 1</text>
+              <text x="62" y="239" text-anchor="middle" class="ns">leafFor(1)</text>
+
+              <rect class="bx-violet" x="125" y="204" width="95" height="48" rx="10"/>
+              <text x="172" y="224" text-anchor="middle" class="n">work 2</text>
+              <text x="172" y="239" text-anchor="middle" class="ns">leafFor(2)</text>
+
+              <rect class="bx-violet" x="345" y="204" width="120" height="48" rx="10"/>
+              <text x="405" y="224" text-anchor="middle" class="n">work 3</text>
+              <text x="405" y="239" text-anchor="middle" class="ns">leafFor(3)</text>
+
+              <path class="ln-cyan" d="M62 204L112 148" marker-end="url(#marr)"/>
+              <path class="ln-cyan" d="M172 204L166 148" marker-end="url(#marr)"/>
+              <path class="ln-cyan" d="M140 104L232 68" marker-end="url(#marr)"/>
+              <path class="ln-violet" d="M405 204L322 68" marker-end="url(#marr)"/>
+              <text x="398" y="138" text-anchor="middle" class="lbl-b">odd node promoted</text>
+              <text x="18" y="274" class="mono">leafFor(id) = keccak256(keccak256(abi.encode(id)))</text>
+            </svg>
+            <div class="diagram-cap">FIG. 4 — Work sets are sorted ascending and duplicates are rejected, so the root is independent of input order. A single-leaf tree has root = leaf; an odd node is promoted unchanged.</div>
+          </div>
+          <div class="card reveal">
+            <h3>Proofs &amp; parity</h3>
+            <ul class="mini-list" style="--c:var(--blue)">
+              <li>Leaves are <code>leafFor(workId)</code>; pairs use the sorted-pair commutative hash expected by OpenZeppelin's <code>MerkleProof</code>.</li>
+              <li><code>isWorkCovered(tokenId, workId, proof)</code> requires the grant to be currently active and then verifies the proof against <code>worksRoot</code>; single-work grants simply compare <code>workId</code>.</li>
+              <li>Work ids are sorted ascending and duplicates rejected in the encoder, making roots order-independent.</li>
+              <li>Golden vectors are pinned in <code>crates/encoding</code> and cross-checked on-chain (<code>leafFor</code> tests); the CLI exposes <code>hash merkle 7 9</code>.</li>
+              <li>Off-chain tooling runs the same canonical JSON / keccak code as the contracts' expected hashes, so a proof or commitment is reproducible in any language implementing the spec.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 08 TRUST ============ -->
+  <section class="section" id="trust">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="snum">08 — Trust model &amp; roles</span>
+        <h2>No owner can rewrite records — but some roles can suspend or void</h2>
+        <p class="lede">
+          The trust surface is explicit OpenZeppelin <code>AccessControl</code>. As deployed, <code>ADMIN_ADDRESS</code>
+          receives every role. Hand them to independent holders (a multisig, guild or DAO) or renounce them.
+          Not even <code>DEFAULT_ADMIN_ROLE</code> can move vault funds, alter a <code>deedHash</code>/<code>scopeHash</code>,
+          delete history, or upgrade a contract — those powers do not exist in the code.
+        </p>
+      </div>
+
+      <div class="table-wrap reveal">
+        <table>
+          <thead><tr><th>Role</th><th>Held by (as deployed)</th><th>Can do</th><th>Cannot do</th></tr></thead>
+          <tbody>
+            <tr><td><span class="role-name" style="--c:var(--cyan)">VERIFIER_ROLE</span><br><span class="dim small">WorkRegistry</span></td><td><code>ADMIN_ADDRESS</code></td><td>Verify <code>Claimed</code> works and works roots; dispute claims/roots; rotate attestation UIDs on <code>Verified</code> entries</td><td>Verify or overturn a <code>Disputed</code> claim; move funds; edit terms/hashes</td></tr>
+            <tr><td><span class="role-name" style="--c:var(--red)">DISPUTER_ROLE</span><br><span class="dim small">LicenseRegistry</span></td><td><code>ADMIN_ADDRESS</code></td><td>Flag an <code>Active</code> grant <code>Disputed</code> — suspends it, sets <code>revokedAt</code>, clears active rental</td><td>Issue or revoke grants; move funds; alter hashes; delete history</td></tr>
+            <tr><td><span class="role-name" style="--c:var(--red)">ARBITER_ROLE</span><br><span class="dim small">WorkRegistry + LicenseRegistry</span></td><td><code>ADMIN_ADDRESS</code></td><td>Resolve disputes: reinstate only with an existing attestation, or void; <code>voidGrant</code> any <code>Active</code>/<code>Disputed</code> grant</td><td>Delete history; alter a deed/scope hash; reinstate an unverified claim; move funds</td></tr>
+            <tr><td><span class="role-name" style="--c:var(--amber)">AUDITOR_ROLE</span><br><span class="dim small">ModelRegistry</span></td><td><code>ADMIN_ADDRESS</code></td><td>Anchor or clear a coverage attestation (manifest must be active and every declaration live)</td><td>Declare licenses for labs; issue grants; move funds</td></tr>
+            <tr><td><span class="role-name">DEFAULT_ADMIN_ROLE</span><br><span class="dim small">all three AccessControl contracts</span></td><td><code>ADMIN_ADDRESS</code></td><td>Grant or revoke the roles above</td><td>Anything those roles cannot do; move funds; alter records; upgrade</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid g4" style="margin-top:18px">
+        <div class="card accent-red reveal"><h4>No fund movement by admin</h4><p class="small">The vault has no owner functions. Only the beneficiary can pull <code>accrued</code> via <code>withdraw</code>/<code>withdrawTo</code>; stray tokens sent directly are unrecoverable by design.</p></div>
+        <div class="card accent-red reveal"><h4>No hash rewriting</h4><p class="small">Deed, scope, manifest and report hashes are immutable fields of issued records; events cannot be deleted. New state only appends.</p></div>
+        <div class="card accent-red reveal"><h4>No upgrades</h4><p class="small">No proxy, no admin slot, no migration key. A new version is a new deployment and a new evidence trail.</p></div>
+        <div class="card accent-red reveal"><h4>Trusted curation keys</h4><p class="small">Verification is only as good as the verifier; roles can suspend/void grants. Assign them to accountable, independent holders (e.g. a Safe with artist/guild representation).</p></div>
+      </div>
+
+      <div class="callout reveal" style="--c:var(--amber); margin-top:18px">
+        <p><strong>Role handover is built into deployment.</strong> Set <code>VERIFIER_ADDRESS</code>, <code>ARBITER_ADDRESS</code>, <code>DISPUTER_ADDRESS</code> and <code>AUDITOR_ADDRESS</code> (requires <code>ADMIN_ADDRESS == deployer</code>) and optionally <code>RENOUNCE_ADMIN=true</code> to renounce every bootstrap role after granting. Without renunciation the admin keeps all roles.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 09 DEPLOY ============ -->
+  <section class="section" id="deploy">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="snum">09 — Deploying it yourself</span>
+        <h2>Four contracts, any EVM chain, one JSON descriptor</h2>
+        <p class="lede">
+          Foundry compiles and deploys the set. The script validates inputs before broadcast, checks that the
+          payment token has code, refuses to overwrite an existing descriptor, and writes a flat
+          <code>deployments/&lt;chainId&gt;.json</code> that the CLI and TUI read directly.
+        </p>
+      </div>
+
+      <div class="grid g2">
+        <div class="card reveal">
+          <h3>Deploy commands</h3>
+          <p><strong>Guided wizard (recommended):</strong> <code>cargo build --release &amp;&amp; ./target/release/registry-cli setup</code> walks through network/RPC validation, deployer balance, admin &amp; custodian handover, token selection, a no-send simulation, explicit broadcast confirmation and post-deploy code/role checks. The manual commands below remain available for automation.</p>
+          <pre class="codeblock"># 1) local anvil — test-only MockUSDC requires explicit opt-in
+anvil --port 8545
+PRIVATE_KEY=0xac09...ff80 ALLOW_MOCK_USDC=true \
+  forge script script/Deploy.s.sol \
+  --rpc-url http://127.0.0.1:8545 --broadcast
+
+# 2) Base Sepolia / Base mainnet — USDC address built in
+PRIVATE_KEY=$DEPLOYER_KEY ADMIN_ADDRESS=$SAFE \
+  VERIFIER_ADDRESS=$VERIFIER ARBITER_ADDRESS=$ARBITER \
+  DISPUTER_ADDRESS=$DISPUTER AUDITOR_ADDRESS=$AUDITOR \
+  RENOUNCE_ADMIN=true \
+  forge script script/Deploy.s.sol \
+  --rpc-url https://sepolia.base.org --broadcast
+
+# 3) verify sources on the explorer
+ETHERSCAN_API_KEY=... python3 script/verify_sources.py 8453
+python3 script/verify_sources.py 8453 --dry-run   # dry run</pre>
+          <ul class="mini-list" style="--c:var(--blue); margin-top:12px">
+            <li><strong>PRIVATE_KEY</strong> required. <strong>ADMIN_ADDRESS</strong> must be non-zero; defaults to deployer and receives all four roles.</li>
+            <li><strong>PAYMENT_TOKEN</strong> must have code; defaults to USDC on chains <code>10</code> (OP Mainnet), <code>8453</code> (Base), <code>42161</code> (Arbitrum One), <code>84532</code> (Base Sepolia). Any other chain needs an explicit token address.</li>
+            <li><strong>ALLOW_MOCK_USDC=true</strong> is required to deploy the test-only <code>MockUSDC</code> on chain <code>31337</code>.</li>
+            <li><strong>OVERWRITE_DEPLOYMENT=true</strong> allows replacing an existing descriptor; otherwise the script reverts.</li>
+            <li>Role handover env vars require <code>ADMIN_ADDRESS == deployer</code>; <code>RENOUNCE_ADMIN=true</code> requires all four handover addresses.</li>
+          </ul>
+        </div>
+
+        <div class="card reveal">
+          <h3>Deployment descriptor &amp; verification</h3>
+          <div class="codecap">deployments/&lt;chainId&gt;.json</div>
+          <pre class="codeblock">{
+  <span class="st">"admin"</span>: <span class="st">"0x…"</span>,
+  <span class="st">"chainId"</span>: <span class="nb">8453</span>,
+  <span class="st">"deployedAt"</span>: <span class="nb">1797409626</span>,
+  <span class="st">"deployer"</span>: <span class="st">"0x…"</span>,
+  <span class="st">"licenseRegistry"</span>: <span class="st">"0x…"</span>,
+  <span class="st">"mockPaymentToken"</span>: <span class="nb">false</span>,
+  <span class="st">"modelRegistry"</span>: <span class="st">"0x…"</span>,
+  <span class="st">"paymentToken"</span>: <span class="st">"0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"</span>,
+  <span class="st">"royaltyVault"</span>: <span class="st">"0x…"</span>,
+  <span class="st">"startBlock"</span>: <span class="nb">1234567</span>,
+  <span class="st">"workRegistry"</span>: <span class="st">"0x…"</span>
+}</pre>
+          <ul class="mini-list" style="--c:var(--blue); margin-top:12px">
+            <li><code>startBlock</code> is recorded for the first deployment transaction so indexers can start there.</li>
+            <li><code>verify_sources.py</code> ABI-encodes each constructor (admin, registry addresses, payment token) and calls <code>forge verify-contract</code> for all four contracts; the CI smoke test runs its <code>--dry-run</code>.</li>
+            <li>The descriptor is gitignored locally; commit or publish it when you want others to use your instance. The CLI/TUI accept <code>--deployments-dir</code>.</li>
+            <li>Build-time sizes are enforced in CI against EIP-170; the vault has no admin, no fee and no rescue path.</li>
+          </ul>
+          <div class="callout danger" style="--c:var(--red); margin-top:12px; margin-bottom:0">
+            <p><strong>Do not deploy with real money or real artists' rights before an independent audit.</strong></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 10 TOOLING ============ -->
+  <section class="section" id="tooling">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="snum">10 — Tooling</span>
+        <h2>Read-only Rust tools over the same deployment descriptor</h2>
+        <p class="lede">
+          No website or indexer is required. The Rust workspace ships a shared read-only client library, a
+          script-friendly CLI for inspection and hashing, an interactive terminal UI, and an encoding crate
+          pinned by golden vectors.
+        </p>
+      </div>
+
+      <div class="grid g3">
+        <div class="card accent-blue reveal">
+          <div class="card-head"><div class="monogram" style="--c:var(--blue)">CLI</div><div class="title-wrap"><h3>registry-cli</h3><div class="kicker">inspect · verify · hash</div></div></div>
+          <p>Reads <code>deployments/&lt;chainId&gt;.json</code>, fails loudly on any RPC error, checks <code>eth_chainId</code> and contract code, and prints full details for one item.</p>
+          <pre class="codeblock">registry-cli --rpc-url $RPC grant 8453 1
+registry-cli --rpc-url $RPC manifest 8453 1
+registry-cli hash deed --file deed.txt
+registry-cli hash scope scope.json
+registry-cli hash manifest manifest.json
+registry-cli hash report report.json
+registry-cli hash merkle 7 9</pre>
+          <div class="pill-row"><span class="pill c-blue">work · grant · offer · manifest</span><span class="pill">--deployments-dir</span><span class="pill">fails loudly</span></div>
+        </div>
+
+        <div class="card accent-green reveal">
+          <div class="card-head"><div class="monogram" style="--c:var(--green)">TUI</div><div class="title-wrap"><h3>registry-tui</h3><div class="kicker">interactive read-only browser</div></div></div>
+          <p>Four tabs (Works, Grants, Offers, Manifests) with lazy per-id detail loading in a background tokio worker. Endpoint/code checks run on connect; errors appear in the header/status bar; nothing is ever sent.</p>
+          <div class="table-wrap" style="border-radius:12px; margin-top:8px">
+            <table style="min-width:0">
+              <tbody>
+                <tr><td><code>↑↓ / j k</code></td><td>move selection</td></tr>
+                <tr><td><code>Tab / 1–4</code></td><td>switch tabs</td></tr>
+                <tr><td><code>Enter</code></td><td>reload selected item</td></tr>
+                <tr><td><code>[ / ]</code></td><td>scroll detail pane</td></tr>
+                <tr><td><code>/</code></td><td>jump to id (validated)</td></tr>
+                <tr><td><code>r</code></td><td>reconnect / refresh</td></tr>
+                <tr><td><code>? / q</code></td><td>help / quit</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pill-row"><span class="pill c-green">Works · Grants · Offers · Manifests</span><span class="pill">read-only</span></div>
+        </div>
+
+        <div class="card accent-violet reveal">
+          <div class="card-head"><div class="monogram" style="--c:var(--violet)">ENC</div><div class="title-wrap"><h3>ailr-encoding</h3><div class="kicker">one source of truth for hashes</div></div></div>
+          <p>Canonical JSON, domain-separated keccak helpers, commutative Merkle tree builder and proof verification — all pinned by golden-vector tests that also cross-check <code>leafFor</code> against Solidity.</p>
+          <ul class="mini-list" style="--c:var(--violet)">
+            <li><code>canonical_json</code> · rejects non-integer numbers</li>
+            <li><code>deed_hash</code> · <code>scope_hash</code> · <code>manifest_hash</code> · <code>report_hash</code></li>
+            <li><code>work_leaf</code> · <code>hash_pair</code> · <code>build_merkle_tree</code> · <code>verify_proof</code></li>
+            <li>Rejects empty trees, duplicate work ids, non-integer numbers; returns sorted leaves and proofs</li>
+          </ul>
+          <div class="pill-row"><span class="pill c-violet">golden vectors</span><span class="pill">order-independent roots</span><span class="pill">shared by CLI &amp; TUI</span></div>
+        </div>
+      </div>
+
+      <div class="grid g3" style="margin-top:16px">
+        <div class="card reveal"><h4>registry-cli &amp; registry-tui binaries</h4><p class="small">One package <code>ailr-cli</code> builds both; <code>registry-cli</code> is the default binary. Release: <code>cargo build --release</code> → <code>target/release/registry-cli</code> and <code>target/release/registry-tui</code>.</p></div>
+        <div class="card reveal"><h4>Solidity toolchain</h4><p class="small">Solidity <code>0.8.26</code>, EVM <code>cancun</code>, optimizer 200 runs. ABI-drift test compares the Rust <code>sol!</code> mirrors against compiled Foundry artefacts so the tools cannot silently drift from the contracts.</p></div>
+        <div class="card reveal"><h4>Quickstart</h4><pre class="codeblock">forge build
+forge test
+cargo test --workspace
+cargo build --release</pre></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 11 AUDIT ============ -->
+  <section class="section" id="audit">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="snum">11 — Audit trail &amp; assurance</span>
+        <h2>Four internal audit passes — independently un-audited</h2>
+        <p class="lede">
+          Every finding from four successive internal reviews was remediated on its own per-finding branch and
+          merged with tests into the codebase. That is a strong internal bar — and it is <strong>not</strong> a
+          substitute for an independent external audit.
+        </p>
+      </div>
+
+      <div class="audit-grid">
+        <div class="audit-card reveal">
+          <span class="badge">remediated</span>
+          <div class="an">Report 01</div>
+          <h3>Initial critical audit</h3>
+          <span class="file">AUDIT.md</span>
+          <p><strong>C1–C6 · H1–H7 · M1–M13 · L1–L13</strong> — 6 critical, 7 high, 13 medium and 13 low findings across contracts, tooling and docs (collective-root anchoring, reentrancy, grant history, vault validation, rental/exclusivity rules, undeclared assumptions).</p>
+        </div>
+        <div class="audit-card reveal">
+          <span class="badge">remediated</span>
+          <div class="an">Report 02</div>
+          <h3>Follow-up review</h3>
+          <span class="file">AUDIT-FOLLOWUP.md</span>
+          <p><strong>R1–R17</strong> — audit of the first fixes themselves: self-beneficiary accepts, work/root verified intervals, whole-period arrears, rental history, ownership history, supersede successor, reentrancy guard, declaration cap order, lint/CI gates.</p>
+        </div>
+        <div class="audit-card reveal">
+          <span class="badge">remediated</span>
+          <div class="an">Report 03</div>
+          <h3>Merge review</h3>
+          <span class="file">AUDIT-FOLLOWUP-2.md</span>
+          <p><strong>S1–S10</strong> — reviewed the R fixes; found 3 merge-blocking issues (history reset on reinstatement, periods straddling revocation/void, rental arrears) plus polish. All resolved with regression tests before merge.</p>
+        </div>
+        <div class="audit-card reveal">
+          <span class="badge">remediated</span>
+          <div class="an">Report 04</div>
+          <h3>Final review &amp; doc nits</h3>
+          <span class="file">AUDIT-FOLLOWUP-3.md</span>
+          <p><strong>G1 + docs</strong> — verified S1–S3 fixes, found one semantic gap (grant-level dispute gaps erased on reinstatement) and doc nits; closed with append-only grant-active intervals and whole-period vault checks.</p>
+        </div>
+      </div>
+
+      <div class="callout danger reveal" style="--c:var(--red); margin-top:18px">
+        <p><strong>Status: internally only.</strong> The code has had four internal audit/remediation passes, but has <strong>not been independently audited</strong>. Do not deploy with real money or real artists' rights before an external review. See <code>SECURITY.md</code> for reporting.</p>
+      </div>
+
+      <div class="subsection">
+        <h3>Checks enforced in CI</h3>
+        <div class="gate-grid reveal">
+          <div class="gate"><span class="gdot"></span><span><b>forge fmt --check</b>Formatting is deterministic for every contract, script and test.</span></div>
+          <div class="gate"><span class="gdot"></span><span><b>forge build --sizes -D warnings</b>Compiler warnings are errors; EIP-170 runtime sizes are printed.</span></div>
+          <div class="gate"><span class="gdot"></span><span><b>forge lint -D warnings</b>Foundry linter runs clean with warnings denied.</span></div>
+          <div class="gate"><span class="gdot"></span><span><b>forge test -vv</b>Unit, fuzz, invariants (×64 runs) and end-to-end demo — <strong>122 Foundry tests</strong> at time of writing.</span></div>
+          <div class="gate"><span class="gdot"></span><span><b>anvil deploy smoke + verify dry-run</b>Deploys the script against a local anvil node, checks the descriptor, then smoke-tests.</span></div>
+          <div class="gate"><span class="gdot"></span><span><b>cargo fmt / clippy / test -D warnings</b>Rust workspace checks with ABI-drift test against compiled <code>out/</code> — <strong>53 Rust tests</strong>.</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 12 LIMITS ============ -->
+  <section class="section" id="limits">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="snum">12 — Known limits &amp; roadmap</span>
+        <h2>What v0 deliberately does not solve</h2>
+        <p class="lede">These limits are accepted in the current design and documented in the repository. Read them before mainnet.</p>
+      </div>
+
+      <div class="grid g4">
+        <div class="card reveal"><h4>Verification is the verifier</h4><p class="small">Anyone can claim; an imposter's claim stays <code>Claimed</code> and is never licensable. There is no on-chain duplicate-content detection. Disputes/voids are role-gated curation keys.</p></div>
+        <div class="card reveal"><h4>Roles can suspend or void</h4><p class="small"><code>DISPUTER_ROLE</code> can suspend and <code>ARBITER_ROLE</code> can void any grant; <code>DEFAULT_ADMIN_ROLE</code> can regrant roles. None can move funds, alter hashes or delete history.</p></div>
+        <div class="card reveal"><h4>wasValidAt is lightweight</h4><p class="small">Verification, grant activity, ownership and rental histories are append-only intervals, but exact transfer/dispute reconstruction still requires replaying events through an indexer.</p></div>
+        <div class="card reveal"><h4>Collective pays one beneficiary</h4><p class="small">Merkle-root collective grants route 100% to a single beneficiary; splitting royalties among members is an off-chain arrangement.</p></div>
+        <div class="card reveal"><h4>Scope terms are not enforced on-chain</h4><p class="small"><code>uses</code>, <code>territory</code> and <code>sublicensing</code> live in the hashed scope JSON. Exclusive grants cannot be rented and only the holder can rent — the rest is audit and off-chain process.</p></div>
+        <div class="card reveal"><h4>Payments are final &amp; non-rescuable</h4><p class="small">No admin or reversal path. ERC-20 sent directly to the vault without <code>payLicense</code> cannot be recovered. Beneficiaries must be able to call <code>withdraw</code>/<code>withdrawTo</code>.</p></div>
+        <div class="card reveal"><h4>Model artefacts not bound on-chain</h4><p class="small">Use C2PA-style manifests attached to the model file and reference their hash in the on-chain model manifest. The chain certifies declared licenses, not the model file.</p></div>
+        <div class="card reveal"><h4>No privacy on a public chain</h4><p class="small">Deed text, rate cards, legal identities and usage data stay off-chain; only hashes and scope commitments are public. Publish only what you can reveal.</p></div>
+      </div>
+
+      <div class="subsection">
+        <h3>Roadmap — non-breaking, optional</h3>
+        <div class="card reveal">
+          <ul class="roadmap">
+            <li class="done">Security audit remediation (C1–C6, H1–H7, M1–M13, L1–L13)</li>
+            <li>Independent external audit</li>
+            <li>EIP-712 signed claims/grants so artists can claim without holding gas (relayer-paid)</li>
+            <li>Public read-only site / indexer reference implementation</li>
+            <li>Staked optimistic challenges for disputes instead of role-gated <code>dispute</code></li>
+            <li>Usage-report schema + sample auditor workpaper format</li>
+            <li>Member-chain scaffold (Besu QBFT docker-compose, 5 validators + full-node profile) + instance descriptor spec</li>
+            <li>Role-handover and role-audit scripts</li>
+            <li>Deploy to Base mainnet + verify sources</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <div class="fname">Open AI Licensing Registry</div>
+        <div>Open-source, self-deployable evidence layer for licensing creative works and voices to AI models.<br>No company · no token · no protocol fee · no upgrade keys over issued licenses. MIT License.</div>
+      </div>
+      <div>
+        <div class="mono-small" style="margin-bottom:8px; color:var(--dim)">REPORTS &amp; DOCS</div>
+        <div class="footer-links">
+          <a href="../README.md">README</a>
+          <a href="../contracts/README.md">Contracts README</a>
+          <a href="../SECURITY.md">Security policy</a>
+          <a href="../AUDIT.md">AUDIT.md</a>
+          <a href="../AUDIT-FOLLOWUP.md">AUDIT-FOLLOWUP.md</a>
+          <a href="../AUDIT-FOLLOWUP-2.md">AUDIT-FOLLOWUP-2.md</a>
+          <a href="../AUDIT-FOLLOWUP-3.md">AUDIT-FOLLOWUP-3.md</a>
+          <a href="../LICENSE">LICENSE (MIT)</a>
+        </div>
+      </div>
+    </div>
+    <div class="legend" style="margin-top:22px">
+      <span>122 Foundry tests · 53 Rust tests · 4 internal audit passes · external audit pending</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const links = Array.from(document.querySelectorAll('.nav a'));
+  const sections = Array.from(document.querySelectorAll('main section[id]'));
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const revealAll = () => document.querySelectorAll('.reveal').forEach(el => el.classList.add('in'));
+  if ('IntersectionObserver' in window) {
+    const visible = new Map();
+    const navObs = new IntersectionObserver((entries) => {
+      for (const e of entries) visible.set(e.target.id, e.isIntersecting);
+      const active = sections.find(s => visible.get(s.id) && s.id !== 'top');
+      links.forEach(a => a.classList.toggle('active', !!active && a.getAttribute('href') === '#' + active.id));
+    }, { rootMargin: '-35% 0px -55% 0px', threshold: 0 });
+    sections.forEach(s => { if (s.id !== 'top') navObs.observe(s); });
+
+    if (!reduce) {
+      const revObs = new IntersectionObserver((entries, obs) => {
+        for (const e of entries) {
+          if (e.isIntersecting) { e.target.classList.add('in'); obs.unobserve(e.target); }
+        }
+      }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
+      document.querySelectorAll('.reveal').forEach(el => revObs.observe(el));
+    } else {
+      document.querySelectorAll('.reveal').forEach(el => el.classList.add('in'));
+    }
+  } else {
+    revealAll();
+  }
+  // Safety net: content must never stay hidden even if the observer is throttled.
+  setTimeout(revealAll, 1200);
+})();
+</script>
+</body>
+</html>

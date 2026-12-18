@@ -1,0 +1,245 @@
+1
+00:00:00,750 --> 00:00:04,485
+A public registry for licensing works and voices to AI models.
+
+2
+00:00:04,635 --> 00:00:06,466
+Open source. Self-deployable.
+
+3
+00:00:06,616 --> 00:00:09,618
+No token. No protocol fee. No upgrade keys.
+
+4
+00:00:11,050 --> 00:00:12,517
+AI licensing needs proof.
+
+5
+00:00:12,667 --> 00:00:16,069
+This registry is the evidence layer: who claimed what, and when.
+
+6
+00:00:16,219 --> 00:00:18,075
+A hashed deed carries the obligation.
+
+7
+00:00:18,225 --> 00:00:20,375
+Arbitration turns evidence into title.
+
+8
+00:00:21,383 --> 00:00:22,469
+It starts with a claim.
+
+9
+00:00:22,619 --> 00:00:23,951
+A verifier attests it.
+
+10
+00:00:24,101 --> 00:00:25,560
+The artist publishes an offer.
+
+11
+00:00:25,710 --> 00:00:28,000
+A lab accepts, pays, and gets a license.
+
+12
+00:00:28,150 --> 00:00:30,759
+Publishes a manifest, and declares its licenses.
+
+13
+00:00:30,909 --> 00:00:32,357
+An auditor anchors coverage.
+
+14
+00:00:32,507 --> 00:00:34,161
+Usage settles to the beneficiary.
+
+15
+00:00:35,067 --> 00:00:36,326
+Anyone can claim a work.
+
+16
+00:00:36,476 --> 00:00:39,331
+Nothing is licensable until a verifier attests it.
+
+17
+00:00:39,481 --> 00:00:43,141
+Verification history is append-only: past answers never change.
+
+18
+00:00:43,291 --> 00:00:45,540
+A verifier can never overturn a dispute.
+
+19
+00:00:46,467 --> 00:00:49,553
+The artist publishes an offer: hashed terms, price, window.
+
+20
+00:00:49,703 --> 00:00:52,302
+A lab accepts and pays the beneficiary directly.
+
+21
+00:00:52,452 --> 00:00:56,437
+Fee-on-transfer tokens are rejected. A soulbound license is minted.
+
+22
+00:00:56,587 --> 00:00:58,976
+Exclusives can never be transferred or rented.
+
+23
+00:00:59,900 --> 00:01:02,494
+Transferable licenses move only while live.
+
+24
+00:01:02,644 --> 00:01:04,280
+Soulbound locks stay permanent.
+
+25
+00:01:04,430 --> 00:01:08,486
+Rentals are holder-only, never exclusive, with history kept for arrears.
+
+26
+00:01:08,636 --> 00:01:11,806
+Collective licenses cover many works through one Merkle root.
+
+27
+00:01:12,733 --> 00:01:14,373
+Grantors revoke or supersede.
+
+28
+00:01:14,523 --> 00:01:17,569
+A disputer suspends. An arbiter reinstates or voids.
+
+29
+00:01:17,719 --> 00:01:19,479
+A work dispute suspends its grants.
+
+30
+00:01:19,629 --> 00:01:22,714
+And gaps never become payable, even after reinstatement.
+
+31
+00:01:23,633 --> 00:01:25,667
+The chain stores commitments, not prose.
+
+32
+00:01:25,817 --> 00:01:29,006
+Deed, scope, manifest, and usage reports live off-chain,
+
+33
+00:01:29,156 --> 00:01:32,324
+hashed with a domain prefix and canonical JSON.
+
+34
+00:01:32,474 --> 00:01:35,251
+Golden vectors make it reproducible in any language.
+
+35
+00:01:36,167 --> 00:01:40,109
+The vault settles signed usage reports; payLicense checks the whole period:
+
+36
+00:01:40,259 --> 00:01:43,961
+inside the window, grant active, source verified, authorized payer.
+
+37
+00:01:44,111 --> 00:01:47,147
+It credits what arrives: one hundred percent to the beneficiary.
+
+38
+00:01:47,297 --> 00:01:49,291
+No fee. No admin. No reversal.
+
+39
+00:01:50,267 --> 00:01:53,487
+Roles verify, dispute, adjudicate, or anchor coverage.
+
+40
+00:01:53,637 --> 00:01:57,252
+No role can move funds, change hashes, delete history, or upgrade.
+
+41
+00:01:57,402 --> 00:02:02,827
+Deploy with the guided setup wizard, then inspect with the read-only CLI and
+terminal UI.
+
+42
+00:02:03,783 --> 00:02:08,477
+First, the new guided setup wizard — interactive, or non-interactive for CI.
+
+43
+00:02:08,627 --> 00:02:13,313
+It verifies the network chain ID, then shows the deployer address and gas
+balance.
+
+44
+00:02:13,463 --> 00:02:17,426
+Admin and custodian roles can be handed over, and the deployer can renounce.
+
+45
+00:02:17,576 --> 00:02:22,236
+It chooses the payment token, simulates without sending, and asks before
+broadcasting.
+
+46
+00:02:22,386 --> 00:02:25,504
+Then it verifies all four contracts and every role on-chain.
+
+47
+00:02:26,583 --> 00:02:30,810
+Now a live demo. The artist claims a work; the verifier checks and stamps
+it.
+
+48
+00:02:30,960 --> 00:02:36,590
+The artist publishes a standing offer for 750; the lab approves the token
+and buys it.
+
+49
+00:02:36,740 --> 00:02:40,668
+The lab rents the use right, while the exclusive grant refuses to be rented.
+
+50
+00:02:40,818 --> 00:02:45,625
+A transferable license moves to a new holder; a revoke ends it but keeps the
+record.
+
+51
+00:02:45,775 --> 00:02:50,787
+Read-only CLI and terminal UI inspectors show works, grants, offers and
+manifests.
+
+52
+00:02:51,817 --> 00:02:56,794
+The lab publishes a manifest, declares license #1, and the auditor anchors
+coverage.
+
+53
+00:02:56,944 --> 00:03:02,543
+Usage settles in arrears: 100 mUSDC to the artist; total withdrawn reaches
+850.
+
+54
+00:03:02,693 --> 00:03:07,121
+Governance: a disputer suspends grant #2; the arbiter reinstates it, then
+voids it.
+
+55
+00:03:07,271 --> 00:03:12,436
+Every step is append-only evidence — and 175 automated tests back the code.
+
+56
+00:03:13,517 --> 00:03:18,064
+Four internal audits fixed every finding, backed by 175 tests.
+
+57
+00:03:18,214 --> 00:03:20,514
+But the code is not yet independently audited.
+
+58
+00:03:20,664 --> 00:03:23,653
+Open source. MIT licensed. Self-deployable.
+
+59
+00:03:23,803 --> 00:03:26,168
+Provable, metered, revocable licenses.

@@ -15,3 +15,6 @@ deployments/
 # coverage
 lcov.info
 coverage/
+
+# Video build intermediates (docs/video)
+docs/video/.build/

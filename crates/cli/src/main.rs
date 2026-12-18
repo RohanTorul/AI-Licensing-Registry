@@ -22,6 +22,8 @@ use alloy_provider::ProviderBuilder;
 use anyhow::{anyhow, bail, Context, Result};
 use clap::{Parser, Subcommand};
 
+mod setup;
+
 #[derive(Parser)]
 #[command(
     name = "registry-cli",
@@ -43,6 +45,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Guided deployment wizard for a new registry instance
+    Setup(setup::SetupArgs),
     /// Inspect a work claim
     Work { chain_id: u64, id: String },
     /// Inspect a license grant
@@ -164,6 +168,7 @@ async fn run() -> Result<()> {
     let dir = cli.deployments_dir.clone();
 
     match cli.command {
+        Command::Setup(args) => setup::run(args, rpc_url).await,
         Command::Hash(cmd) => run_hash(cmd).await,
         Command::Work { chain_id, id } => show_work(rpc_url, dir, chain_id, parse_u256(&id)?).await,
         Command::Grant { chain_id, id } => {
@@ -456,6 +461,29 @@ mod tests {
         let bad = text.replace("0x0000000000000000000000000000000000000002", "0xZZ");
         let dep_bad: Deployment = serde_json::from_str(&bad).unwrap();
         assert!(dep_bad.contracts().is_err());
+    }
+
+    #[test]
+    fn cli_parses_setup_command() {
+        let cli = Cli::try_parse_from([
+            "registry-cli",
+            "setup",
+            "--non-interactive",
+            "--yes",
+            "--dry-run",
+            "--root",
+            ".",
+        ])
+        .unwrap();
+        match cli.command {
+            Command::Setup(args) => {
+                assert!(args.non_interactive);
+                assert!(args.yes);
+                assert!(args.dry_run);
+                assert_eq!(args.root, PathBuf::from("."));
+            }
+            _ => panic!("expected setup command"),
+        }
     }
 
     #[test]

@@ -51,6 +51,15 @@ Reproducible walk-through: `forge test --match-test test_EndToEndDemo -vv`.
 
 ---
 
+## Watch &amp; explore
+
+- **Complete codebase documentation:** [`docs/codebase/README.md`](docs/codebase/README.md) — architecture, contract-by-contract API reference, Rust tooling/setup/TUI internals, operations, tests, glossary and review notes (`CONCERNS.md`).
+- **Interactive infographic:** [`docs/infographic.html`](docs/infographic.html) — the complete protocol on one page.
+- **Narrated overview video with live demos (~3 min 29 s, 1080p, 19.4 MB compact):** [`docs/video/ailr-registry-overview-v2-1080p-compact.mp4`](docs/video/ailr-registry-overview-v2-1080p-compact.mp4) — 14 scenes, including a guided setup run, a live local-chain license lifecycle with `registry-cli` / `registry-tui`, and coverage, royalty and governance demos; subtitles in [`docs/video/captions-v2.srt`](docs/video/captions-v2.srt); pipeline in [`docs/video/README.md`](docs/video/README.md). Full-quality v2 master ([`docs/video/ailr-registry-overview-v2-1080p.mp4`](docs/video/ailr-registry-overview-v2-1080p.mp4), 56 MB) is kept too.
+- **Original overview video (~2 min 19 s, 1080p, 40 MB, kept):** [`docs/video/ailr-registry-overview-1080p.mp4`](docs/video/ailr-registry-overview-1080p.mp4) — the earlier cut without demo scenes.
+
+---
+
 ## Repository layout
 
 ```
@@ -76,7 +85,7 @@ script/
   verify_sources.py      forge verify-contract helper for a chain's deployment descriptor
 crates/
   encoding/              Rust crate: canonical JSON, keccak hashes, Merkle tree + golden vector tests
-  cli/                   shared read-only client library; registry-cli + registry-tui binaries
+  cli/                   shared client library + guided setup; registry-cli + registry-tui binaries
 lib/                     forge-std + openzeppelin-contracts (git submodules)
 foundry.toml             Foundry configuration (solc 0.8.26, cancun, optimizer 200)
 Cargo.toml               Rust workspace
@@ -102,6 +111,7 @@ forge test                           # full Foundry suite (unit, fuzz, invariant
 forge test --match-test test_EndToEndDemo -vv   # annotated end-to-end demo
 cargo test --workspace               # Rust encoding + CLI + TUI tests, incl. ABI-drift check (run forge build first)
 cargo build --release                # builds target/release/registry-cli and registry-tui
+./target/release/registry-cli setup  # guided interactive deployment (see below)
 ```
 
 `test/Demo.t.sol` deploys everything in an in-process EVM and walks an artist claim → verification → offer → lab purchase → model manifest → coverage attestation → metered payment.
@@ -125,6 +135,50 @@ python3 script/verify_sources.py <chainId> --dry-run   # print commands only
 ---
 
 ## Deploying it yourself
+
+### Guided setup (recommended)
+
+`registry-cli setup` is an interactive terminal wizard that configures, simulates, deploys and
+checks an instance using the existing `script/Deploy.s.sol` (no key is ever written to disk):
+
+- choose a built-in network (Base, Base Sepolia, OP Mainnet, Arbitrum One, Local Anvil) or a custom
+  EVM chain, then verify the RPC's chain ID before continuing;
+- unlock the deployer key without echo (or use `PRIVATE_KEY` from the environment), show its native
+  balance and warn before a zero/low balance run;
+- pick the admin address, optionally hand over the verifier / arbiter / disputer / auditor roles
+  and renounce bootstrap roles;
+- choose the payment token: built-in USDC on supported chains, a custom ERC-20 (checked for
+  contract code), or explicit opt-in MockUSDC on chain 31337;
+- show a full plan, run a **no-send simulation** first, then require explicit confirmation
+  (`y` on test/local chains, typing `DEPLOY` on live networks) before broadcasting;
+- read the deployment descriptor back, verify all four contracts hold code and every role is
+  assigned as configured, then optionally run `script/verify_sources.py` for explorer verification;
+- restore/remove any simulated `deployments/<chainId>.json` when a dry run or aborted run does not
+  broadcast.
+
+```bash
+cargo build --release
+./target/release/registry-cli setup
+```
+
+Non-interactive mode mirrors the deploy script's environment variables and reads the chain ID from
+the RPC. It simulates first and only broadcasts when `--yes` is passed:
+
+```bash
+PRIVATE_KEY=0x... ALLOW_MOCK_USDC=true ./target/release/registry-cli setup \
+  --non-interactive --dry-run --root . --rpc-url http://127.0.0.1:8545
+
+PRIVATE_KEY=0x... ALLOW_MOCK_USDC=true ./target/release/registry-cli setup \
+  --non-interactive --yes --root . --rpc-url http://127.0.0.1:8545
+```
+
+Setup flags: `--root <repo>` (default current dir), `--dry-run`, `--overwrite`, `--non-interactive`,
+`--yes`. Non-interactive env vars are the same as the script: `PRIVATE_KEY`, `RPC_URL`/`--rpc-url`,
+`ADMIN_ADDRESS`, `PAYMENT_TOKEN`, `ALLOW_MOCK_USDC`, `VERIFIER_ADDRESS`, `ARBITER_ADDRESS`,
+`DISPUTER_ADDRESS`, `AUDITOR_ADDRESS`, `RENOUNCE_ADMIN`, `OVERWRITE_DEPLOYMENT`. `FORGE_BIN` and
+`PYTHON_BIN` can override the tool binaries.
+
+### Manual script
 
 ```bash
 # local anvil (test only): chain 31337 requires explicit ALLOW_MOCK_USDC=true to deploy MockUSDC

@@ -11,7 +11,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::Parser;
 use ratatui::crossterm::event::{self, Event, KeyEventKind};
 use ratatui::DefaultTerminal;
@@ -52,7 +52,11 @@ pub async fn run() -> Result<()> {
 
     // Validate the deployment descriptor and RPC configuration before taking over
     // the terminal, so configuration errors print normally.
-    let deployment = load_deployment(&args.deployments_dir, chain_id)?;
+    let deployment = load_deployment(&args.deployments_dir, chain_id).with_context(|| {
+        format!(
+            "run `registry-cli setup --root <repo>` to deploy an instance and create deployments/{chain_id}.json, or pass --deployments-dir"
+        )
+    })?;
     deployment.contracts()?;
     let rpc_url = resolve_rpc(args.rpc_url.clone(), chain_id)?;
 

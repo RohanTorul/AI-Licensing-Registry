@@ -1,0 +1,356 @@
+{
+  "voice": "af_heart",
+  "lang": "en-us",
+  "speed": 1.18,
+  "fps": 30,
+  "scenes": [
+    {
+      "id": "title",
+      "chapter": "00 / OPEN AI LICENSING REGISTRY",
+      "lead": 0.75,
+      "tail": 0.95,
+      "parts": [
+        {
+          "show": "A public registry for licensing works and voices to AI models.",
+          "say": "A public registry for licensing works and voices to A I models."
+        },
+        {
+          "show": "Open source. Self-deployable.",
+          "say": "Open source. Self-deployable."
+        },
+        {
+          "show": "No token. No protocol fee. No upgrade keys.",
+          "say": "No token. No protocol fee. No upgrade keys."
+        }
+      ]
+    },
+    {
+      "id": "thesis",
+      "chapter": "01 / THE THESIS",
+      "lead": 0.45,
+      "tail": 0.55,
+      "parts": [
+        {
+          "show": "AI licensing needs proof.",
+          "say": "A I licensing needs proof."
+        },
+        {
+          "show": "This registry is the evidence layer: who claimed what, and when.",
+          "say": "This registry is the evidence layer: who claimed what, and when."
+        },
+        {
+          "show": "A hashed deed carries the obligation.",
+          "say": "A hashed deed carries the obligation."
+        },
+        {
+          "show": "Arbitration turns evidence into title.",
+          "say": "Arbitration turns evidence into title."
+        }
+      ]
+    },
+    {
+      "id": "flow",
+      "chapter": "02 / END-TO-END FLOW",
+      "lead": 0.45,
+      "tail": 0.5,
+      "parts": [
+        {
+          "show": "It starts with a claim.",
+          "say": "It starts with a claim."
+        },
+        {
+          "show": "A verifier attests it.",
+          "say": "A verifier attests it."
+        },
+        {
+          "show": "The artist publishes an offer.",
+          "say": "The artist publishes an offer."
+        },
+        {
+          "show": "A lab accepts, pays, and gets a license.",
+          "say": "A lab accepts, pays, and gets a license."
+        },
+        {
+          "show": "Publishes a manifest, and declares its licenses.",
+          "say": "Publishes a manifest, and declares its licenses."
+        },
+        {
+          "show": "An auditor anchors coverage.",
+          "say": "An auditor anchors coverage."
+        },
+        {
+          "show": "Usage settles to the beneficiary.",
+          "say": "Usage settles to the beneficiary."
+        }
+      ]
+    },
+    {
+      "id": "claim",
+      "chapter": "03 / CLAIM & VERIFY",
+      "lead": 0.4,
+      "tail": 0.5,
+      "parts": [
+        {
+          "show": "Anyone can claim a work.",
+          "say": "Anyone can claim a work."
+        },
+        {
+          "show": "Nothing is licensable until a verifier attests it.",
+          "say": "Nothing is licensable until a verifier attests it."
+        },
+        {
+          "show": "Verification history is append-only: past answers never change.",
+          "say": "Verification history is append-only: past answers never change."
+        },
+        {
+          "show": "A verifier can never overturn a dispute.",
+          "say": "A verifier can never overturn a dispute."
+        }
+      ]
+    },
+    {
+      "id": "offer",
+      "chapter": "04 / OFFERS & LICENSE TOKENS",
+      "lead": 0.4,
+      "tail": 0.5,
+      "parts": [
+        {
+          "show": "The artist publishes an offer: hashed terms, price, window.",
+          "say": "The artist publishes an offer: hashed terms, price, window."
+        },
+        {
+          "show": "A lab accepts and pays the beneficiary directly.",
+          "say": "A lab accepts and pays the beneficiary directly."
+        },
+        {
+          "show": "Fee-on-transfer tokens are rejected. A soulbound license is minted.",
+          "say": "Fee on transfer tokens are rejected. A soulbound license is minted."
+        },
+        {
+          "show": "Exclusives can never be transferred or rented.",
+          "say": "Exclusives can never be transferred or rented."
+        }
+      ]
+    },
+    {
+      "id": "rights",
+      "chapter": "05 / RIGHTS ARE TOKEN BEHAVIOUR",
+      "lead": 0.4,
+      "tail": 0.5,
+      "parts": [
+        {
+          "show": "Transferable licenses move only while live.",
+          "say": "Transferable licenses move only while live."
+        },
+        {
+          "show": "Soulbound locks stay permanent.",
+          "say": "Soulbound locks stay permanent."
+        },
+        {
+          "show": "Rentals are holder-only, never exclusive, with history kept for arrears.",
+          "say": "Rentals are holder only, never exclusive, with history kept for arrears."
+        },
+        {
+          "show": "Collective licenses cover many works through one Merkle root.",
+          "say": "Collective licenses cover many works through one Merkle root."
+        }
+      ]
+    },
+    {
+      "id": "lifecycle",
+      "chapter": "06 / LIFECYCLE & DISPUTES",
+      "lead": 0.4,
+      "tail": 0.5,
+      "parts": [
+        {
+          "show": "Grantors revoke or supersede.",
+          "say": "Grantors revoke or supersede."
+        },
+        {
+          "show": "A disputer suspends. An arbiter reinstates or voids.",
+          "say": "A disputer suspends. An arbiter reinstates or voids."
+        },
+        {
+          "show": "A work dispute suspends its grants.",
+          "say": "A work dispute suspends its grants."
+        },
+        {
+          "show": "And gaps never become payable, even after reinstatement.",
+          "say": "And gaps never become payable, even after reinstatement."
+        }
+      ]
+    },
+    {
+      "id": "hashing",
+      "chapter": "07 / COMMITMENTS, NOT PROSE",
+      "lead": 0.4,
+      "tail": 0.5,
+      "parts": [
+        {
+          "show": "The chain stores commitments, not prose.",
+          "say": "The chain stores commitments, not prose."
+        },
+        {
+          "show": "Deed, scope, manifest, and usage reports live off-chain,",
+          "say": "Deed, scope, manifest, and usage reports live off chain,"
+        },
+        {
+          "show": "hashed with a domain prefix and canonical JSON.",
+          "say": "hashed with a domain prefix and canonical J S O N."
+        },
+        {
+          "show": "Golden vectors make it reproducible in any language.",
+          "say": "Golden vectors make it reproducible in any language."
+        }
+      ]
+    },
+    {
+      "id": "metering",
+      "chapter": "08 / METERING & SETTLEMENT",
+      "lead": 0.4,
+      "tail": 0.55,
+      "parts": [
+        {
+          "show": "The vault settles signed usage reports; payLicense checks the whole period:",
+          "say": "The vault settles signed usage reports. Pay license checks the whole period:"
+        },
+        {
+          "show": "inside the window, grant active, source verified, authorized payer.",
+          "say": "inside the window, grant active, source verified, authorized payer."
+        },
+        {
+          "show": "It credits what arrives: one hundred percent to the beneficiary.",
+          "say": "It credits what arrives: one hundred percent to the beneficiary."
+        },
+        {
+          "show": "No fee. No admin. No reversal.",
+          "say": "No fee. No admin. No reversal."
+        }
+      ]
+    },
+    {
+      "id": "trust",
+      "chapter": "09 / TRUST & TOOLING",
+      "lead": 0.4,
+      "tail": 0.5,
+      "parts": [
+        {
+          "show": "Roles verify, dispute, adjudicate, or anchor coverage.",
+          "say": "Roles verify, dispute, adjudicate, or anchor coverage."
+        },
+        {
+          "show": "No role can move funds, change hashes, delete history, or upgrade.",
+          "say": "No role can move funds, change hashes, delete history, or upgrade."
+        },
+        {
+          "show": "Deploy with the guided setup wizard, then inspect with the read-only CLI and terminal UI.",
+          "say": "Deploy with the guided setup wizard, then inspect with the read only C L I and terminal U I."
+        }
+      ]
+    },
+    {
+      "id": "demo_setup",
+      "chapter": "DEMO 01 / GUIDED SETUP",
+      "lead": 0.45,
+      "tail": 0.6,
+      "parts": [
+        {
+          "show": "First, the new guided setup wizard — interactive, or non-interactive for CI.",
+          "say": "First, the new guided setup wizard. Interactive, or non interactive for C I."
+        },
+        {
+          "show": "It verifies the network chain ID, then shows the deployer address and gas balance.",
+          "say": "It verifies the network chain I D, then shows the deployer address and gas balance."
+        },
+        {
+          "show": "Admin and custodian roles can be handed over, and the deployer can renounce.",
+          "say": "Admin and custodian roles can be handed over, and the deployer can renounce."
+        },
+        {
+          "show": "It chooses the payment token, simulates without sending, and asks before broadcasting.",
+          "say": "It chooses the payment token, simulates without sending, and asks before broadcasting."
+        },
+        {
+          "show": "Then it verifies all four contracts and every role on-chain.",
+          "say": "Then it verifies all four contracts and every role on chain."
+        }
+      ]
+    },
+    {
+      "id": "demo_lifecycle",
+      "chapter": "DEMO 02 / LICENSE LIFECYCLE",
+      "lead": 0.45,
+      "tail": 0.55,
+      "parts": [
+        {
+          "show": "Now a live demo. The artist claims a work; the verifier checks and stamps it.",
+          "say": "Now a live demo. The artist claims a work. The verifier checks and stamps it."
+        },
+        {
+          "show": "The artist publishes a standing offer for 750; the lab approves the token and buys it.",
+          "say": "The artist publishes a standing offer for seven hundred fifty. The lab approves the token, and buys it."
+        },
+        {
+          "show": "The lab rents the use right, while the exclusive grant refuses to be rented.",
+          "say": "The lab rents the use right, while the exclusive grant refuses to be rented."
+        },
+        {
+          "show": "A transferable license moves to a new holder; a revoke ends it but keeps the record.",
+          "say": "A transferable license moves to a new holder. A revoke ends it, but keeps the record."
+        },
+        {
+          "show": "Read-only CLI and terminal UI inspectors show works, grants, offers and manifests.",
+          "say": "Read only C L I and terminal U I inspectors show works, grants, offers, and manifests."
+        }
+      ]
+    },
+    {
+      "id": "demo_governance",
+      "chapter": "DEMO 03 / COVERAGE, ROYALTIES & GOVERNANCE",
+      "lead": 0.45,
+      "tail": 0.6,
+      "parts": [
+        {
+          "show": "The lab publishes a manifest, declares license #1, and the auditor anchors coverage.",
+          "say": "The lab publishes a model manifest, declares license one, and the auditor anchors coverage."
+        },
+        {
+          "show": "Usage settles in arrears: 100 mUSDC to the artist; total withdrawn reaches 850.",
+          "say": "Usage settles in arrears: one hundred to the artist. Total withdrawn reaches eight hundred fifty."
+        },
+        {
+          "show": "Governance: a disputer suspends grant #2; the arbiter reinstates it, then voids it.",
+          "say": "Governance: a disputer suspends grant two. The arbiter reinstates it, then voids it."
+        },
+        {
+          "show": "Every step is append-only evidence — and 175 automated tests back the code.",
+          "say": "Every step is append only evidence, and one hundred seventy five automated tests back the code."
+        }
+      ]
+    },
+    {
+      "id": "audit",
+      "chapter": "10 / AUDIT TRAIL & CLOSE",
+      "lead": 0.45,
+      "tail": 2.4,
+      "parts": [
+        {
+          "show": "Four internal audits fixed every finding, backed by 175 tests.",
+          "say": "Four internal audits fixed every finding, backed by one hundred seventy five tests."
+        },
+        {
+          "show": "But the code is not yet independently audited.",
+          "say": "But the code is not yet independently audited."
+        },
+        {
+          "show": "Open source. MIT licensed. Self-deployable.",
+          "say": "Open source. M I T licensed. Self deployable."
+        },
+        {
+          "show": "Provable, metered, revocable licenses.",
+          "say": "Provable, metered, revocable licenses."
+        }
+      ]
+    }
+  ]
+}
