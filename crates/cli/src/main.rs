@@ -62,8 +62,8 @@ enum Command {
 
 #[derive(Subcommand)]
 enum HashCommand {
-    /// keccak256 of the exact deed text (UTF-8). Prefer --file: text passed as an
-    /// argument is visible in shell history and process listings.
+    /// Domain-separated keccak256: keccak256("ailr:v1:deed:" || UTF-8 deed text).
+    /// Prefer --file: text passed as an argument is visible in shell history.
     Deed {
         /// deed text passed directly (visible in shell history)
         text: Option<String>,
@@ -71,11 +71,11 @@ enum HashCommand {
         #[arg(long)]
         file: Option<PathBuf>,
     },
-    /// keccak256 of the canonical JSON of a scope file
+    /// keccak256("ailr:v1:scope:" || canonical JSON) of a scope file
     Scope { file: PathBuf },
-    /// keccak256 of the canonical JSON of a manifest file
+    /// keccak256("ailr:v1:manifest:" || canonical JSON) of a manifest file
     Manifest { file: PathBuf },
-    /// keccak256 of the canonical JSON of a usage-report file
+    /// keccak256("ailr:v1:report:" || canonical JSON) of a usage-report file
     Report { file: PathBuf },
     /// Build a Merkle tree over work ids and print root + proofs as JSON
     Merkle { work_ids: Vec<String> },
@@ -216,31 +216,25 @@ async fn show_grant(rpc_url: Option<String>, dir: PathBuf, chain_id: u64, id: U2
     let provider = ProviderBuilder::new().connect_http(resolve_rpc(rpc_url, chain_id)?.parse()?);
     check_endpoint(&provider, chain_id, &[("licenseRegistry", c.license)]).await?;
     let license = ILicenseRegistry::new(c.license, &provider);
-    let g = license
-        .grantOf(id)
-        .call()
-        .await
-        .with_context(|| format!("grantOf({id}) failed"))?;
-
-    if g.status == 0 {
-        bail!("grant #{id} does not exist");
-    }
-
     let exists = license
         .exists(id)
         .call()
         .await
         .with_context(|| format!("exists({id}) failed"))?;
-    let holder = if exists {
-        license
-            .ownerOf(id)
-            .call()
-            .await
-            .with_context(|| format!("ownerOf({id}) failed"))?
-            .to_string()
-    } else {
-        "(none)".to_string()
-    };
+    if !exists {
+        bail!("grant #{id} does not exist");
+    }
+    let g = license
+        .grantOf(id)
+        .call()
+        .await
+        .with_context(|| format!("grantOf({id}) failed"))?;
+    let holder = license
+        .ownerOf(id)
+        .call()
+        .await
+        .with_context(|| format!("ownerOf({id}) failed"))?
+        .to_string();
     let active = license
         .isActive(id)
         .call()
@@ -359,6 +353,12 @@ async fn show_manifest(
             m.coverageUid.to_string()
         },
     );
+    let coverage_valid = model
+        .isCoverageValid(id)
+        .call()
+        .await
+        .with_context(|| format!("isCoverageValid({id}) failed"))?;
+    line("coverageValid", coverage_valid);
 
     let tokens = model
         .linkedLicenses(id)

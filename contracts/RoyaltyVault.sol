@@ -90,11 +90,15 @@ contract RoyaltyVault is ReentrancyGuard {
         if (periodEnd <= periodStart) revert InvalidPeriod();
         if (Time.nowTs() < periodEnd) revert FuturePeriod();
 
+        // `grantOf` now reverts for unknown ids; check existence first so callers get
+        // the vault's stable UnknownLicense error for both malformed and unknown ids.
+        if (!licenseRegistry.exists(licenseTokenId)) revert UnknownLicense(licenseTokenId);
         Types.Grant memory g = licenseRegistry.grantOf(licenseTokenId);
         if (g.status == Types.GrantStatus.None) revert UnknownLicense(licenseTokenId);
         // Voided grants are treated as never valid. Other terminated/expired grants may
         // still settle usage accrued inside their validity window (arrears invoicing).
         if (g.status == Types.GrantStatus.Voided) revert LicenseNotActive(licenseTokenId);
+        // License window is half-open [validFrom, validTo): periodEnd may equal validTo.
         if (periodStart < g.validFrom || (g.validTo != 0 && periodEnd > g.validTo)) {
             revert PeriodOutsideGrant(licenseTokenId);
         }

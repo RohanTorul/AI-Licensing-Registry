@@ -140,7 +140,10 @@ Preview a single frame at time `t` (seconds): open the storyboard in a browser a
 
 - `.build/` is gitignored — it holds cached TTS wavs, preview frames and intermediate audio/video.
 - Facts in the script/visuals mirror the repository at generation time (including the current
-  limits: internally audited only, external audit pending; 122 Foundry + 53 Rust = 175 tests).
+  limits: internally audited only, external audit pending; 122 Foundry + 53 Rust = 175 tests and
+  four internal audit passes in the video snapshot). Later `AUDIT-FOLLOWUP-4.md`, the resulting
+  fixes and updated test counts (131 Foundry + 55 Rust = 186) are documented in `README.md`,
+  `SECURITY.md` and `docs/codebase/`; the rendered videos were intentionally kept unchanged.
 - Third-party assets: fonts (SIL OFL from the Google Fonts repository) and the Kokoro-82M
   voice model (see the kokoro-onnx release for its upstream license). Everything else — design,
   animation, soundtrack, narration script — is original to this repository (MIT).

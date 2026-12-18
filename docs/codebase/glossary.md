@@ -157,9 +157,9 @@ topic; many have "In AILR" notes pointing to where they matter.
 > `approve`, `transfer`, `transferFrom`, `decimals`, etc. USDC is an existing
 > fiat-backed ERC-20 stablecoin used by AILR for real deployments (built-in
 > addresses on chains 10/8453/42161/84532). `MockUSDC` in `contracts/mocks/` is a
-> test-only ERC-20 with unrestricted public `mint`, deployed only on local chain
-> 31337 with explicit `ALLOW_MOCK_USDC=true`; it has no real value and anyone can
-> mint it.
+> test-only 6-decimal ERC-20 (matching USDC decimals) with unrestricted public
+> `mint`, deployed only on local chain 31337 with explicit `ALLOW_MOCK_USDC=true`;
+> it has no real value and anyone can mint it.
 
 > **Explanation — approval / allowance / `transferFrom`**
 > A token owner calls `approve(spender, amount)` to let another address pull up to
@@ -229,10 +229,12 @@ topic; many have "In AILR" notes pointing to where they matter.
 
 > **Explanation — transferable license**
 > A grant with `transferable == true` can be moved via ERC-721 `transferFrom` /
-> `safeTransferFrom` while it is fully live (`Active` status, inside `validFrom..`
-> `validTo`, source verified). Original grantor/beneficiary/deed/scope fields stay
-> unchanged; holder changes, ownership intervals are recorded, active rental is
-> cleared. Exclusive grants must be non-transferable (`ExclusiveMustBeNonTransferable`).
+> `safeTransferFrom` while it is fully live (`Active` status, inside
+> `[validFrom, validTo)`, source verified). Original grantor/beneficiary/deed/scope
+> fields stay unchanged; holder changes, ownership intervals are recorded, active
+> rental is cleared. Exclusive grants must be non-transferable
+> (`ExclusiveMustBeNonTransferable`). An ERC-721 self-transfer (`from == to`) is a
+> no-op for AILR history/renter state.
 
 ---
 
@@ -298,9 +300,11 @@ topic; many have "In AILR" notes pointing to where they matter.
 > **Explanation — offer / standing offer**
 > A pre-published license offer (`Offer` struct) created by a verified claimant or
 > root owner with fixed terms and optional price/token/expiry. Anyone can accept
-> while `Open` and not past `offerExpiresAt` by paying the price (if non-zero) and
-> receiving a license token. Grantor can cancel while Open. Offers do not
-> auto-cancel at expiry; acceptance checks timestamp.
+> while `Open` and `now < offerExpiresAt` (exclusive expiry; 0 = never) by paying
+> the price (if non-zero) and receiving a license token. Grantor can cancel while
+> Open. Offers do not auto-cancel at expiry; `acceptOffer` rejects at/after
+> `offerExpiresAt`. The offer's ERC-20 token is chosen by the grantor and should be
+> verified as trusted by the acceptor.
 
 > **Explanation — deed / deedHash**
 > The full legal license text lives off-chain; `deedHash` is a 32-byte commitment
@@ -342,7 +346,9 @@ topic; many have "In AILR" notes pointing to where they matter.
 > authorized to the operator. `isCoverageValid` dynamically rechecks active +
 > coverageUid + non-empty + all declarations live. It does not verify the
 > attestation's content/signature; it's a live consistency signal. Operators must
-> re-declare after `update`; adding/removing declarations clears coverage.
+> re-declare after `update`; adding/removing declarations clears coverage;
+> `deactivate` clears coverage and declarations; an empty `declareLicenses([])`
+> is a no-op and `clearCoverage` is a no-op when already zero.
 
 > **Explanation — advisory vs administrative roles (role table)**
 > AILR roles gate curation, not funds/upgrades: `VERIFIER_ROLE` verifies/disputes
@@ -374,7 +380,11 @@ topic; many have "In AILR" notes pointing to where they matter.
 >   `wasValidAt` and rejected by `RoyaltyVault`.
 > - **reinstate**: arbiter `adjudicate(false)` on Disputed returns Active, clears
 >   `revokedAt`, appends a new active interval; exclusive conflict check applies.
-> All keep events/tokens/intervals (append-only status).
+> All keep events/tokens/intervals (append-only status). Historical helpers
+> (`wasValidAt`, `wasActiveThroughout`, `wasLicensedAt`, `wasLicensedThroughout`)
+> enforce grant status/window (and source verification where applicable), use
+> binary search over sorted intervals (O(log n) lookups), and treat `validFrom`
+> as inclusive and `validTo` as exclusive.
 
 > **Explanation — period / arrears settlement**
 > Usage is settled after the usage period ends ("in arrears"): `payLicense`
@@ -387,10 +397,11 @@ topic; many have "In AILR" notes pointing to where they matter.
 
 > **Explanation — epoch / timestamp sentinel 0**
 > AILR stores Unix timestamps as `uint64` with `0` as "unset/never/perpetual"
-> depending on field: `validTo = 0` perpetual; `offerExpiresAt = 0` never expires;
-> `revokedAt/terminatedAt/verifiedAt = 0` never/not yet; `TimeInterval.end = 0`
-> open-ended. `fmt_ts` in TUI renders 0 as `(none)`, with custom strings for
-> validTo/flags. Don't treat 0 as 1970-01-01.
+> depending on field: `validTo = 0` perpetual (otherwise exclusive end: active
+> while `now < validTo`); `offerExpiresAt = 0` never expires (otherwise exclusive:
+> acceptable while `now < offerExpiresAt`); `revokedAt/terminatedAt/verifiedAt = 0`
+> never/not yet; `TimeInterval.end = 0` open-ended. `fmt_ts` in TUI renders 0 as
+> `(none)`, with custom strings for validTo/flags. Don't treat 0 as 1970-01-01.
 
 > **Explanation — deployment descriptor**
 > `deployments/<chainId>.json` written by the deploy script/setup: `chainId`,
@@ -525,10 +536,10 @@ topic; many have "In AILR" notes pointing to where they matter.
 
 > **Explanation — audit / internal vs independent audit**
 > An audit is a structured security review of code/design for vulnerabilities and
-> specification mismatches. AILR had four internal audit/remediation rounds
-> (documented finding IDs in `AUDIT*.md`), but **no independent third-party
-> audit**. Internal review is not a substitute; do not deploy with real money or
-> rights before independent audit.
+> specification mismatches. AILR has had five internal audit reports (initial
+> audit + follow-ups 1–4, documented in `AUDIT*.md`), but **no independent
+> third-party audit**. Internal review is not a substitute; do not deploy with
+> real money or rights before independent audit.
 
 > **Explanation — threat model / trust assumption**
 > The set of actors and capabilities you assume are honest/compromised. In AILR,

@@ -18,7 +18,7 @@ use ratatui::DefaultTerminal;
 use tokio::sync::mpsc;
 
 use crate::{load_deployment, resolve_rpc};
-use model::App;
+use model::{App, Connection};
 use worker::{Request, Response, WorkerConfig};
 
 mod model;
@@ -80,7 +80,10 @@ async fn event_loop(
     req_tx: mpsc::Sender<Request>,
     mut resp_rx: mpsc::Receiver<Response>,
 ) -> Result<()> {
-    let _ = req_tx.send(Request::Connect).await;
+    if req_tx.send(Request::Connect).await.is_err() {
+        app.connection = Connection::Failed("worker stopped".to_string());
+        app.status = "Worker stopped unexpectedly".to_string();
+    }
     loop {
         while let Ok(response) = resp_rx.try_recv() {
             app.on_response(response);
@@ -90,6 +93,8 @@ async fn event_loop(
         app.ensure_selected_loaded(&mut requests);
         for request in requests {
             if req_tx.send(request).await.is_err() {
+                app.connection = Connection::Failed("worker stopped".to_string());
+                app.status = "Worker stopped unexpectedly".to_string();
                 break;
             }
         }
@@ -106,6 +111,8 @@ async fn event_loop(
                     app.ensure_selected_loaded(&mut requests);
                     for request in requests {
                         if req_tx.send(request).await.is_err() {
+                            app.connection = Connection::Failed("worker stopped".to_string());
+                            app.status = "Worker stopped unexpectedly".to_string();
                             break;
                         }
                     }

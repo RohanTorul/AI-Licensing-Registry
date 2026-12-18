@@ -97,7 +97,7 @@ or admin key that can change issued licenses or move the money.
 - **Deterministic hashing kit** — canonical JSON, domain-separated fingerprints, duplicate-safe sorted Merkle tree, proof verification, golden-vector tests, ABI-drift test between Rust mirrors and Solidity artifacts.
 - **Read-only tooling** — Rust CLI for inspection/hashing and a TUI dashboard (Works, Grants, Offers, Manifests) with lazy loading, error surfacing and chain/code checks.
 - **Guided setup wizard** — `registry-cli setup` walks through network choice (verifying the RPC chain ID), deployer balance, admin/role handover and renounce choices, payment token selection (built-in USDC, custom token or local MockUSDC), a no-send simulation, explicit confirmation (typing `DEPLOY` on live networks), broadcast, then verifies contract code and every role on-chain and optionally runs source verification. A non-interactive mode mirrors `Deploy.s.sol` env vars for automation/CI.
-- **Continuous quality gates** — 122 Foundry tests + 53 Rust tests, format/lint warnings-as-errors, size checks, fuzz + invariants, deploy smoke test; four internal audit/remediation reports in the repo.
+- **Continuous quality gates** — 131 Foundry tests + 55 Rust tests (186 total), format/lint warnings-as-errors, size checks, fuzz + invariants, deploy smoke test; five internal audit/remediation reports in the repo (initial + follow-ups 1–4), with residual observations in `docs/codebase/CONCERNS.md`.
 - **Stakeholder communication** — interactive infographic and two narrated overview videos — the original 2:19 cut and the 3:29 v2 cut with live guided-setup, license-lifecycle, royalty and governance demos — with source and reproducible build pipeline.
 
 ### G. What is deliberately not built

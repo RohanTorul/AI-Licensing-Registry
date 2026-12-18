@@ -107,6 +107,13 @@ contract ModelRegistry is AccessControl {
         if (msg.sender != m.operator) revert NotOperator(manifestId, msg.sender);
         if (!m.active) revert ManifestInactive(manifestId);
         m.active = false;
+        // Deactivation is terminal: clear stale coverage and declarations so raw
+        // getters cannot expose stale coverage alongside inactive=true.
+        if (m.coverageUid != bytes32(0)) {
+            m.coverageUid = bytes32(0);
+            emit CoverageCleared(manifestId);
+        }
+        _clearLicenses(manifestId);
         emit ManifestDeactivated(manifestId);
     }
 
@@ -117,6 +124,9 @@ contract ModelRegistry is AccessControl {
         Manifest storage m = _manifest(manifestId);
         if (msg.sender != m.operator) revert NotOperator(manifestId, msg.sender);
         if (!m.active) revert ManifestInactive(manifestId);
+        // An empty declaration call does not change the declared set, so it must not
+        // silently clear existing coverage.
+        if (licenseTokenIds.length == 0) return;
 
         for (uint256 i = 0; i < licenseTokenIds.length; ++i) {
             uint256 tokenId = licenseTokenIds[i];
@@ -206,6 +216,7 @@ contract ModelRegistry is AccessControl {
     /// @notice Revoke coverage (mapped to revoking the off-chain attestation too).
     function clearCoverage(uint256 manifestId) external onlyRole(AUDITOR_ROLE) {
         Manifest storage m = _manifest(manifestId);
+        if (m.coverageUid == bytes32(0)) return;
         m.coverageUid = bytes32(0);
         emit CoverageCleared(manifestId);
     }

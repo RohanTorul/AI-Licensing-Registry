@@ -2,12 +2,13 @@
 
 AILR has two automated test suites:
 
-- **Foundry/Solidity:** 122 test cases reported by `forge test --summary` across
-  **10 test contracts** (suite file `test/Base.t.sol` is an abstract helper, not a
-  test contract).
-- **Rust:** 53 unit tests across `ailr-encoding` (16), the `ailr-cli` library
-  (20: TUI model + TUI rendering), and the `registry-cli` binary/setup module
-  (17).
+- **Foundry/Solidity:** 131 test cases reported by `forge test --summary` across
+  **11 test contracts** (suite file `test/Base.t.sol` is an abstract helper, not a
+  test contract). The 9 tests in `test/AuditFollowup4.t.sol` are regressions for
+  audit follow-up 4.
+- **Rust:** 55 unit tests across `ailr-encoding` (16), the `ailr-cli` library
+  (21: TUI model 13 + TUI rendering 7 + async worker 1), and the `registry-cli`
+  binary/setup module (18: CLI/ABI 6 + setup 12).
 
 All checks pass at the time these docs were generated. See
 [`CONCERNS.md`](./CONCERNS.md) for gaps not covered by automated tests and
@@ -74,6 +75,7 @@ own handler setup).
 | Test contract | File | Passed | Focus |
 |---|---|---:|---|
 | `AcceptOfferTokenSafetyTest` | `AcceptOfferTokenSafety.t.sol` | 2 | Malicious ERC-20 reentrancy during `acceptOffer`; fee-on-transfer rejection |
+| `AuditFollowup4Test` | `AuditFollowup4.t.sol` | 9 | Regression tests for audit follow-up 4 (F-01..F-04, F-06, F-08, C-03/C-04/C-14/C-21) |
 | `ConstructorGuardsTest` | `ConstructorGuards.t.sol` | 4 | Zero-address constructor args on all four contracts |
 | `DemoTest` | `Demo.t.sol` | 1 | Full end-to-end walkthrough with printed trace |
 | `ExclusiveReentrancyTest` | `ExclusiveReentrancy.t.sol` | 1 | Mint callback reentrancy cannot create second exclusive |
@@ -83,7 +85,7 @@ own handler setup).
 | `ModelRegistryTest` | `ModelRegistry.t.sol` | 14 | Manifests, declarations, coverage, unlink, caps, dynamic validity |
 | `RoyaltyVaultTest` | `RoyaltyVault.t.sol` | 24 | Payment validation, historical authorization/arrears, withdrawals, fee-on-transfer |
 | `WorkRegistryTest` | `WorkRegistry.t.sol` | 15 | Claims, verification, disputes, roots, metadata, reentrancy, events |
-| **Total** | | **122** | |
+| **Total** | | **131** | |
 
 ### 1.3 All Foundry test functions
 
@@ -95,6 +97,31 @@ own handler setup).
 - `test_feeOnTransferTokenIsRejected` — 10% fee token; `acceptOffer` reverts
   `PriceTransferMismatch(1000, 900)`, offer stays Open, no grant, balances
   unchanged (atomic revert).
+
+#### `AuditFollowup4.t.sol` (9)
+
+- `testF01_isAuthorizedUserRejectsZeroAddress` — active grant/zero address false,
+  with and without renter; after rental expiry stays false.
+- `testF02_validToIsExclusiveAndSettleable` — `isActive`/`wasValidAt` false at
+  `validTo`; settlement period `[start, validTo)` succeeds in arrears; period
+  ending after `validTo` reverts `PeriodOutsideGrant`.
+- `testF03_selfTransferIsNoOp` — `transferFrom(owner, owner, id)` emits only the
+  standard `Transfer`, preserves renter, does not split owner history.
+- `testF04_offerExpiryBoundaryIsExclusive` — `acceptOffer` reverts `OfferExpired`
+  at `now == offerExpiresAt`, accepts at expiry-1.
+- `testC03_deactivateClearsStaleCoverageAndDeclarations` — empty
+  `declareLicenses([])` preserves coverage; `deactivate` emits
+  `CoverageCleared`, `LicensesCleared`, `ManifestDeactivated` and clears stored
+  coverage/declarations; repeated `clearCoverage` on zero is eventless.
+- `testC04_historicalHelpersEnforceWindowAndStatus` — future-dated/expired
+  windows rejected by `wasActiveThroughout`/`wasLicensedThroughout`; revoked grant
+  pre-revocation true / post-revocation false for `wasValidAt`/`wasLicensedAt`.
+- `testF06_historyQueriesWithManyIntervals` — 12 dispute/reinstate cycles;
+  binary-search history lookups return correct periods; post-reinstatement
+  settlement succeeds.
+- `testF08_grantOfRevertsForUnknownIds` — `grantOf(0)`/`grantOf(999)` revert
+  `UnknownGrant`; existing id works.
+- `testC21_mockUsdcHasSixDecimals` — `MockUSDC.decimals() == 6`.
 
 #### `ConstructorGuards.t.sol` (4)
 
@@ -281,7 +308,7 @@ Merkle coverage, fuzz:
 
 ---
 
-## 2. Rust tests (53)
+## 2. Rust tests (55)
 
 Run:
 
@@ -319,7 +346,7 @@ All in `crates/encoding/src/lib.rs::tests`:
 Golden values (`G_DEED`, `G_SCOPE`, `G_MANIFEST`, `G_REPORT`, leaves/roots/proofs)
 pin parity with previous implementations and Solidity leaf/root conventions.
 
-### 2.2 `ailr-cli` library (`lib.rs` + `tui/`) (20)
+### 2.2 `ailr-cli` library (`lib.rs` + `tui/`) (21)
 
 **TUI state model (`tui/model.rs`, 13):**
 
@@ -350,7 +377,14 @@ pin parity with previous implementations and Solidity leaf/root conventions.
 Uses `ratatui::backend::TestBackend` and asserts buffer contents/characters for
 rendered frames.
 
-### 2.3 `registry-cli` binary + setup (`main.rs`, `setup.rs`) (17)
+**Async worker (`tui/worker.rs`, 1):**
+
+- `worker_stays_alive_after_config_error_and_retries` — a missing descriptor /
+  invalid RPC URL yields `ConnectionFailed`, the worker stays alive, a second
+  `Connect` is answered, and a subsequent `Fetch` returns an item error instead of
+  hanging or killing the channel.
+
+### 2.3 `registry-cli` binary + setup (`main.rs`, `setup.rs`) (18)
 
 **CLI/ABI (`main.rs`, 6):**
 
@@ -362,56 +396,64 @@ rendered frames.
 - `sol_structs_match_compiled_artifacts` — ABI drift check against `out/*.json`
   (skippable only if `SKIP_ABI_DRIFT_CHECK` set and `out/` missing; panics otherwise)
 
-**Setup wizard (`setup.rs`, 11):**
+**Setup wizard (`setup.rs`, 12):**
 
 - `parses_private_key_and_derives_address`
 - `rejects_bad_private_keys`
 - `parses_addresses_and_rejects_zero`
 - `formats_native_balance`
-- `known_tokens_match_deploy_script_defaults`
+- `known_tokens_match_deploy_script_defaults` (now cross-checks addresses in
+  `script/Deploy.s.sol`)
 - `network_helpers_cover_known_and_custom_chains`
 - `plan_env_sets_mock_and_removes_inherited_vars`
 - `plan_env_encodes_token_handover_and_renounce`
 - `descriptor_backup_restores_absent_and_existing_files`
 - `display_path_strips_windows_verbatim_prefix_only`
 - `role_hash_matches_access_control_names`
+- `env_bool_is_case_insensitive_for_true_and_one` (tests `parse_bool_value`)
 
 ---
 
-## 3. What is not covered / gaps
+## 3. What is not covered / remaining gaps
 
-Documented here for maintainers; not changed.
+Documented here for maintainers; these remain after the follow-up 4 fixes:
 
-1. **No automated live-RPC tests for CLI/TUI.** `worker.rs` network fetching,
+1. **No automated live-RPC tests for CLI/TUI success paths.** `worker.rs` now has
+   a config-error/retry test, but successful `fetch_*` against a mock provider,
    `registry-cli work/grant/offer/manifest` end-to-end output, endpoint failure
-   handling and chain-ID mismatch paths are exercised manually, not in cargo tests
-   or CI. The worker has no unit tests with a mock provider.
+   and chain-ID mismatch paths are exercised manually, not in cargo tests or CI.
 2. **Guided setup wizard has unit tests for helpers only.** Prompt loops, hidden
    input, provider interactions (`probe_network`, `prompt_payment_token`),
    `post_deploy` code/role validation and `run_forge` invocation/backup behavior
    are not automatically tested against Anvil in the workspace tests or CI
-   (history says they were run manually against Anvil). CI only smoke-tests
+   (history says they were run manually against Anvil). The `hasRole` RPC-error
+   failure path is code-reviewed but not mock-tested. CI only smoke-tests
    `Deploy.s.sol` directly with `ALLOW_MOCK_USDC`.
-3. **`verify_sources.py` is only smoke-tested via `--dry-run` count of commands.**
-   No test exercises actual `forge verify-contract` invocation or secret-safe
-   logging; no Python unit tests.
-4. **ModelRegistry stale coverage on deactivate is not asserted.** Tests cover
-   inactive manifest rejects mutators and dynamic views false, but not whether
-   `coverageUid`/declarations remain in raw storage or that
-   `CoverageCleared` is not emitted on deactivate.
-5. **`LicenseRegistry.wasActiveThroughout` future-dated/expired window behavior
-   is not directly tested.** Tests focus on `wasValidAt` and vault guards; the
-   interval-view-only semantics are not pinned by a dedicated test.
-6. **TUI wrapped-line scroll limit** (logical vs display line count) is untested.
-7. **No property tests for ModelRegistry or WorkRegistry state machines** beyond
-   the `LicenseHandler` invariants covering the combined system with a small
-   pool; no invariant specifically on `ModelRegistry.coverageUid` stale state.
-8. **No gas benchmarks enforced in CI** (`--gas-report` not gated; `--sizes`
-   warning gate is).
-9. **No external audit / formal verification** (strongest gap; see SECURITY.md).
-10. **No test of direct native ETH rejection / receive** (no receive/fallback
-    exists; Foundry would reject value).
-11. **Fee-on-transfer token withdrawal behavior** not tested (only payment
-    credit test); not a stated security bug but an accounting nuance.
+3. **`verify_sources.py` is only smoke-tested via `--dry-run` command count.**
+   No Python unit test exercises actual `forge verify-contract` invocation,
+   missing-field errors, or secret-safe output (manually verified with a fake
+   `ETHERSCAN_API_KEY` that the key is not printed).
+4. **TUI wrapped-line scroll fix** uses `Paragraph::line_count` (enabled via the
+   `unstable-rendered-line-info` ratatui feature); there is no dedicated UI test
+   for a long wrapped value scrolling to its last row.
+5. **Manifest/ModelRegistry property tests:** no dedicated invariant on
+   `ModelRegistry.coverageUid`/deactivate; state-machine invariants run over the
+   combined handler only.
+6. **No property tests for WorkRegistry** beyond the combined handler; no
+   invariant on interval ordering/overlap or monotonic history (dedicated
+   regression test covers a 12-cycle history query).
+7. **No gas benchmarks enforced in CI** (`--gas-report` not gated; `--sizes`
+   warning gate is; `LicenseRegistry` runtime margin is 1,874 B after fixes).
+8. **No external audit / formal verification** (strongest gap; see SECURITY.md).
+9. **No test of direct native ETH rejection / receive** (no receive/fallback
+   exists; Foundry would reject value).
+10. **Fee-on-transfer token withdrawal behavior** is tested in `RoyaltyVault`
+    `test_feeOnTransferTokenCreditsReceivedAmount` (artist receives 90% on
+    withdraw); other token quirks (rebasing, blocklists, ERC-777 hooks) are not.
+11. **Malicious offer-token `balanceOf` spoofing** (F-07) has no protocol-level
+    test/fix; acceptors must verify token trust off-chain (documented).
 12. **No frontend/deployment integration tests** (no web UI in repo); video
     storyboards are documentation artifacts, not tested code in CI.
+13. **Not independently audited**; follow-up 4 residual risks (C-01/C-02, F-06
+    storage growth, F-07/C-16, C-12, C-15, C-22, C-23) are listed in
+    `CONCERNS.md`.

@@ -7,16 +7,17 @@ where to look when changing or deploying the system.
 
 > **Important status note (applies to every document here)**
 >
-> The smart contracts have been through **four internal audit/remediation passes**
-> (`AUDIT.md`, `AUDIT-FOLLOWUP.md`, `AUDIT-FOLLOWUP-2.md`,
-> `AUDIT-FOLLOWUP-3.md`). They have **not** been independently audited.
-> Do not deploy them with real money, real artists' rights or production traffic
-> until an independent audit has been completed.
+> The smart contracts have been through **five internal audit reports** (the
+> initial audit and four follow-ups: `AUDIT.md`, `AUDIT-FOLLOWUP.md`,
+> `AUDIT-FOLLOWUP-2.md`, `AUDIT-FOLLOWUP-3.md`, `AUDIT-FOLLOWUP-4.md`). They have
+> **not** been independently audited. Do not deploy them with real money, real
+> artists' rights or production traffic until an independent audit has been
+> completed.
 >
-> These documents are descriptive. No contract, script, Rust or test source file
-> was changed while writing them. Code-quality and design observations found
-> during the review are collected in
-> [`CONCERNS.md`](./CONCERNS.md), not silently fixed.
+> Originally these documents were written without touching source; the follow-up
+> 4 findings were then fixed in a separate commit with regression tests, and the
+> docs below were updated to match. Open/residual observations are tracked in
+> [`CONCERNS.md`](./CONCERNS.md).
 
 ---
 
@@ -61,7 +62,7 @@ contracts/
     IERC4907.sol            ERC-4907 rental interface (userOf / userExpires / setUser)
     IERC5192.sol            EIP-5192 soulbound interface (locked)
   libraries/Time.sol        Safe block.timestamp -> uint64 conversion
-  mocks/MockUSDC.sol        Test-only mintable ERC-20 (local chain only, explicit opt-in)
+  mocks/MockUSDC.sol        Test-only 6-decimal mintable ERC-20 (local chain only, explicit opt-in)
 
 script/
   Deploy.s.sol              Foundry deployment script for all four contracts + descriptor
@@ -86,6 +87,7 @@ AUDIT.md                    Initial audit findings C1–C6, H1–H7, M1–M13, L
 AUDIT-FOLLOWUP.md           Follow-up review R1–R17
 AUDIT-FOLLOWUP-2.md         Merge review S1–S10
 AUDIT-FOLLOWUP-3.md         Final review, G1 + doc nits
+AUDIT-FOLLOWUP-4.md         Full codebase audit F-01..F-10 + revalidated C-items
 SECURITY.md                 Audit status, CI checks, deployment checklist
 DESIGN.md                   Original product/protocol design memo
 README.md                   Top-level quickstart, deployment guide, role table
@@ -167,13 +169,14 @@ On Windows/Git Bash in this workspace, `forge`/`anvil`/`cast` live in
 `/c/Users/Dell/.foundry/bin`; add that directory to `PATH` before running Foundry
 commands. See [`operations.md`](./operations.md) for the full command reference.
 
-At the time these docs were generated:
+Current verified baseline (after the audit follow-up 4 fixes):
 
-- Foundry test suite: **122 test cases passed** across 10 suites (including one
+- Foundry test suite: **131 test cases passed** across 11 suites (including one
   invariant suite that executes five state-machine invariants; fuzz runs = 256,
-  invariant runs = 64, depth = 32).
-- Rust workspace: **53 tests passed** (`ailr-encoding`: 16, `ailr-cli` library:
-  20, `registry-cli` binary + setup: 17); one of those is an ABI-drift test that
+  invariant runs = 64, depth = 32). The new `AuditFollowup4Test` suite contains 9
+  regression tests.
+- Rust workspace: **55 tests passed** (`ailr-encoding`: 16, `ailr-cli` library:
+  21, `registry-cli` binary + setup: 18); one of those is an ABI-drift test that
   compares the hand-written `sol!` Rust structs against compiled Foundry ABI
   artifacts in `out/`.
 

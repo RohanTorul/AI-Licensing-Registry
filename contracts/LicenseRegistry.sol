@@ -284,7 +284,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     function acceptOffer(uint256 offerId) external nonReentrant returns (uint256 tokenId) {
         Types.Offer storage o = _offer(offerId);
         if (o.status != Types.OfferStatus.Open) revert OfferNotOpen(offerId, o.status);
-        if (o.offerExpiresAt != 0 && Time.nowTs() > o.offerExpiresAt) {
+        if (o.offerExpiresAt != 0 && Time.nowTs() >= o.offerExpiresAt) {
             revert OfferExpired(offerId);
         }
 
@@ -365,7 +365,6 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         emit GrantRevoked(tokenId, msg.sender);
     }
 
-    /// @notice Grantor marks a grant as replaced by a new agreement.
     /// @notice Grantor marks a grant as replaced by a specific successor grant.
     function supersede(uint256 tokenId, uint256 successorTokenId) external nonReentrant {
         Types.Grant storage g = _grants[tokenId];
@@ -467,9 +466,10 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     // ---------------------------------------------------------------------
 
     /// @notice Assign a temporary user (e.g. a lab renting use rights for a term).
-    /// @dev    Only the current holder can rent; ERC-721 approvals (including
-    ///         `setApprovalForAll` operators such as marketplaces) cannot rent out
-    ///         someone else's license.
+    /// @dev    Deliberate ERC-4907 deviation: only the current holder can rent; ERC-721
+    ///         approvals (including `setApprovalForAll` operators such as marketplaces)
+    ///         cannot rent out someone else's license even though the standard would
+    ///         allow approved operators.
     function setUser(uint256 tokenId, address user, uint64 expires) external nonReentrant {
         address owner = _requireOwned(tokenId);
         if (msg.sender != owner) revert NotAuthorized(tokenId, msg.sender);
@@ -554,19 +554,24 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         return _coversHistory(_rentalIntervals[tokenId][who], periodStart, periodEnd);
     }
 
-    /// @notice True if the grant's underlying work or collective root was Verified at `ts`.
+    /// @notice True if this license was usable at `ts`: grant existed, was not Voided,
+    ///         `ts` was inside `[validFrom, validTo)`, grant was active at `ts`, and the
+    ///         underlying work/root was Verified at `ts`. Equivalent to `wasValidAt`.
     function wasLicensedAt(uint256 tokenId, uint64 ts) external view returns (bool) {
-        Types.Grant storage g = _grants[tokenId];
-        if (g.status == Types.GrantStatus.None) return false;
-        if (g.workId != 0) return workRegistry.wasVerifiedAt(g.workId, ts);
-        return workRegistry.wasWorksRootVerifiedAt(g.worksRoot, ts);
+        return _wasValidAt(tokenId, ts);
     }
 
-    /// @notice True if the grant's source was Verified for the entire half-open
-    ///         period `[periodStart, periodEnd)`.
+    /// @notice True if this license was usable for the entire half-open period
+    ///         `[periodStart, periodEnd)`: grant existed/not Voided, period inside
+    ///         `[validFrom, validTo)`, grant was continuously active, and underlying
+    ///         work/root was continuously Verified over the period.
     function wasLicensedThroughout(uint256 tokenId, uint64 periodStart, uint64 periodEnd) external view returns (bool) {
         Types.Grant storage g = _grants[tokenId];
-        if (g.status == Types.GrantStatus.None) return false;
+        if (g.status == Types.GrantStatus.None || g.status == Types.GrantStatus.Voided) return false;
+        if (periodEnd <= periodStart) return false;
+        if (periodStart < g.validFrom) return false;
+        if (g.validTo != 0 && periodEnd > g.validTo) return false;
+        if (!_coversHistory(_grantIntervals[tokenId], periodStart, periodEnd)) return false;
         if (g.workId != 0) {
             return workRegistry.wasVerifiedThroughout(g.workId, periodStart, periodEnd);
         }
@@ -591,7 +596,9 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     // Views
     // ---------------------------------------------------------------------
 
-    function grantOf(uint256 tokenId) external view returns (Types.Grant memory) {
+    /// @notice Returns the stored grant. Reverts `UnknownGrant` for tokenId 0 or > totalGrants.
+    function grantOf(uint256 tokenId) public view returns (Types.Grant memory) {
+        if (tokenId == 0 || tokenId > _nextId) revert UnknownGrant(tokenId);
         return _grants[tokenId];
     }
 
@@ -609,24 +616,35 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     }
 
     /// @notice True when `who` may exercise the license right now: holder or active renter.
+    /// @dev    Returns false for the zero address (which `userOf` uses as "no renter").
     function isAuthorizedUser(uint256 tokenId, address who) external view returns (bool) {
+        if (who == address(0)) return false;
         if (!_isActive(tokenId)) return false;
         if (_ownerOf(tokenId) == who) return true;
         return userOf(tokenId) == who;
     }
 
-    /// @notice Lightweight historical check: was this grant within its valid window at `ts`?
-    /// @dev    For full audit reconstruction (dispute windows, transfers) replay the events.
-    /// @notice True if the grant itself was continuously active for the whole
+    /// @notice True if the grant existed, was not Voided, the period lies inside
+    ///         `[validFrom, validTo)` and the grant was continuously active for the whole
     ///         half-open period `[periodStart, periodEnd)` (no revoke/dispute/supersede/void
-    ///         gap, including a grant dispute gap later followed by reinstatement).
+    ///         gap, including a dispute gap later followed by reinstatement).
+    /// @dev    Does not check source-work/root verification; combine with
+    ///         `wasLicensedThroughout` or use `wasValidAt`/`wasLicensedAt` for full
+    ///         point-in-time validity. For full audit reconstruction replay events.
     function wasActiveThroughout(uint256 tokenId, uint64 periodStart, uint64 periodEnd) external view returns (bool) {
+        if (periodEnd <= periodStart) return false;
+        Types.Grant storage g = _grants[tokenId];
+        if (g.status == Types.GrantStatus.None || g.status == Types.GrantStatus.Voided) return false;
+        if (periodStart < g.validFrom) return false;
+        if (g.validTo != 0 && periodEnd > g.validTo) return false;
         return _coversHistory(_grantIntervals[tokenId], periodStart, periodEnd);
     }
 
     /// @notice Historical check: was this grant within its valid window at `ts`?
     /// @dev    Semantics:
     ///           - `Voided` grants are treated as never valid (forged).
+    ///           - `validFrom` is inclusive and `validTo` is exclusive: valid iff
+    ///             `validFrom <= ts < validTo` (unless `validTo == 0`, perpetual).
     ///           - Grant-active periods are append-only intervals closed on revoke,
     ///             supersede, dispute and void, and reopened on reinstatement. A dispute
     ///             or revocation gap therefore stays invalid forever, while periods
@@ -634,13 +652,17 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     ///           - The source work/root must also have been `Verified` at `ts`
     ///             (append-only verified intervals in WorkRegistry).
     ///         For full audit reconstruction (transfers, rental history) replay events.
-    function wasValidAt(uint256 tokenId, uint64 ts) external view returns (bool) {
+    function wasValidAt(uint256 tokenId, uint64 ts) public view returns (bool) {
+        return _wasValidAt(tokenId, ts);
+    }
+
+    function _wasValidAt(uint256 tokenId, uint64 ts) private view returns (bool) {
         Types.Grant storage g = _grants[tokenId];
         if (g.status == Types.GrantStatus.None || g.status == Types.GrantStatus.Voided) {
             return false;
         }
         if (ts < g.validFrom || ts < g.mintedAt) return false;
-        if (g.validTo != 0 && ts > g.validTo) return false;
+        if (g.validTo != 0 && ts >= g.validTo) return false;
         if (!_grantActiveAt(tokenId, ts)) return false;
         // The grant is only historically valid while its source was Verified.
         if (g.workId != 0) {
@@ -660,7 +682,6 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         return keccak256(bytes.concat(keccak256(abi.encode(workId))));
     }
 
-    /// @notice Does grant `tokenId` cover work `workId`?
     /// @notice Does the currently-active grant `tokenId` cover work `workId`?
     /// @dev    Returns false for grants that are not currently active (revoked, voided,
     ///         disputed, expired, or whose underlying work/root is no longer verified).
@@ -678,6 +699,11 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     /// @dev Checks transferability after applying the transfer; revert unwinds it.
     function _update(address to, uint256 tokenId, address auth) internal override returns (address from) {
         from = super._update(to, tokenId, auth);
+        // ERC-721 self-transfer is a no-op for AILR history and active rental state
+        // (the standard Transfer(from, from, tokenId) event is still emitted by super).
+        if (from != address(0) && from == to) {
+            return from;
+        }
         uint64 nowTs = Time.nowTs();
         if (from == address(0) && to != address(0)) {
             _ownerIntervals[tokenId][to].push(Types.TimeInterval({start: nowTs, end: 0}));
@@ -702,7 +728,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         Types.Grant storage g = _grants[tokenId];
         if (g.status != Types.GrantStatus.Active) return false;
         if (_ownerOf(tokenId) == address(0)) return false;
-        if (g.validTo != 0 && Time.nowTs() > g.validTo) return false;
+        if (g.validTo != 0 && Time.nowTs() >= g.validTo) return false;
         return true;
     }
 
@@ -712,7 +738,7 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         if (_ownerOf(tokenId) == address(0)) return false;
         uint64 nowTs = Time.nowTs();
         if (nowTs < g.validFrom) return false;
-        if (g.validTo != 0 && nowTs > g.validTo) return false;
+        if (g.validTo != 0 && nowTs >= g.validTo) return false;
 
         // A grant is only as live as the claim it rests on.
         if (g.workId != 0) {
@@ -737,16 +763,30 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
         }
     }
 
+    /// @dev Index of the last interval whose start <= ts, plus one (0 if none).
+    ///      Intervals are appended in non-decreasing start order; binary search keeps
+    ///      history queries O(log n) storage reads instead of scanning the whole history.
+    function _startedCount(Types.TimeInterval[] storage list, uint64 ts) private view returns (uint256) {
+        uint256 lo = 0;
+        uint256 hi = list.length;
+        while (lo < hi) {
+            uint256 mid = lo + (hi - lo) / 2;
+            if (list[mid].start <= ts) {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        }
+        return lo;
+    }
+
     /// @dev True if the grant was continuously active at instant `ts`.
     function _grantActiveAt(uint256 tokenId, uint64 ts) private view returns (bool) {
         Types.TimeInterval[] storage list = _grantIntervals[tokenId];
-        for (uint256 i = list.length; i > 0; --i) {
-            Types.TimeInterval storage iv = list[i - 1];
-            if (iv.start <= ts) {
-                return iv.end == 0 || ts < iv.end;
-            }
-        }
-        return false;
+        uint256 n = _startedCount(list, ts);
+        if (n == 0) return false;
+        Types.TimeInterval storage iv = list[n - 1];
+        return iv.end == 0 || ts < iv.end;
     }
 
     function _closeOwnerInterval(uint256 tokenId, address user, uint64 ts) private {
@@ -760,13 +800,10 @@ contract LicenseRegistry is ERC721, AccessControl, IERC4907, IERC5192, Reentranc
     /// @dev True if one recorded interval for `who` covers the whole [start, end) range.
     function _coversHistory(Types.TimeInterval[] storage list, uint64 start, uint64 end) private view returns (bool) {
         if (end <= start) return false;
-        for (uint256 i = list.length; i > 0; --i) {
-            Types.TimeInterval storage iv = list[i - 1];
-            if (iv.start <= start) {
-                return iv.end == 0 || iv.end >= end;
-            }
-        }
-        return false;
+        uint256 n = _startedCount(list, start);
+        if (n == 0) return false;
+        Types.TimeInterval storage iv = list[n - 1];
+        return iv.end == 0 || iv.end >= end;
     }
 
     /// @dev Closes the active rental's history interval at `ts` (never extends it past

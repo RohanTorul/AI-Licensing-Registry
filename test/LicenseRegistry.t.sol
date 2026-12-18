@@ -271,8 +271,9 @@ contract LicenseRegistryTest is RegistryTestBase {
         uint256 tokenId = licenseRegistry.totalGrants();
 
         assertTrue(licenseRegistry.wasValidAt(tokenId, nowTs + 500));
-        // validTo is inclusive
-        assertTrue(licenseRegistry.wasValidAt(tokenId, nowTs + 1000));
+        // validTo is exclusive (half-open [validFrom, validTo))
+        assertTrue(licenseRegistry.wasValidAt(tokenId, nowTs + 999));
+        assertFalse(licenseRegistry.wasValidAt(tokenId, nowTs + 1000));
         assertFalse(licenseRegistry.wasValidAt(tokenId, nowTs + 1001));
 
         vm.warp(nowTs + 50);
@@ -666,7 +667,7 @@ contract LicenseRegistryTest is RegistryTestBase {
         licenseRegistry.grant(p);
         uint256 tokenId = licenseRegistry.totalGrants();
 
-        bool expected = ts >= start && ts <= end;
+        bool expected = ts >= start && ts < end;
         assertEq(licenseRegistry.wasValidAt(tokenId, ts), expected);
     }
 

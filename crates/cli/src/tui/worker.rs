@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use alloy_primitives::U256;
 use alloy_provider::{Provider, ProviderBuilder};
-use anyhow::{bail, Context, Result};
+use anyhow::{anyhow, bail, Context, Result};
 use tokio::sync::mpsc;
 
 use super::model::{fmt_ts, fmt_ts_or, short_hex, Detail, Tab};
@@ -78,55 +78,61 @@ async fn worker(
     req_rx: &mut mpsc::Receiver<Request>,
     resp_tx: &mpsc::Sender<Response>,
 ) {
+    // Keep the worker alive even when startup/config/RPC errors occur: every
+    // request re-reads the descriptor/config so pressing `r` (Connect) can recover
+    // after the user fixes a descriptor or RPC URL.
+    while let Some(request) = req_rx.recv().await {
+        let response = handle_request(&cfg, request).await;
+        if resp_tx.send(response).await.is_err() {
+            break;
+        }
+    }
+}
+
+async fn handle_request(cfg: &WorkerConfig, request: Request) -> Response {
+    match request {
+        Request::Connect => connect_from_config(cfg).await,
+        Request::Fetch { tab, id } => {
+            let result = fetch_from_config(cfg, tab, id)
+                .await
+                .map_err(|err| format!("{err:#}"));
+            Response::Item { tab, id, result }
+        }
+    }
+}
+
+async fn connect_from_config(cfg: &WorkerConfig) -> Response {
     let deployment = match crate::load_deployment(&cfg.deployments_dir, cfg.chain_id) {
         Ok(deployment) => deployment,
-        Err(err) => {
-            let _ = resp_tx
-                .send(Response::ConnectionFailed(format!("{err:#}")))
-                .await;
-            return;
-        }
+        Err(err) => return Response::ConnectionFailed(format!("{err:#}")),
     };
     let contracts = match deployment.contracts() {
         Ok(contracts) => contracts,
-        Err(err) => {
-            let _ = resp_tx
-                .send(Response::ConnectionFailed(format!("{err:#}")))
-                .await;
-            return;
-        }
+        Err(err) => return Response::ConnectionFailed(format!("{err:#}")),
     };
     let url = match cfg.rpc_url.parse() {
         Ok(url) => url,
         Err(err) => {
-            let _ = resp_tx
-                .send(Response::ConnectionFailed(format!(
-                    "invalid RPC URL '{}': {err}",
-                    cfg.rpc_url
-                )))
-                .await;
-            return;
+            return Response::ConnectionFailed(format!("invalid RPC URL '{}': {err}", cfg.rpc_url));
         }
     };
     let provider = ProviderBuilder::new().connect_http(url);
+    connect(&provider, cfg.chain_id, &contracts).await
+}
 
-    while let Some(request) = req_rx.recv().await {
-        let response = match request {
-            Request::Connect => connect(&provider, cfg.chain_id, &contracts).await,
-            Request::Fetch { tab, id } => {
-                let result = match tab {
-                    Tab::Works => fetch_work(&provider, &contracts, id).await,
-                    Tab::Grants => fetch_grant(&provider, &contracts, id).await,
-                    Tab::Offers => fetch_offer(&provider, &contracts, id).await,
-                    Tab::Manifests => fetch_manifest(&provider, &contracts, id).await,
-                }
-                .map_err(|err| format!("{err:#}"));
-                Response::Item { tab, id, result }
-            }
-        };
-        if resp_tx.send(response).await.is_err() {
-            break;
-        }
+async fn fetch_from_config(cfg: &WorkerConfig, tab: Tab, id: u64) -> Result<Detail> {
+    let deployment = crate::load_deployment(&cfg.deployments_dir, cfg.chain_id)?;
+    let contracts = deployment.contracts()?;
+    let url = cfg
+        .rpc_url
+        .parse()
+        .map_err(|err| anyhow!("invalid RPC URL '{}': {err}", cfg.rpc_url))?;
+    let provider = ProviderBuilder::new().connect_http(url);
+    match tab {
+        Tab::Works => fetch_work(&provider, &contracts, id).await,
+        Tab::Grants => fetch_grant(&provider, &contracts, id).await,
+        Tab::Offers => fetch_offer(&provider, &contracts, id).await,
+        Tab::Manifests => fetch_manifest(&provider, &contracts, id).await,
     }
 }
 
@@ -205,29 +211,25 @@ async fn fetch_work<P: Provider>(provider: &P, contracts: &Contracts, id: u64) -
 
 async fn fetch_grant<P: Provider>(provider: &P, contracts: &Contracts, id: u64) -> Result<Detail> {
     let license = ILicenseRegistry::new(contracts.license, provider);
-    let g = license
-        .grantOf(U256::from(id))
-        .call()
-        .await
-        .with_context(|| format!("grantOf({id}) failed"))?;
-    if g.status == 0 {
-        bail!("grant #{id} does not exist");
-    }
     let exists = license
         .exists(U256::from(id))
         .call()
         .await
         .with_context(|| format!("exists({id}) failed"))?;
-    let holder = if exists {
-        license
-            .ownerOf(U256::from(id))
-            .call()
-            .await
-            .with_context(|| format!("ownerOf({id}) failed"))?
-            .to_string()
-    } else {
-        "(none)".to_string()
-    };
+    if !exists {
+        bail!("grant #{id} does not exist");
+    }
+    let g = license
+        .grantOf(U256::from(id))
+        .call()
+        .await
+        .with_context(|| format!("grantOf({id}) failed"))?;
+    let holder = license
+        .ownerOf(U256::from(id))
+        .call()
+        .await
+        .with_context(|| format!("ownerOf({id}) failed"))?
+        .to_string();
     let active = license
         .isActive(U256::from(id))
         .call()
@@ -340,6 +342,11 @@ async fn fetch_manifest<P: Provider>(
         .call()
         .await
         .with_context(|| format!("linkedLicenses({id}) failed"))?;
+    let coverage_valid = model
+        .isCoverageValid(U256::from(id))
+        .call()
+        .await
+        .with_context(|| format!("isCoverageValid({id}) failed"))?;
 
     let rows = vec![
         ("operator".to_string(), m.operator.to_string()),
@@ -355,6 +362,7 @@ async fn fetch_manifest<P: Provider>(
                 m.coverageUid.to_string()
             },
         ),
+        ("coverageValid".to_string(), coverage_valid.to_string()),
     ];
 
     let mut notes = Vec::new();
@@ -410,4 +418,42 @@ async fn fetch_manifest<P: Provider>(
         rows,
         notes,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tui::model::Tab;
+
+    #[tokio::test]
+    async fn worker_stays_alive_after_config_error_and_retries() {
+        let missing = std::env::temp_dir().join(format!(
+            "ailr-tui-missing-deployment-{}",
+            std::process::id()
+        ));
+        let cfg = WorkerConfig {
+            chain_id: 999_999,
+            deployments_dir: missing,
+            rpc_url: "not a valid url".to_string(),
+        };
+        let (tx, mut rx) = spawn(cfg);
+
+        tx.send(Request::Connect).await.unwrap();
+        let first = rx.recv().await.unwrap();
+        assert!(matches!(first, Response::ConnectionFailed(_)));
+
+        // The worker must still be alive after the startup error and answer a retry.
+        tx.send(Request::Connect).await.unwrap();
+        let second = rx.recv().await.unwrap();
+        assert!(matches!(second, Response::ConnectionFailed(_)));
+
+        tx.send(Request::Fetch {
+            tab: Tab::Works,
+            id: 1,
+        })
+        .await
+        .unwrap();
+        let third = rx.recv().await.unwrap();
+        assert!(matches!(third, Response::Item { result: Err(_), .. }));
+    }
 }

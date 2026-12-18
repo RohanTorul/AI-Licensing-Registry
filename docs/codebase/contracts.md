@@ -104,7 +104,7 @@ are part of external API (`uint8` in ABI / Rust mirrors).
 | `deedHash` | `bytes32` | Non-zero commitment to legal deed |
 | `scopeHash` | `bytes32` | Non-zero commitment to scope JSON |
 | `validFrom` | `uint64` | License window start |
-| `validTo` | `uint64` | License window end; 0 = perpetual |
+| `validTo` | `uint64` | License window end; 0 = perpetual; exclusive boundary (`validFrom <= t < validTo`) |
 | `mintedAt` | `uint64` | Mint timestamp |
 | `revokedAt` | `uint64` | Termination timestamp; 0 = never/cleared on reinstatement |
 | `transferable` | `bool` | ERC-721 transferability; false = soulbound |
@@ -125,7 +125,7 @@ are part of external API (`uint8` in ABI / Rust mirrors).
 | `scopeHash` | `bytes32` | Scope JSON commitment |
 | `licenseValidFrom` | `uint64` | 0 = accept time |
 | `licenseValidTo` | `uint64` | 0 = perpetual |
-| `offerExpiresAt` | `uint64` | 0 = never; compare with `now > expiry` |
+| `offerExpiresAt` | `uint64` | 0 = never; offer expired when `now >= expiry` (exclusive) |
 | `price` | `uint256` | Upfront price in token base units; 0 = free |
 | `transferable` | `bool` | Grant transferability |
 | `exclusive` | `bool` | Exclusive grant flag |
@@ -447,7 +447,7 @@ Shared by `grant` and `acceptOffer`; all checks and state writes happen before
    - `workRegistry.claimantOf(p.workId) == grantor` else `NotClaimant`;
    - `workRegistry.isLicensable(p.workId)` else `WorkNotLicensable`;
    - if exclusive and existing `_exclusiveGrant[workId]` is live (`Active`, owner
-     exists, not past validTo; ignores validFrom), revert
+     exists, `now < validTo`; ignores validFrom), revert
      `ExclusiveConflict(workId, existing)`.
 8. `worksRoot != 0` (collective):
    - `workRegistry.worksRootOwner(p.worksRoot) == grantor` else
@@ -477,7 +477,8 @@ Shared by `grant` and `acceptOffer`; all checks and state writes happen before
   (`price != 0 && token == 0` → `InvalidPrice`).
 - `start = p.licenseValidFrom == 0 ? now : p.licenseValidFrom`;
   `licenseValidTo != 0` must be `> start` and `> now` (`InvalidWindow`).
-- `offerExpiresAt != 0` must be `> now` (`InvalidExpiry`).
+- `offerExpiresAt != 0` must be `> now` (`InvalidExpiry`); expiry is exclusive
+  (`now < offerExpiresAt` remains acceptable).
 - Single: msg.sender must be claimant and work `isLicensable`; root: msg.sender
   must be root owner and root `isWorksRootLicensable`. Reverts `NotClaimant`,
   `WorkNotLicensable`, `NotWorksRootOwner`, `WorksRootNotLicensable`.
@@ -495,7 +496,8 @@ Shared by `grant` and `acceptOffer`; all checks and state writes happen before
 #### `acceptOffer(uint256 offerId) external nonReentrant returns (uint256 tokenId)`
 
 - Reverts `OfferNotOpen` unless Open; reverts `OfferExpired` if `offerExpiresAt
-  != 0 && now > offerExpiresAt` (at exact expiry second still acceptable).
+  != 0 && now >= offerExpiresAt` (expiry is exclusive on both creation and
+  acceptance; at exact expiry second it is expired).
 - Sets `status = Accepted`, `acceptedBy = msg.sender` (effects before
   interactions).
 - If `price != 0 && msg.sender != beneficiary`:
@@ -540,7 +542,7 @@ Shared by `grant` and `acceptOffer`; all checks and state writes happen before
   `InvalidStatus`).
 - `successorTokenId != 0 && != tokenId` (`InvalidSuccessor`).
 - Successor must have status != None, same grantor, `_isLive(successorTokenId)`
-  (Active status, owner exists, `validTo == 0 || now <= validTo`; ignores
+  (Active status, owner exists, `validTo == 0 || now < validTo`; ignores
   `validFrom`), same `workId`, same `worksRoot`; otherwise `InvalidSuccessor`.
 - Sets source status `Superseded`, `revokedAt = now`, `supersededBy =
   successorTokenId`, closes interval, clears exclusive marker, clears renter,
@@ -598,6 +600,8 @@ Order of checks:
      `_userExpires`, emit `UpdateUser`.
 - Does not clear existing expired rental fields if setting a new user (overwrites
   active fields; old interval remains with its expiry).
+- Deliberate ERC-4907 deviation: only the token owner can call `setUser`;
+  ERC-721 approved operators cannot, even though the standard would allow them.
 
 #### `userOf(uint256 tokenId) public view returns (address)`
 
@@ -628,25 +632,28 @@ Order of checks:
 
 #### `wasLicensedAt(uint256 tokenId, uint64 ts) external view returns (bool)`
 
-- False if grant status `None`; otherwise checks WorkRegistry
-  `wasVerifiedAt`/`wasWorksRootVerifiedAt` for the grant's source. It does **not**
-  check the grant's own status/window.
+- Equivalent to `wasValidAt(tokenId, ts)`: false for `None`/`Voided`; requires
+  `validFrom <= ts < validTo` (or perpetual), `ts >= mintedAt`, grant-active
+  interval at `ts`, and source work/root verified at `ts`.
 
 #### `wasLicensedThroughout(uint256 tokenId, uint64 periodStart, uint64 periodEnd) external view returns (bool)`
 
-- False if status `None`; delegates to `wasVerifiedThroughout` /
-  `wasWorksRootVerifiedThroughout`. Again only source verification, not grant
-  status/window.
+- Full period-usability check: false for `None`/`Voided`, `periodEnd <=
+  periodStart`, `periodStart < validFrom`, or `periodEnd > validTo` (when
+  `validTo != 0`); requires a grant-active interval covering `[periodStart,
+  periodEnd)` and continuous source work/root verification over the period.
+  Uses the binary-search interval helper.
 
 #### `locked(uint256 tokenId) external view returns (bool)` (IERC5192)
 
 - Calls `_requireOwned(tokenId)` first (reverts for unknown/nonexistent token).
 - Returns `!grant.transferable`; permanent for the lifetime of the token.
 
-#### `grantOf(uint256 tokenId) external view returns (Types.Grant memory)`
+#### `grantOf(uint256 tokenId) public view returns (Types.Grant memory)`
 
-- Returns storage struct directly; **does not revert** for unknown token (returns
-  zero struct/status None). Callers should check `status != 0` (as CLI does).
+- Reverts `UnknownGrant(tokenId)` for `tokenId == 0` or `tokenId > totalGrants()`.
+- Returns the stored grant for existing ids (consistent with `offerOf` /
+  `getWork` / `getManifest`).
 
 #### `exists(uint256 tokenId) external view returns (bool)`
 
@@ -659,31 +666,35 @@ Order of checks:
 #### `isActive(uint256 tokenId) public view returns (bool)`
 
 - Private `_isActive` checks: status Active; owner exists; `now >= validFrom`;
-  `validTo == 0 || now <= validTo`; source work `isLicensable` or root
+  `validTo == 0 || now < validTo` (exclusive); source work `isLicensable` or root
   `isWorksRootLicensable`. Returns false for unknown.
 
 #### `isAuthorizedUser(uint256 tokenId, address who) external view returns (bool)`
 
-- False if not `_isActive`; true if `ownerOf(tokenId) == who` or
-  `userOf(tokenId) == who`. Current-only, not historical.
+- Returns false if `who == address(0)` (zero-address guard), not `_isActive`, or
+  neither owner nor active renter. True if `_isActive` and `ownerOf(tokenId) ==
+  who` or `userOf(tokenId) == who`. Current-only, not historical.
 
 #### `wasActiveThroughout(uint256 tokenId, uint64 s, uint64 e) external view returns (bool)`
 
-- `_coversHistory(_grantIntervals[tokenId], s, e)`. Only checks grant-active
-  interval coverage; does not verify validFrom/validTo/source/status separately.
-  `RoyaltyVault` combines it with explicit checks.
+- Returns false if `e <= s`, status `None`/`Voided`, `s < validFrom`, or (`validTo
+  != 0 && e > validTo`); otherwise returns grant-active interval coverage via
+  `_coversHistory` (binary-search latest interval with start <= s; coverage
+  requires `end == 0 || end >= e`).
+- Enforces status and window; source verification is checked separately by
+  `wasLicensedThroughout` / `wasValidAt`.
 
-#### `wasValidAt(uint256 tokenId, uint64 ts) external view returns (bool)`
+#### `wasValidAt(uint256 tokenId, uint64 ts) public view returns (bool)`
 
 - False for None or Voided.
 - Requires `ts >= validFrom` and `ts >= mintedAt`; if `validTo != 0`, requires
-  `ts <= validTo`.
+  `ts < validTo` (exclusive; `ts == validTo` is false).
 - Requires grant-active interval at `ts` (latest interval with start <= ts
-  covers `ts < end` or open).
+  covers `ts < end` or open; binary search).
 - Requires source work/root verified at `ts` (`wasVerifiedAt` /
   `wasWorksRootVerifiedAt`).
 - This is the combined lightweight point-in-time validity check; does not check
-  who held it or payer authorization.
+  who held it or payer authorization. `wasLicensedAt` returns the same result.
 
 ### Merkle coverage
 
@@ -714,6 +725,10 @@ Order of checks:
     - closes old owner's interval at now, pushes new owner interval for `to`,
       clears active renter (`_clearUser`), emits `GrantTransferred`.
   - `from == 0` mint is handled by `_safeMint`; no public burn exists.
+  - If `from != 0 && from == to` (ERC-721 self-transfer), `_update` returns after
+    `super._update` without touching owner/rental history or emitting
+    `GrantTransferred`; only the standard `Transfer(owner, owner, id)` log is
+    emitted. Internal `_startedCount` binary search backs the history helpers.
 - `supportsInterface`: returns true for IERC4907 interface id (0xad092b5c),
   IERC5192 interface id (0xb45a3c0e), ERC721 and AccessControl via `super`.
 - `tokenURI` is not overridden (returns empty string).
@@ -808,24 +823,26 @@ auditor-anchored coverage attestation UIDs.
 #### `deactivate(uint256 manifestId) external`
 
 - Only operator; only active (`ManifestInactive` on repeat).
-- Sets `active = false`; emits `ManifestDeactivated`.
-- Leaves `coverageUid` and `_linkedLicenses` stored; no reactivation function.
+- Sets `active = false`; clears `coverageUid` if non-zero (emits
+  `CoverageCleared`); clears declarations via `_clearLicenses` (emits
+  `LicensesCleared` if non-empty); emits `ManifestDeactivated`.
+- Terminal: no reactivation function. Raw getters show `active=false`,
+  `coverageUid=0`, empty `linkedLicenses`.
 - Inactive manifest rejects `update`, `declareLicenses`, `unlinkLicense`,
   `attestCoverage`; `isDeclarationLive`/`isCoverageValid` return false.
 
 #### `declareLicenses(uint256 manifestId, uint256[] calldata licenseTokenIds) external`
 
-- Only operator; only active.
+- Only operator; only active. An empty array is a no-op (after those checks) and
+  does not clear existing coverage.
 - Loops over input in order:
   - if already linked → `AlreadyDeclared` (this check precedes cap check);
   - if `!licenseRegistry.isAuthorizedUser(tokenId, msg.sender)` → `LicenseNotHeld`;
     this requires currently active grant + owner or active renter;
   - if current linked count >= 64 → `TooManyDeclaredLicenses(len+1, 64)`;
   - marks linked, pushes token id, emits `LicenseDeclared`.
-- If coverage existed before/after? Check is after loop: if `m.coverageUid != 0`,
-  clears and emits `CoverageCleared`. Note: even an empty `licenseTokenIds`
-  array will clear existing coverage (loop does nothing but coverage-clearing
-  block runs).
+- After at least one new declaration, if `m.coverageUid != 0`, clears it and
+  emits `CoverageCleared` (changing the declared set invalidates coverage).
 - Duplicate ids within the same call: first insert succeeds, second reverts
   `AlreadyDeclared` (whole tx reverts atomically).
 - Cap check is per accepted new declaration; exact 64 allowed.
@@ -854,8 +871,9 @@ auditor-anchored coverage attestation UIDs.
 #### `clearCoverage(uint256 manifestId) external onlyRole(AUDITOR_ROLE)`
 
 - `_manifest` reverts unknown.
-- Sets `coverageUid = 0`; emits `CoverageCleared` (even if already zero or if
-  manifest inactive).
+- If `coverageUid` is already zero: no-op (no event).
+- Otherwise sets `coverageUid = 0`; emits `CoverageCleared`. Allowed on inactive
+  manifests (normally already zero after `deactivate`).
 
 ### Views
 
@@ -923,13 +941,17 @@ Validation order (exact as in code; transaction reverts on first failure):
 4. `periodEnd > periodStart` (`InvalidPeriod`).
 5. `Time.nowTs() >= periodEnd` — future end reverts `FuturePeriod`; period ending
    exactly at current timestamp is accepted.
-6. Reads `Types.Grant g = licenseRegistry.grantOf(licenseTokenId)`.
-   If `g.status == None` → `UnknownLicense`.
+6. Checks `licenseRegistry.exists(licenseTokenId)`; if false → `UnknownLicense`.
+   Reads `Types.Grant g = licenseRegistry.grantOf(licenseTokenId)` (now reverts
+   `UnknownGrant` for unknown ids; the `exists` precheck preserves the vault's
+   stable `UnknownLicense` error). If `g.status == None` → `UnknownLicense`.
 7. If `g.status == Voided` → `LicenseNotActive` (voided grants never settle,
    even for pre-void periods). Other terminated/expired grants may settle
    arrears for valid periods.
 8. If `periodStart < g.validFrom` or (`g.validTo != 0 && periodEnd > g.validTo`)
-   → `PeriodOutsideGrant`.
+   → `PeriodOutsideGrant`. Grant windows are half-open `[validFrom, validTo)`, so
+   `periodEnd == validTo` is accepted and `validTo` itself is not an active
+   instant.
 9. If `!licenseRegistry.wasActiveThroughout(tokenId, periodStart, periodEnd)` →
    `LicenseNotActive` (covers revoke/supersede/dispute gaps, even if later
    reinstated).
@@ -1017,36 +1039,42 @@ non-transferable.
 ### `contracts/mocks/MockUSDC.sol`
 
 Test-only ERC-20 (`ERC20("Mock USD Coin", "mUSDC")`) with an unrestricted
-`mint(address to, uint256 amount)` callable by any account. It **does not
-override `decimals()`**, so it inherits OpenZeppelin's default of 18 decimals
-whereas real USDC uses 6 (tests/demo use `1e6` raw units and print `/1e6`; see
-`CONCERNS.md` C-21). Used in tests and local Anvil deployments when
-`ALLOW_MOCK_USDC=true` on chain 31337. **Not for production:** anyone can mint
-infinite supply. The deploy script deploys it only when no payment token is
-configured on chain 31337 and the explicit opt-in flag is set.
+`mint(address to, uint256 amount)` callable by any account. It overrides
+`decimals()` to return **6**, matching real USDC, so tests/demo `1e6` units are
+consistent. Used in tests and local Anvil deployments when `ALLOW_MOCK_USDC=true`
+on chain 31337. **Not for production:** anyone can mint infinite supply. The
+deploy script deploys it only when no payment token is configured on chain 31337
+and the explicit opt-in flag is set.
 
 ---
 
 ## 8. Cross-contract integration notes and gotchas
 
-1. **`grantOf` returns zero for unknown tokens**; `offerOf` reverts
-   `UnknownOffer`; `getWork`/`getManifest` revert for unknown ids;
-   `getWorksRoot`/`worksRootOwner` revert for unknown roots. Clients must handle
-   each contract's convention (the Rust CLI and TUI do).
-2. **`wasActiveThroughout` and `wasLicensedAt/Throughout` are component queries,
-   not full validity checks.** Use `wasValidAt` for combined point-in-time
-   validity, or replicate `RoyaltyVault`'s full set of checks for a period.
+1. **Unknown-id behavior is consistent across registries:** `grantOf` reverts
+   `UnknownGrant` (0 or > total), `offerOf` reverts `UnknownOffer`,
+   `getWork`/`getManifest` revert unknown ids, `getWorksRoot`/`worksRootOwner`
+   revert unknown roots. `RoyaltyVault.payLicense` prechecks `exists()` to retain
+   its `UnknownLicense` error; CLI/TUI check `exists` before `grantOf`.
+2. **Historical helpers are hardened:** `wasActiveThroughout` enforces status +
+   window + active intervals; `wasLicensedAt` equals `wasValidAt`;
+   `wasLicensedThroughout` enforces status + window + active intervals + source
+   verification; `wasValidAt` uses exclusive `validTo`. `validTo` is exclusive
+   everywhere (`[validFrom, validTo)`); offer expiry is exclusive
+   (`now < offerExpiresAt`).
 3. **Status vs expiry/liveness:** Expired grants keep `Active` status; UI should
-   display `isActive`, not just `status`. Likewise `Manifest.coverageUid` may be
-   non-zero while `isCoverageValid` is false (inactive manifest, revoked/expired
-   license, etc.).
+   display `isActive`, not just `status`. `deactivate` clears coverage and
+   declarations, but `isCoverageValid` can still become false dynamically for
+   active manifests when a license is revoked/expired/disputed or a rental
+   lapses; tools should display/check `isCoverageValid`.
 4. **Event fields for collective grants:** `GrantIssued.workId` and
    `OfferCreated.workId` are 0 for works-root grants/offers; the root is in
    storage (`grantOf`/`offerOf`), not in those indexed event fields. Indexers
    should also listen to `GrantIssued` calldata or fetch the grant struct.
 5. **Offer token vs vault token:** an offer can be denominated in any ERC-20
    (`OfferParams.token`), while usage royalties always use `RoyaltyVault
-   .paymentToken` (fixed at deploy). Check both for a given deployment.
+   .paymentToken` (fixed at deploy). Check both for a given deployment, and treat
+   offer tokens with caution: a malicious token can spoof `balanceOf` deltas, so
+   the `PriceTransferMismatch` check only works for honest/trusted tokens.
 6. **No fee-on-transfer upfront offers:** they revert atomically with
    `PriceTransferMismatch`; fee-on-transfer usage tokens are accepted but credit
    net received.
@@ -1057,9 +1085,11 @@ configured on chain 31337 and the explicit opt-in flag is set.
    order on unlink (swap-remove).
 9. **Same-block multiple actions:** time checks use `block.timestamp`; many
    operations at the same timestamp are allowed unless a status transition
-   prevents them. Tests cover exact-boundary semantics (e.g., offer expiry at
-   `now == offerExpiresAt` still accepted because check is `now > expiry`;
-   `userOf` uses `expires > now`; `FuturePeriod` requires `now >= periodEnd`).
+   prevents them. Boundary semantics are explicit: offer expiry is exclusive
+   (`now >= offerExpiresAt` rejected); license `validTo` is exclusive (`now <
+   validTo` active; settlement `periodEnd <= validTo`); `userOf` uses `expires >
+   now`; `FuturePeriod` requires `now >= periodEnd`; ERC-721 self-transfers are
+   no-ops for AILR history/renter state.
 10. **No admin rescue / no pause:** funds sent directly to the vault outside
     `payLicense`, or tokens with non-standard behavior, are not recoverable. A
     bad `beneficiary` address (e.g., a contract that cannot withdraw) locks its

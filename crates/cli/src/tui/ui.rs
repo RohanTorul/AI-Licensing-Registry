@@ -250,14 +250,12 @@ fn draw_detail(frame: &mut Frame, app: &App, area: Rect) {
                     )));
                 }
             }
-            let max_scroll = lines.len().saturating_sub(inner.height as usize) as u16;
+            let paragraph = Paragraph::new(Text::from(lines)).wrap(Wrap { trim: false });
+            let max_scroll = paragraph
+                .line_count(inner.width)
+                .saturating_sub(inner.height as usize) as u16;
             let scroll = app.detail_scroll.min(max_scroll);
-            frame.render_widget(
-                Paragraph::new(Text::from(lines))
-                    .wrap(Wrap { trim: false })
-                    .scroll((scroll, 0)),
-                inner,
-            );
+            frame.render_widget(paragraph.scroll((scroll, 0)), inner);
         }
     }
 }

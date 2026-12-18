@@ -567,7 +567,7 @@
         <div class="stat" role="listitem" style="--stat-c:var(--blue)">
           <div class="num">∞</div>
           <div class="lbl">chains — deploy to any EVM network</div>
-          <div class="sub">122 Foundry + 53 Rust tests at time of writing</div>
+          <div class="sub">131 Foundry + 55 Rust tests at time of writing</div>
         </div>
       </div>
     </div>
@@ -1243,8 +1243,8 @@
             <li><code>amount &gt; 0</code>, <code>units &gt; 0</code>, <code>reportHash != 0</code></li>
             <li><code>periodEnd &gt; periodStart</code> and <code>periodEnd &lt;= now</code> — no future periods</li>
             <li>grant exists (<code>status != None</code>) and is <strong>not Voided</strong> — voided means never valid</li>
-            <li>period lies inside <code>[validFrom, validTo]</code> (perpetual if <code>validTo == 0</code>)</li>
-            <li>grant was <strong>continuously active</strong> for the whole period — <code>wasActiveThroughout</code> rejects any dispute / revoke / supersede gap, including gaps later reinstated</li>
+            <li>period lies inside <code>[validFrom, validTo)</code> (perpetual if <code>validTo == 0</code>; <code>validTo</code> is exclusive)</li>
+            <li>grant was <strong>continuously active</strong> for the whole period — <code>wasActiveThroughout</code> enforces the window/status and rejects any dispute / revoke / supersede gap, including gaps later reinstated</li>
             <li>underlying work or collective root was <strong>Verified for the whole period</strong> — <code>wasLicensedThroughout</code></li>
             <li>payer was an owner or renter whose recorded interval covers the <strong>whole period</strong> — <code>wasAuthorizedUserFor</code>; former owners/renters can pay arrears, new holders cannot back-claim periods before acquisition</li>
             <li>token transfer succeeds and balance delta is non-zero; only then is <code>accrued</code> credited</li>
@@ -1463,7 +1463,7 @@ python3 script/verify_sources.py 8453 --dry-run   # dry run</pre>
   <span class="st">"workRegistry"</span>: <span class="st">"0x…"</span>
 }</pre>
           <ul class="mini-list" style="--c:var(--blue); margin-top:12px">
-            <li><code>startBlock</code> is recorded for the first deployment transaction so indexers can start there.</li>
+            <li><code>startBlock</code> is an advisory estimate (<code>block.number + 1</code> captured before broadcast); confirm the actual first block on-chain before using it as an indexer start.</li>
             <li><code>verify_sources.py</code> ABI-encodes each constructor (admin, registry addresses, payment token) and calls <code>forge verify-contract</code> for all four contracts; the CI smoke test runs its <code>--dry-run</code>.</li>
             <li>The descriptor is gitignored locally; commit or publish it when you want others to use your instance. The CLI/TUI accept <code>--deployments-dir</code>.</li>
             <li>Build-time sizes are enforced in CI against EIP-170; the vault has no admin, no fee and no rescue path.</li>
@@ -1551,7 +1551,7 @@ cargo build --release</pre></div>
     <div class="wrap">
       <div class="section-head reveal">
         <span class="snum">11 — Audit trail &amp; assurance</span>
-        <h2>Four internal audit passes — independently un-audited</h2>
+        <h2>Five internal audit reports — independently un-audited</h2>
         <p class="lede">
           Every finding from four successive internal reviews was remediated on its own per-finding branch and
           merged with tests into the codebase. That is a strong internal bar — and it is <strong>not</strong> a
@@ -1586,12 +1586,13 @@ cargo build --release</pre></div>
           <div class="an">Report 04</div>
           <h3>Final review &amp; doc nits</h3>
           <span class="file">AUDIT-FOLLOWUP-3.md</span>
+          <span class="file">AUDIT-FOLLOWUP-4.md</span>
           <p><strong>G1 + docs</strong> — verified S1–S3 fixes, found one semantic gap (grant-level dispute gaps erased on reinstatement) and doc nits; closed with append-only grant-active intervals and whole-period vault checks.</p>
         </div>
       </div>
 
       <div class="callout danger reveal" style="--c:var(--red); margin-top:18px">
-        <p><strong>Status: internally only.</strong> The code has had four internal audit/remediation passes, but has <strong>not been independently audited</strong>. Do not deploy with real money or real artists' rights before an external review. See <code>SECURITY.md</code> for reporting.</p>
+        <p><strong>Status: internally only.</strong> The code has had five internal audit/remediation passes (initial + follow-ups 1–4), but has <strong>not been independently audited</strong>. Do not deploy with real money or real artists' rights before an external review. See <code>SECURITY.md</code> for reporting.</p>
       </div>
 
       <div class="subsection">
@@ -1600,9 +1601,9 @@ cargo build --release</pre></div>
           <div class="gate"><span class="gdot"></span><span><b>forge fmt --check</b>Formatting is deterministic for every contract, script and test.</span></div>
           <div class="gate"><span class="gdot"></span><span><b>forge build --sizes -D warnings</b>Compiler warnings are errors; EIP-170 runtime sizes are printed.</span></div>
           <div class="gate"><span class="gdot"></span><span><b>forge lint -D warnings</b>Foundry linter runs clean with warnings denied.</span></div>
-          <div class="gate"><span class="gdot"></span><span><b>forge test -vv</b>Unit, fuzz, invariants (×64 runs) and end-to-end demo — <strong>122 Foundry tests</strong> at time of writing.</span></div>
+          <div class="gate"><span class="gdot"></span><span><b>forge test -vv</b>Unit, fuzz, invariants (×64 runs) and end-to-end demo — <strong>131 Foundry tests</strong> at time of writing.</span></div>
           <div class="gate"><span class="gdot"></span><span><b>anvil deploy smoke + verify dry-run</b>Deploys the script against a local anvil node, checks the descriptor, then smoke-tests.</span></div>
-          <div class="gate"><span class="gdot"></span><span><b>cargo fmt / clippy / test -D warnings</b>Rust workspace checks with ABI-drift test against compiled <code>out/</code> — <strong>53 Rust tests</strong>.</span></div>
+          <div class="gate"><span class="gdot"></span><span><b>cargo fmt / clippy / test -D warnings</b>Rust workspace checks with ABI-drift test against compiled <code>out/</code> — <strong>55 Rust tests</strong>.</span></div>
         </div>
       </div>
     </div>
@@ -1666,12 +1667,13 @@ cargo build --release</pre></div>
           <a href="../AUDIT-FOLLOWUP.md">AUDIT-FOLLOWUP.md</a>
           <a href="../AUDIT-FOLLOWUP-2.md">AUDIT-FOLLOWUP-2.md</a>
           <a href="../AUDIT-FOLLOWUP-3.md">AUDIT-FOLLOWUP-3.md</a>
+          <a href="../AUDIT-FOLLOWUP-4.md">AUDIT-FOLLOWUP-4.md</a>
           <a href="../LICENSE">LICENSE (MIT)</a>
         </div>
       </div>
     </div>
     <div class="legend" style="margin-top:22px">
-      <span>122 Foundry tests · 53 Rust tests · 4 internal audit passes · external audit pending</span>
+      <span>131 Foundry tests · 55 Rust tests · 5 internal audit reports · external audit pending</span>
     </div>
   </div>
 </footer>

@@ -63,11 +63,10 @@ prefixes:
 `hash_prefixed(domain, payload)` concatenates `domain.as_bytes()` then
 `payload.as_bytes()` and returns `keccak256` of that buffer.
 
-> **Note on module docs:** the table at the top of `crates/encoding/src/lib.rs`
-> shows the high-level table (`deedHash = keccak256(deed text UTF-8 bytes)`, etc.)
-> but omits these prefixes in that summary table. The implementation and golden
-> tests include the prefixes; see `CONCERNS.md`. Always hash via the functions or
-> the `registry-cli hash` commands.
+The module-level table in `crates/encoding/src/lib.rs` and the `registry-cli
+hash` help text now document these exact domain-prefixed formulas. Always hash
+via the library functions or `registry-cli hash` to avoid manually omitting the
+prefixes.
 
 ### Public API
 
@@ -143,7 +142,8 @@ Generated interfaces (`#[sol(rpc)]`) expose only read views:
 - `IWorkRegistry`: `getWork(uint256)`, `totalClaims()`.
 - `ILicenseRegistry`: `grantOf`, `isActive`, `exists`, `ownerOf`,
   `isAuthorizedUser`, `offerOf`, `totalGrants`, `totalOffers`.
-- `IModelRegistry`: `getManifest`, `linkedLicenses`, `totalManifests`.
+- `IModelRegistry`: `getManifest`, `linkedLicenses`,
+  `isCoverageValid`, `totalManifests`.
 
 `sol_structs_match_compiled_artifacts` (in `main.rs` tests) reads compiled ABI JSON
 from `out/<Contract>.sol/<Contract>.json`, extracts function output tuple
@@ -174,8 +174,9 @@ check executes.
 `Deployment` (serde camelCase) fields:
 
 - `chain_id: u64` ← `chainId`
-- `payment_token: String` ← `paymentToken` (marked `#[allow(dead_code)]`; not
-  exposed in parsed contract helpers)
+- `payment_token: String` ← `paymentToken` (`#[serde(default)]`,
+  `#[allow(dead_code)]`; optional and not exposed in parsed contract helpers — a
+  descriptor without `paymentToken` still parses for the read-only tools)
 - `work_registry: String` ← `workRegistry`
 - `license_registry: String` ← `licenseRegistry`
 - `model_registry: String` ← `modelRegistry`
@@ -227,18 +228,17 @@ invalid integer errors).
 | Command | Reads | Endpoint checks | Output fields |
 |---|---|---|---|
 | `registry-cli work <chainId> <workId>` | `WorkRegistry.getWork` | `workRegistry` code + chain ID | chain/work id, claimant, status `Name (n)`, contentHash, metadataURI, attestationUid, claimedAt, verifiedAt, terminatedAt (raw Unix values) |
-| `registry-cli grant <chainId> <tokenId>` | `grantOf`, `exists`, `ownerOf` if exists, `isActive` | `licenseRegistry` code + chain ID | chain/grant id, status `Name (n)`, holder or `(none)`, grantor, beneficiary, active bool, transferable, exclusive, workId, worksRoot, deedHash, scopeHash, validFrom, validTo (`(perpetual)` if 0), supersededBy (`(none)`), mintedAt, revokedAt (`(never)` if 0) |
+| `registry-cli grant <chainId> <tokenId>` | `exists` (bails "grant #id does not exist" if false), then `grantOf`, `ownerOf`, `isActive` | `licenseRegistry` code + chain ID | chain/grant id, status `Name (n)`, holder or `(none)`, grantor, beneficiary, active bool, transferable, exclusive, workId, worksRoot, deedHash, scopeHash, validFrom, validTo (`(perpetual)` if 0), supersededBy (`(none)`), mintedAt, revokedAt (`(never)` if 0) |
 | `registry-cli offer <chainId> <offerId>` | `offerOf` | `licenseRegistry` code + chain ID | chain/offer id, status, grantor, beneficiary, price + token, workId, worksRoot, deedHash, scopeHash, offerExpiresAt, acceptedBy, grantTokenId |
-| `registry-cli manifest <chainId> <manifestId>` | `getManifest`, `linkedLicenses`; for each token `grantOf`, `isActive`, `exists`, `ownerOf` if exists, `isAuthorizedUser(token, operator)` | `modelRegistry` + `licenseRegistry` code + chain ID | chain/manifest id, operator, manifestHash, manifestURI, publishedAt, active, coverageUid or `(none)`, then `linked licenses (N):` each with `#token status (active) holder=... workId=... [live for operator | NOT live for operator]` |
+| `registry-cli manifest <chainId> <manifestId>` | `getManifest`, `linkedLicenses`, `isCoverageValid`; for each token `grantOf`, `isActive`, `exists`, `ownerOf` if exists, `isAuthorizedUser(token, operator)` | `modelRegistry` + `licenseRegistry` code + chain ID | chain/manifest id, operator, manifestHash, manifestURI, publishedAt, active, coverageUid or `(none)`, coverageValid bool, then `linked licenses (N):` each with `#token status (active) holder=... workId=... [live for operator | NOT live for operator]` |
 
 Notes:
 - `grant` prints `(none)` holder if `exists` false; because there is no burn,
   exists is normally true for existing grants. It does not print `locked()` or
   `exclusiveGrant` marker; CLI does not inspect ERC-4907 rental info or vault.
-- `manifest` does not call `isCoverageValid`; it shows `active` and per-token
-  live flags. It fails on `grantOf` context if RPC fails; unknown linked token
-  returns zero grant status (`None` prints as status name, but linked tokens were
-  validated at declaration time).
+- `manifest` shows `active`, `coverageUid`, explicit `coverageValid`
+  (`isCoverageValid`) and per-token live flags. `grantOf` now reverts for unknown
+  ids; the CLI checks `exists` first for a clean error.
 - Raw timestamps are printed as integers (TUI formats UTC).
 
 ### 3.3 Hash commands
@@ -247,10 +247,10 @@ Notes:
 
 | Subcommand | Input | Output |
 |---|---|---|
-| `hash deed <TEXT>` or `hash deed --file <PATH>` | Deed text UTF-8; exactly one of text/`--file` (both or neither errors) | One line: `deed_hash` (includes `ailr:v1:deed:` prefix; CLI help wording says "keccak256 of exact deed text" — see CONCERNS) |
-| `hash scope <FILE>` | JSON file parsed into `serde_json::Value`; canonicalized | One line: `scope_hash` |
-| `hash manifest <FILE>` | JSON file | One line: `manifest_hash` |
-| `hash report <FILE>` | JSON file | One line: `report_hash` |
+| `hash deed <TEXT>` or `hash deed --file <PATH>` | Deed text UTF-8; exactly one of text/`--file` (both or neither errors) | One line: `deed_hash = keccak256("ailr:v1:deed:" || UTF-8 deed text)` |
+| `hash scope <FILE>` | JSON file parsed into `serde_json::Value`; canonicalized | One line: `scope_hash = keccak256("ailr:v1:scope:" || canonical_json)` |
+| `hash manifest <FILE>` | JSON file | One line: `manifest_hash = keccak256("ailr:v1:manifest:" || canonical_json)` |
+| `hash report <FILE>` | JSON file | One line: `report_hash = keccak256("ailr:v1:report:" || canonical_json)` |
 | `hash merkle <ID...>` | Zero or more work IDs (decimal/hex parsed to U256); empty/duplicate error from encoding | Pretty JSON `{ "root": "0x...", "leaves": [ { "workId": "<decimal string>", "leaf": "0x...", "proof": ["0x..."] } ] }` |
 
 `hash deed` warns in code comments/help to prefer `--file` so the text is not
@@ -392,10 +392,8 @@ Failure exits before reading key.
   - Model: `DEFAULT_ADMIN_ROLE` expected `!renounce_admin` for admin;
     `AUDITOR_ROLE` expected true for auditor or admin.
   - Each prints `[ok]/[FAIL] Contract Role holder=... expected=... actual=...`.
-    `roles_ok` becomes false on mismatch; `hasRole` call errors print `[warn]` but
-    are not counted as mismatch in `roles_ok` (note: an RPC error on hasRole does
-    not set roles_ok false; only an actual false result does).
-  - Aborts if any checked role mismatches.
+    `roles_ok` becomes false on a mismatch **or** on a `hasRole` RPC error
+    (printed as `[FAIL]`); the wizard aborts and does not print the success line.
 - `[ok] Contract code and expected role assignments verified.`
 - Interactive: `verify_sources_prompt`:
   - local chain 31337 skips with message;
@@ -419,8 +417,8 @@ Failure exits before reading key.
 - `VERIFIER_ADDRESS`, `ARBITER_ADDRESS`, `DISPUTER_ADDRESS`, `AUDITOR_ADDRESS`
   optional non-zero addresses; all must differ from deployer (validated for each
   if present).
-- `RENOUNCE_ADMIN` boolean via `env_bool`, which accepts exactly `true`, `TRUE`,
-  or `1` (other capitalizations such as `True` are treated as false).
+- `RENOUNCE_ADMIN` boolean via `env_bool`, which accepts `true` case-insensitively
+  (`true`, `TRUE`, `True`) or `1`; everything else is false.
 - If any handover env or renounce set and `admin != deployer`, errors.
 - If renounce true, all four handover addresses required.
 - Payment token selection:
@@ -455,33 +453,39 @@ sets env on the forge child, `None` removes it from inherited env:
 - `RENOUNCE_ADMIN` = "true" if renounce_admin else removed
 - `OVERWRITE_DEPLOYMENT` = "true" if overwrite else removed
 
-Other inherited environment variables are **not** cleared (including
-`RPC_URL`, `ETHERSCAN_API_KEY`, `FOUNDRY_*`, etc.) despite the module-level doc
-saying "removes unrelated inherited environment variables". See `CONCERNS.md`.
+Other inherited environment variables are **not** cleared (including `RPC_URL`,
+`ETHERSCAN_API_KEY`, `FOUNDRY_*`, etc.); the module-level doc now documents this
+accurately.
 
 ### 4.5 `DescriptorBackup`
 
-`capture(path)` reads existing file bytes (or records None). `restore()` writes
-old bytes back if existed, or removes the file (and attempts to remove empty
-parent `deployments` directory) if it did not exist. Errors are ignored with `let
-_ = ...`. Purpose: `forge script` writes the descriptor even during simulation
-(no `--broadcast`), so dry runs/aborted runs must not leave a simulated
-`deployments/<chainId>.json` behind (which would also trigger the deploy script's
-anti-overwrite guard on the real broadcast run).
+`capture(path)` reads existing file bytes (or records None). `restore() ->
+Result<()>` writes old bytes back if existed, or removes the file (and attempts
+to remove an empty parent `deployments` directory) if it did not exist, returning
+an error if the write/remove fails. Callers propagate restore failures or attach
+them as context to a forge failure (`restore_after_error`). Purpose: `forge
+script` writes the descriptor even during simulation (no `--broadcast`), so dry
+runs/aborted runs must not leave a simulated `deployments/<chainId>.json` behind
+(which would also trigger the deploy script's anti-overwrite guard on the real
+broadcast run).
 
-### 4.6 Setup unit tests (11 tests)
+### 4.6 Setup unit tests (12 tests)
 
 `parses_private_key_and_derives_address`, `rejects_bad_private_keys`,
 `parses_addresses_and_rejects_zero`, `formats_native_balance`,
-`known_tokens_match_deploy_script_defaults` (repeat constants, not cross-read of
-Deploy.s.sol), `network_helpers_cover_known_and_custom_chains`,
+`known_tokens_match_deploy_script_defaults` (now reads `script/Deploy.s.sol` and
+asserts each built-in address appears), `network_helpers_cover_known_and_custom_chains`,
 `plan_env_sets_mock_and_removes_inherited_vars`,
 `plan_env_encodes_token_handover_and_renounce`,
 `descriptor_backup_restores_absent_and_existing_files`,
 `display_path_strips_windows_verbatim_prefix_only`,
-`role_hash_matches_access_control_names`. There are no unit tests for prompt
-loops, RPC interactions, `post_deploy`, or the live `forge` invocation;
+`role_hash_matches_access_control_names`,
+`env_bool_is_case_insensitive_for_true_and_one`. There are no unit tests for
+prompt loops, RPC interactions, `post_deploy`, or the live `forge` invocation;
 those were validated manually against local Anvil according to repo history.
+`is_testnet_chain` now also includes Hoodi (560048) alongside 31337/84532/
+11155111/17000/421614/11155420; other chains default to live confirmation
+(`DEPLOY`).
 
 ---
 
@@ -515,8 +519,12 @@ Source: `crates/cli/src/tui/mod.rs` (entry/event loop), `model.rs` (pure state),
 ### 5.2 Async worker model
 
 `worker::spawn(WorkerConfig { chain_id, deployments_dir, rpc_url })` creates two
-tokio `mpsc` channels and spawns one background task (`worker`). The UI/event loop
-is synchronous (blocking event poll 50 ms), exchanging:
+tokio `mpsc` channels and spawns one background task (`worker`). The worker stays
+alive after configuration/descriptor/RPC errors: each `Connect`/`Fetch` request
+re-reads `deployments/<chainId>.json` and parses the RPC URL (`connect_from_config`
+/ `fetch_from_config`), returning `ConnectionFailed`/`Item{Err}` on failure, so
+pressing `r` after fixing the descriptor or RPC URL recovers instead of hanging.
+The UI/event loop is synchronous (blocking event poll 50 ms), exchanging:
 
 - Requests (channel cap 64):
   - `Connect` — re-read descriptor, validate endpoint (chainId + code at
@@ -538,19 +546,20 @@ new requests (e.g., after moving selection/refresh) which are sent immediately.
 Fetch functions:
 - Work: `getWork`; rows claimant, status, contentHash, metadataURI,
   attestationUid, claimedAt (formatted), verifiedAt, terminatedAt (formatted).
-- Grant: `grantOf`; if status 0 returns error "grant #id does not exist";
-  `exists`, `ownerOf` if exists else "(none)", `isActive`; rows status, active,
-  holder, grantor, beneficiary, transferable, exclusive, workId, worksRoot,
-  deedHash, scopeHash, validFrom, validTo, mintedAt, revokedAt, supersededBy.
+- Grant: `exists` first (if false returns error "grant #id does not exist"),
+  then `grantOf`, `ownerOf`, `isActive`; rows status, active, holder, grantor,
+  beneficiary, transferable, exclusive, workId, worksRoot, deedHash, scopeHash,
+  validFrom, validTo, mintedAt, revokedAt, supersededBy.
 - Offer: `offerOf`; status 0 error; rows status, grantor, beneficiary, price +
   token, workId, worksRoot, deedHash, scopeHash, transferable, exclusive,
   licenseValidFrom/To, offerExpiresAt, acceptedBy, grantTokenId.
-- Manifest: `getManifest`, `linkedLicenses`; rows operator, manifestHash,
-  manifestURI, publishedAt, active, coverageUid; notes per linked token: status,
-  active, holder (short hex), workId, live-for-operator.
-- It does **not** fetch RoyaltyVault data or coverage validity (`isCoverageValid`)
-  separately; only registries listed in `Contracts` (work/license/model) are
-  endpoint-checked.
+- Manifest: `getManifest`, `linkedLicenses`, `isCoverageValid`; rows operator,
+  manifestHash, manifestURI, publishedAt, active, coverageUid, coverageValid;
+  notes per linked token: status, active, holder (short hex), workId,
+  live-for-operator.
+- It does **not** fetch RoyaltyVault data; only registries listed in `Contracts`
+  (work/license/model) are endpoint-checked (the deployment model still ignores
+  `royaltyVault`/`admin`; a Vault tab remains future work).
 
 ### 5.3 Pure state model (`App`)
 
@@ -621,9 +630,10 @@ Behavior:
   waiting/loading/empty/error states; loaded shows 16-char padded cyan labels
   then value; notes appended under blank line + `Declared licenses (n)` bold
   heading and gray lines; wraps text; `Paragraph::scroll((scroll,0))` with
-  `scroll = min(app.detail_scroll, lines.len().saturating_sub(inner.height))`.
-  This scroll clamp uses logical line count, not wrapped display line count (see
-  CONCERNS for small-terminal scrolling limitation).
+  `max_scroll` computed from `Paragraph::line_count(inner.width)` (using the
+  `unstable-rendered-line-info` ratatui feature) minus `inner.height`, so the
+  clamp accounts for wrapped display rows and the bottom of long values is
+  reachable on narrow terminals.
 - Footer: status line truncated width; hints line:
   `↑↓/jk move · PgUp/PgDn ±10 · g/G ends · Tab/1-4 tab · Enter reload · [/] scroll · r refresh · / jump · ? help · q quit`.
 - Help popup: 74% width, 84% height, centered; list of navigation/general keys
@@ -646,7 +656,10 @@ validation; help overlay and quit; refresh resets; connection failure; detail
 scroll clamp; page keys ±10. UI tests (in `ui.rs`, 7): header/tabs/list/detail
 render; loading/empty states; connection failure/detail error; manifest notes and
 grants; help overlay and close; jump overlay and error; tiny terminal fallback.
-Other lib tests total 20 (model+ui); worker has no direct network tests.
+Worker test (1): `worker_stays_alive_after_config_error_and_retries` verifies a
+second `Connect` is answered after a startup descriptor/config error and a
+following `Fetch` returns an item error. Lib tests total 21 (model+ui+worker).
+There are still no live/mock-provider tests for successful RPC fetches.
 
 ---
 

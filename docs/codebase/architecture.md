@@ -128,7 +128,7 @@ structs in `LicenseRegistry` and `ModelRegistry`).
 | Value | Name | Meaning |
 |---:|---|---|
 | 0 | `None` | Never created |
-| 1 | `Open` | Acceptable until `offerExpiresAt` (0 = never) |
+| 1 | `Open` | Acceptable while `now < offerExpiresAt` (0 = never; exclusive expiry) |
 | 2 | `Accepted` | Paid for / accepted; grant minted and `acceptedGrantTokenId` recorded |
 | 3 | `Cancelled` | Withdrawn by grantor before acceptance |
 
@@ -170,7 +170,7 @@ structs in `LicenseRegistry` and `ModelRegistry`).
 | `deedHash` | `bytes32` | Hash committing to legal deed text; non-zero |
 | `scopeHash` | `bytes32` | Hash committing to scope JSON; non-zero |
 | `validFrom` | `uint64` | Start of license window (defaults to mint time if 0) |
-| `validTo` | `uint64` | End of license window; `0` = perpetual |
+| `validTo` | `uint64` | End of license window; `0` = perpetual; exclusive boundary (`validFrom <= t < validTo`) |
 | `mintedAt` | `uint64` | Creation timestamp |
 | `revokedAt` | `uint64` | Timestamp of revoke/supersede/dispute/void; `0` when never terminated or after reinstatement |
 | `transferable` | `bool` | If false, token is permanently soulbound (EIP-5192 `locked() == true`) |
@@ -195,7 +195,7 @@ structs in `LicenseRegistry` and `ModelRegistry`).
 | `deedHash` / `scopeHash` | `bytes32` | Terms commitments |
 | `licenseValidFrom` | `uint64` | 0 defaults to accept time |
 | `licenseValidTo` | `uint64` | 0 = perpetual |
-| `offerExpiresAt` | `uint64` | 0 = never; offer cannot be accepted after this timestamp (`now > expiry`) |
+| `offerExpiresAt` | `uint64` | 0 = never; offer cannot be accepted at/after this timestamp (`now >= expiry`; exclusive) |
 | `price` | `uint256` | Upfront amount in `token` base units; 0 = free |
 | `transferable`, `exclusive` | `bool` | Same rules as grants |
 | `status` | `OfferStatus` | Open / Accepted / Cancelled |
@@ -302,9 +302,10 @@ Important details:
   usable". `LicenseRegistry.isActive(tokenId)` additionally requires:
   - an existing owner (ERC-721 token exists / not burned — there is no burn),
   - `validFrom <= now`,
-  - `validTo == 0 || now <= validTo` (note: point-in-time liveness is inclusive
-    at `validTo`; the settlement period check uses `periodEnd <= validTo` for
-    half-open periods),
+  - `validTo == 0 || now < validTo` (license windows are half-open
+    `[validFrom, validTo)`; settlement periods are half-open too, so `periodEnd
+    <= validTo` is allowed and the last valid instant is `validTo - 1` in integer
+    seconds),
   - underlying work is currently `Verified` (or root currently `Verified`).
   A grant whose status is still `Active` can therefore be expired or suspended
   indirectly when its source work/root leaves `Verified`.
@@ -323,11 +324,12 @@ Important details:
   - `exclusive == true` requires `transferable == false` and single-work
     (`worksRoot == 0`).
   - At mint, `_exclusiveGrant[workId]` is checked against any existing exclusive
-    that is `_isLive` (status Active, owner exists, not past `validTo`; ignores
+    that is `_isLive` (status Active, owner exists, `now < validTo`; ignores
     `validFrom`, so a future-dated exclusive conflicts too). The marker is set
     before the mint callback.
-  - `voidGrant` / revoke / supersede / dispute clear the marker when it points to
-    this token; reinstatement of a disputed exclusive checks for a newer live
+  - `voidGrant` / revoke / supersede / adjudicate(true) clear the marker when it
+    points to this token (dispute leaves it for the reinstatement conflict
+    check); reinstatement of a disputed exclusive checks for a newer live
     exclusive and reverts `ExclusiveConflict` if one exists, otherwise restores
     the marker.
   - Exclusive grants cannot be rented (`setUser` checks `g.exclusive` first and
@@ -359,7 +361,8 @@ createOffer ──► Open ──(cancelOffer by grantor)──► Cancelled
   license window not already expired (`licenseValidTo == 0` perpetual or `> now`
   and `> start`); `offerExpiresAt == 0` or `> now`.
 - Offers do not auto-expire in storage; `acceptOffer` checks
-  `offerExpiresAt != 0 && now > offerExpiresAt` and reverts `OfferExpired`.
+  `offerExpiresAt != 0 && now >= offerExpiresAt` and reverts `OfferExpired`
+  (exclusive expiry, consistent with creation rejecting `offerExpiresAt <= now`).
   Acceptance also re-runs `_issue`, which re-checks source claimant/root owner
   and current verification; if the work/root was voided after offer publication,
   acceptance reverts `WorkNotLicensable` / `WorksRootNotLicensable`. If the
@@ -380,6 +383,8 @@ createOffer ──► Open ──(cancelOffer by grantor)──► Cancelled
 
 - `setUser(tokenId, user, expires)` can only be called by the current token owner
   (`msg.sender == ownerOf(tokenId)`; ERC-721 approvals/operators cannot rent).
+  This is a deliberate deviation from ERC-4907's standard allowance for approved
+  operators; `supportsInterface` still advertises ERC-4907.
 - Reverts `ExclusiveNotRentable` if grant is exclusive, even before status checks.
 - Requires grant `status == Active` and `_isActive(tokenId)` (currently within
   window and underlying source verified).
@@ -399,6 +404,9 @@ createOffer ──► Open ──(cancelOffer by grantor)──► Cancelled
   the active rental interval at `now` (never extends past recorded expiry) and
   deletes active fields, emitting `UpdateUser(token, 0, 0)`. Historical rental
   intervals are retained for arrears settlement and `wasAuthorizedUserFor`.
+- ERC-721 self-transfers (`transferFrom(owner, owner, tokenId)`) are treated as a
+  no-op for AILR owner history, renter state and `GrantTransferred` events; only
+  the standard ERC-721 `Transfer(owner, owner, tokenId)` log is emitted.
 - `userOf` implements the ERC-4907 standard `UpdateUser` event and interface id
   0xad092b5c; `supportsInterface` also advertises EIP-5192 0xb45a3c0e.
 
@@ -409,11 +417,13 @@ createOffer ──► Open ──(cancelOffer by grantor)──► Cancelled
   `manifestHash`/`manifestURI`, clears `coverageUid` if set (emits
   `CoverageCleared`), clears all declared licenses via `_clearLicenses` (emits
   `LicensesCleared` only if there was at least one), then emits `ManifestUpdated`.
-- `deactivate` is operator-only, active-only; sets `active = false`, emits
-  `ManifestDeactivated`. It does **not** clear `coverageUid` or declarations and
-  there is no reactivation function. Views (`isDeclarationLive`,
-  `isCoverageValid`, `attestCoverage`, etc.) reject or return false based on
-  `active`. (See `CONCERNS.md` for the stale-data note.)
+- `deactivate` is operator-only, active-only and terminal (no reactivation
+  function). It sets `active = false`, clears `coverageUid` if set (emits
+  `CoverageCleared`), clears declarations via `_clearLicenses` (emits
+  `LicensesCleared` if non-empty), and emits `ManifestDeactivated`. Raw getters
+  and the CLI/TUI therefore cannot show stale coverage/declarations on an inactive
+  manifest. Inactive manifests reject update/declare/unlink/attest and
+  `isDeclarationLive`/`isCoverageValid` return false.
 - `declareLicenses(manifestId, tokenIds[])` is operator-only, active-only:
   - iterates in caller-supplied order,
   - rejects duplicate already-linked token (`AlreadyDeclared`),
@@ -422,8 +432,10 @@ createOffer ──► Open ──(cancelOffer by grantor)──► Cancelled
   - enforces total linked count <= `MAX_DECLARED_LICENSES = 64`; duplicate check
     runs before cap check, so a duplicate at the cap reports `AlreadyDeclared`,
   - appends token IDs and sets flags, emits `LicenseDeclared` per token,
-  - if any coverage existed, clears it and emits `CoverageCleared` at the end
-    (even if the passed array was empty, which is allowed and does nothing else).
+  - an empty `tokenIds` array is a no-op (after operator/active checks) and does
+    not clear existing coverage;
+  - if any coverage existed and at least one token was declared, clears it and
+    emits `CoverageCleared` at the end.
 - `unlinkLicense` is operator-only, active-only, requires token currently linked;
   swap-removes from the array (last element moves into the removed slot; order is
   not preserved), clears flag, clears coverage if present (`CoverageCleared`),
@@ -432,9 +444,9 @@ createOffer ──► Open ──(cancelOffer by grantor)──► Cancelled
   active manifest, non-zero UID, at least one declared license, and **every**
   declared license currently authorized to the operator; then sets
   `coverageUid` and emits `CoverageAttested`.
-- `clearCoverage(manifestId)` is `AUDITOR_ROLE`-only; exists-check via `_manifest`,
-  sets `coverageUid = 0`, emits `CoverageCleared` (allowed even if inactive or
-  already zero).
+- `clearCoverage(manifestId)` is `AUDITOR_ROLE`-only; exists-check via `_manifest`.
+  If `coverageUid` is already zero it is a no-op (no event); otherwise sets it to
+  zero and emits `CoverageCleared`.
 - Dynamic views:
   - `isDeclarationLive(manifestId, tokenId)`: active manifest + linked + operator
     currently authorized (`isAuthorizedUser`).
@@ -475,10 +487,11 @@ Helpers and their exact meanings:
 | `WorkRegistry.wasVerifiedAt(workId, ts)` | Last verified interval with `start <= ts`; true if `end == 0 || ts < end` | Reverts for unknown work id (`_work` called) |
 | `WorkRegistry.wasVerifiedThroughout(workId, s, e)` | `e > s` and an interval with `start <= s` and `(end == 0 || end >= e)` | A single interval must cover the whole period; gaps between closed and reopened intervals are not merged |
 | `WorkRegistry.wasWorksRootVerifiedAt/Throughout` | Same for roots | Reverts unknown root |
-| `LicenseRegistry.wasActiveThroughout(tokenId, s, e)` | Same interval logic on `_grantIntervals` only | **Does not check `validFrom`, `validTo`, grant status `None`, or source verification.** A future-dated grant minted now with `validFrom` later can return true for an early period between mint and `validFrom`. `RoyaltyVault` separately checks window/source; external integrators should use `wasValidAt` or replicate all checks (see `CONCERNS.md`) |
-| `LicenseRegistry.wasValidAt(tokenId, ts)` | Rejects `None`/`Voided`; requires `ts >= validFrom`, `ts >= mintedAt`, `validTo == 0 || ts <= validTo`, grant active interval at `ts`, and source work/root verified at `ts` | Lightweight point-in-time check; `validTo` boundary is inclusive here (`ts > validTo` false at exact equality). Does not check payer authorization or transfers |
+| `LicenseRegistry.wasActiveThroughout(tokenId, s, e)` | Rejects `e <= s`, status `None`/`Voided`, `s < validFrom`, or `e > validTo` (when `validTo != 0`); requires a grant-active interval covering `[s, e)`. Does **not** check source verification (use `wasLicensedThroughout` or `wasValidAt`/`wasLicensedAt`). | Window/status are enforced; future-dated/expired periods are rejected. Historical lookups are O(log n) via binary search over sorted intervals |
+| `LicenseRegistry.wasValidAt(tokenId, ts)` | Rejects `None`/`Voided`; requires `ts >= validFrom`, `ts >= mintedAt`, `validTo == 0 || ts < validTo` (exclusive), grant active interval at `ts`, and source work/root verified at `ts` | Combined point-in-time validity; does not check payer authorization or transfers |
 | `LicenseRegistry.wasAuthorizedUserFor(tokenId, who, s, e)` | `who != 0`; returns true if owner interval or rental interval for `who` covers `[s, e)` | Historical owner/renter can settle for their period; a new holder cannot settle for a pre-acquisition period; intervals are append-only across transfers/re-renting |
-| `LicenseRegistry.wasLicensedAt/Throughout(tokenId, ...)` | Checks only that grant exists (`status != None`) and delegates to WorkRegistry `wasVerifiedAt/Throughout` of its work or root | **Does not check grant status, `validFrom`, `validTo`, or revocation; it is specifically about source verification.** Name is potentially misleading; use `wasValidAt` for combined point-in-time validity |
+| `LicenseRegistry.wasLicensedAt(tokenId, ts)` | Equivalent to `wasValidAt(tokenId, ts)` | Full point-in-time usability check (status/window/active interval/source) |
+| `LicenseRegistry.wasLicensedThroughout(tokenId, s, e)` | Rejects `e <= s`, status `None`/`Voided`, window violation; requires grant-active interval and source verified throughout `[s, e)` | Full period usability check; O(log n) interval lookup |
 
 `WorkRegistry.wasVerifiedAt` scalar fields vs intervals:
 
@@ -486,11 +499,14 @@ Helpers and their exact meanings:
   every reinstatement; the intervals preserve the full history.
 - `terminatedAt` is set on dispute if previously Verified (or on void if not
   already set), and reset to 0 on reinstatement.
-- `WorkRegistry` intervals are appended in non-decreasing start order and scanned
-  backwards from the end.
+- Interval histories are appended in non-decreasing start order. Both registries
+  use a binary search (`_startedCount`) to find the latest interval starting at or
+  before a timestamp, making historical lookups O(log n) storage reads instead of
+  O(n) scans. Histories can still grow via role-driven dispute/reinstate cycles or
+  rentals; storage growth remains, but query gas grows logarithmically.
 - `LicenseRegistry` active intervals start at **mint time**, not at `validFrom`,
-  even for future-dated grants. `wasValidAt` therefore also checks
-  `ts >= validFrom` and `ts >= mintedAt`.
+  even for future-dated grants. `wasValidAt`/`wasActiveThroughout` therefore also
+  check the `validFrom`/`validTo` window and `mintedAt`.
 
 > **Explanation — append-only history**
 > Instead of overwriting past state, the contracts append closed time intervals
@@ -723,9 +739,13 @@ choice).
   other chains require an explicit `PAYMENT_TOKEN`, or chain 31337 with
   `ALLOW_MOCK_USDC=true` deploys test-only `MockUSDC` (permissionless `mint`,
   never for production).
-- **MockUSDC** is in `contracts/mocks/MockUSDC.sol` and is an ERC-20 whose
-  `mint` is callable by anyone; that is intentional for local tests and a
-  deliberate hazard if mistakenly used on a real deployment.
+- **MockUSDC** is in `contracts/mocks/MockUSDC.sol`, is an ERC-20 with 6 decimals
+  (matching USDC) whose `mint` is callable by anyone; that is intentional for
+  local tests and a deliberate hazard if mistakenly used on a real deployment.
+- **Offer token trust:** offers can be denominated in any ERC-20 selected by the
+  grantor; the balance-delta check cannot prove payment for a malicious token
+  that spoofs `balanceOf`. Acceptors must verify `Offer.token` is a trusted token
+  (e.g. USDC). See `CONCERNS.md` F-07/C-16.
 
 ---
 
@@ -852,7 +872,12 @@ See [`../FEATURES.md`](../FEATURES.md) for stakeholder-oriented gaps and
   automatically resolve them from the NFTs.
 - Work tokens are soulbound by custom transfer check, not EIP-5192 (`locked()`
   only exists on LicenseRegistry).
-- `ModelRegistry.deactivate` leaves coverage/declarations stored (views treat
-  inactive as invalid, but raw getters can show stale data).
+- `ModelRegistry.deactivate` clears coverage and declarations (fixed); no
+  reactivation path exists by design.
+- `Offer.token` arbitrary-ERC-20 trust and permissionless root squatting remain
+  risks (F-07/C-16/C-22 in `CONCERNS.md`); no on-chain fiat/rate enforcement or
+  forced payment exists (C-01/C-02).
+- `RENOUNCE_ADMIN=true` removes `DEFAULT_ADMIN_ROLE` from everyone, making role
+  assignment permanently immutable; plan handover keys accordingly.
 - Off-chain attestation systems (EAS etc.), indexer, web UI, and compliance layer
   are integration choices, not included here.

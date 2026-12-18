@@ -3,13 +3,13 @@
 //! The chain stores commitments, not prose. Every value a grant, offer or manifest
 //! refers to is a hash produced by the functions in this crate:
 //!
-//! | On-chain value  | How it is computed                                              |
-//! |-----------------|-----------------------------------------------------------------|
-//! | `deedHash`      | `keccak256(deed text UTF-8 bytes)`                              |
-//! | `scopeHash`     | `keccak256(canonical_json(scope object))`                       |
-//! | `manifestHash`  | `keccak256(canonical_json(manifest object))`                    |
-//! | `reportHash`    | `keccak256(canonical_json(usage report object))`                |
-//! | Merkle leaf     | `keccak256(keccak256(abi.encode(uint256 workId)))`              |
+//! | On-chain value  | How it is computed                                                         |
+//! |-----------------|----------------------------------------------------------------------------|
+//! | `deedHash`      | `keccak256(utf8("ailr:v1:deed:") || utf8(deed text))`                       |
+//! | `scopeHash`     | `keccak256(utf8("ailr:v1:scope:") || utf8(canonical_json(scope)))`          |
+//! | `manifestHash`  | `keccak256(utf8("ailr:v1:manifest:") || utf8(canonical_json(manifest)))`    |
+//! | `reportHash`    | `keccak256(utf8("ailr:v1:report:") || utf8(canonical_json(report)))`        |
+//! | Merkle leaf     | `keccak256(keccak256(abi.encode(uint256 workId)))`                          |
 //!
 //! Each hash is domain-separated with a versioned prefix (`ailr:v1:<type>:`), so a
 //! digest produced for one role cannot be reinterpreted as another. Canonical JSON

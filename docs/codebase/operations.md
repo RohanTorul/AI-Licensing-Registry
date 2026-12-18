@@ -68,15 +68,18 @@ cargo build --release          # builds target/release/registry-cli, registry-tu
 `SKIP_ABI_DRIFT_CHECK=1` is set; CI builds contracts first. Use
 `SKIP_ABI_DRIFT_CHECK=1 cargo test` only for quick local Rust-only runs.
 
-Expected baseline at documentation time: 122 Foundry test cases + 53 Rust tests
+Current verified baseline: 131 Foundry test cases + 55 Rust tests = 186 total
 (see [`testing.md`](./testing.md)).
 
 ---
 
 ## 3. Environment variables
 
-`.env.example` lists the variables; never commit a filled `.env`. Foundry scripts
-read environment variables directly (the guided setup also reads them).
+`.env.example` lists the variables; never commit a filled `.env`. Optional
+variables are commented out in the template because leaving an optional key
+present-but-empty can confuse Foundry's environment parsing; uncomment only the
+values you need. Foundry scripts read environment variables directly (the guided
+setup also reads them).
 
 ### Deploy script / guided setup
 
@@ -156,9 +159,11 @@ Key safeguards:
 - full plan review, **simulation with no broadcast**, explicit confirmation
   (`y` default on test/local chains; typing exact `DEPLOY` on live chains);
 - after broadcast: descriptor admin consistency, code present at all four
-  contracts, 8 expected role checks, optional explorer verification;
+  contracts, 8 expected role checks (a `hasRole` RPC read error fails verification
+  rather than warning and continuing), optional explorer verification;
 - `DescriptorBackup` removes/restores any descriptor written by the simulation so
-  dry runs and aborted runs leave no fake deployment file.
+  dry runs and aborted runs leave no fake deployment file; restore failures are
+  reported as errors instead of ignored.
 
 Non-interactive mode (scripts/CI):
 
@@ -247,10 +252,13 @@ written by `_writeDeployment`:
 }
 ```
 
-`startBlock` is intended for indexers; `deployedAt` is `vm.getBlockTimestamp()`
-at script execution. The descriptor is the source for `registry-cli setup`
-post-checks (`admin`, `royaltyVault`) and for CLI/TUI inspection (which parse
-`chainId`, `paymentToken`, `workRegistry`, `licenseRegistry`, `modelRegistry`).
+`startBlock` is an advisory estimate (`block.number + 1` captured before
+broadcast; confirm the actual first deployment transaction block on-chain before
+using it for an indexer); `deployedAt` is `vm.getBlockTimestamp()` at script
+execution. The descriptor is the source for `registry-cli setup` post-checks
+(`admin`, `royaltyVault`) and for CLI/TUI inspection (which parse `chainId`,
+`paymentToken` [now optional], `workRegistry`, `licenseRegistry`,
+`modelRegistry`).
 
 ### 4.4 Source verification
 
@@ -261,17 +269,22 @@ python3 script/verify_sources.py <chainId> --dry-run   # prints commands only
 
 - Must run from repository root (script reads `deployments/<chainId>.json`
   relative to current directory).
+- Validates the descriptor has the required fields (`admin`, `workRegistry`,
+  `licenseRegistry`, `modelRegistry`, `royaltyVault`, `paymentToken`) and reports
+  a clean error if missing/malformed instead of an uncaught `KeyError`.
 - Reads each contract address; ABI-encodes constructor args with `cast
   abi-encode`: `WorkRegistry(address admin)`, `LicenseRegistry(address admin,
   address workRegistry)`, `ModelRegistry(address admin, address licenseRegistry)`,
   `RoyaltyVault(address paymentToken, address licenseRegistry)`.
 - Runs `forge verify-contract <address> <source> --chain <id>
-  --constructor-args <encoded>` (plus `--etherscan-api-key` when key provided) per
-  contract; stops at first non-zero exit.
-- Without `--dry-run`, requires `ETHERSCAN_API_KEY`. With `--dry-run`, no key is
-  required to run, but if `ETHERSCAN_API_KEY` is set in the environment the
-  printed command includes the key (see `CONCERNS.md`).
-- The guide setup's interactive post-deploy prompt can run this script for
+  --constructor-args <encoded>` per contract; stops at first non-zero exit.
+- `ETHERSCAN_API_KEY` is passed to `forge` via child-process environment (forge's
+  `--etherscan-api-key` env fallback), never printed in dry-run output and never
+  placed in command-line arguments.
+- Without `--dry-run`, requires `ETHERSCAN_API_KEY`. `--dry-run` still requires
+  `cast`/`forge` on PATH because it ABI-encodes constructor args to print the
+  commands.
+- The guided setup's interactive post-deploy prompt can run this script for
   non-local chains using env or hidden-prompt key.
 
 ---
@@ -391,8 +404,10 @@ Two jobs triggered on every push and pull_request:
 5. `cargo clippy --workspace --all-targets -- -D warnings`
 6. `cargo test --workspace`
 
-No CI job currently runs the guided setup wizard end-to-end against Anvil or
-tests `verify_sources.py` beyond the dry-run count. See `testing.md`.
+CI baseline: 131 Foundry tests and 55 Rust tests (18 CLI/setup + 21 CLI library/
+TUI + 16 encoding). No CI job currently runs the guided setup wizard end-to-end
+against Anvil or tests `verify_sources.py` beyond the dry-run count/secret-safe
+output. See `testing.md`.
 
 ---
 
@@ -458,7 +473,7 @@ tests `verify_sources.py` beyond the dry-run count. See `testing.md`.
   `docs/video/` (README there documents the reproducible video/audio pipeline and
   the preserved original/v2 videos).
 - Audit trail: `AUDIT.md`, `AUDIT-FOLLOWUP.md`, `AUDIT-FOLLOWUP-2.md`,
-  `AUDIT-FOLLOWUP-3.md`, `SECURITY.md`.
+  `AUDIT-FOLLOWUP-3.md`, `AUDIT-FOLLOWUP-4.md`, `SECURITY.md`.
 - Complete codebase docs: this directory (`docs/codebase/`).
 - Generated media/build directories `docs/video/.build/` and Foundry `out/`,
   `cache/`, `broadcast/`, `deployments/`, Rust `target/` are gitignored; do not

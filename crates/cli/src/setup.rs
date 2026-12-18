@@ -7,7 +7,8 @@
 //!
 //! The wizard never writes private keys or API keys to disk. It invokes the Foundry
 //! `Deploy.s.sol` script as a child process with the validated configuration and
-//! removes unrelated inherited environment variables from that child.
+//! overrides/removes the deployment-related environment variables it manages
+//! (`plan_env`); other inherited environment variables are otherwise left as-is.
 
 use std::env;
 use std::io::{self, IsTerminal, Write};
@@ -418,13 +419,12 @@ async fn run_interactive(
     let backup = DescriptorBackup::capture(&descriptor)?;
     println!("\n  Running deployment simulation (no transactions will be sent)...");
     if let Err(e) = run_forge(root, forge_bin, &plan, &key_hex, false) {
-        backup.restore();
-        return Err(e);
+        return Err(restore_after_error(&backup, e));
     }
     println!("  [ok] Simulation succeeded.");
 
     if args.dry_run {
-        backup.restore();
+        backup.restore()?;
         println!("\nDry run complete - nothing was broadcast.");
         return Ok(());
     }
@@ -443,18 +443,17 @@ async fn run_interactive(
         typed == "DEPLOY"
     };
     if !confirmed {
-        backup.restore();
+        backup.restore()?;
         println!("Aborted before broadcast - nothing was sent.");
         return Ok(());
     }
 
     // Remove the simulated descriptor before broadcasting: Deploy.s.sol refuses to
     // overwrite an existing descriptor unless OVERWRITE_DEPLOYMENT is set.
-    backup.restore();
+    backup.restore()?;
     println!("  Broadcasting via forge script --broadcast ...");
     if let Err(e) = run_forge(root, forge_bin, &plan, &key_hex, true) {
-        backup.restore();
-        return Err(e);
+        return Err(restore_after_error(&backup, e));
     }
     println!("  [ok] Deployment broadcast.");
     post_deploy(&plan, python_bin, true).await
@@ -584,18 +583,17 @@ async fn run_non_interactive(
     let backup = DescriptorBackup::capture(&descriptor)?;
     println!("\nRunning deployment simulation (no transactions sent)...");
     if let Err(e) = run_forge(root, forge_bin, &plan, &key_hex, false) {
-        backup.restore();
-        return Err(e);
+        return Err(restore_after_error(&backup, e));
     }
     println!("[ok] Simulation succeeded.");
 
     if args.dry_run {
-        backup.restore();
+        backup.restore()?;
         println!("Dry run complete - nothing was broadcast.");
         return Ok(());
     }
     if !args.yes {
-        backup.restore();
+        backup.restore()?;
         println!(
             "Non-interactive mode does not broadcast without --yes. Re-run with --yes to broadcast."
         );
@@ -606,10 +604,9 @@ async fn run_non_interactive(
     }
     // Restore/remove the simulation descriptor before broadcasting: Deploy.s.sol
     // has an anti-overwrite guard and the broadcast run must create a fresh one.
-    backup.restore();
+    backup.restore()?;
     if let Err(e) = run_forge(root, forge_bin, &plan, &key_hex, true) {
-        backup.restore();
-        return Err(e);
+        return Err(restore_after_error(&backup, e));
     }
     println!("[ok] Deployment broadcast.");
     post_deploy(&plan, python_bin, false).await
@@ -647,15 +644,27 @@ impl DescriptorBackup {
         })
     }
 
-    fn restore(&self) {
+    fn restore(&self) -> Result<()> {
         if let Some(bytes) = &self.previous {
-            let _ = std::fs::write(&self.path, bytes);
+            std::fs::write(&self.path, bytes)
+                .with_context(|| format!("could not restore {}", display_path(&self.path)))?;
         } else if self.path.exists() {
-            let _ = std::fs::remove_file(&self.path);
+            std::fs::remove_file(&self.path)
+                .with_context(|| format!("could not remove {}", display_path(&self.path)))?;
             if let Some(parent) = self.path.parent() {
                 let _ = std::fs::remove_dir(parent); // only succeeds if it is empty
             }
         }
+        Ok(())
+    }
+}
+
+fn restore_after_error(backup: &DescriptorBackup, error: anyhow::Error) -> anyhow::Error {
+    match backup.restore() {
+        Ok(()) => error,
+        Err(restore_error) => error.context(format!(
+            "also failed to restore descriptor: {restore_error:#}"
+        )),
     }
 }
 
@@ -719,7 +728,7 @@ fn network_label_for(chain_id: u64) -> String {
 fn is_testnet_chain(chain_id: u64) -> bool {
     matches!(
         chain_id,
-        31337 | 84532 | 11155111 | 17000 | 421614 | 11155420
+        31337 | 84532 | 11155111 | 17000 | 560048 | 421614 | 11155420
     )
 }
 
@@ -1280,12 +1289,13 @@ async fn post_deploy(plan: &Plan, python_bin: &str, interactive: bool) -> Result
                 );
             }
             Err(e) => {
-                println!("    [warn] {contract} {role_name}: hasRole call failed: {e}");
+                roles_ok = false;
+                println!("    [FAIL] {contract} {role_name}: hasRole call failed: {e}");
             }
         }
     }
     if !roles_ok {
-        bail!("one or more on-chain roles do not match the requested configuration - inspect before using this deployment");
+        bail!("one or more on-chain role checks failed or mismatched the requested configuration - inspect before using this deployment");
     }
     println!("  [ok] Contract code and expected role assignments verified.");
 
@@ -1352,11 +1362,15 @@ fn env_opt(name: &str) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
+fn parse_bool_value(value: Option<&str>) -> bool {
+    match value {
+        Some(v) => v.eq_ignore_ascii_case("true") || v == "1",
+        None => false,
+    }
+}
+
 fn env_bool(name: &str) -> bool {
-    matches!(
-        env_opt(name).as_deref(),
-        Some("true") | Some("TRUE") | Some("1")
-    )
+    parse_bool_value(env_opt(name).as_deref())
 }
 
 fn parse_optional_env_address(name: &str) -> Result<Option<Address>> {
@@ -1574,24 +1588,41 @@ mod tests {
 
     #[test]
     fn known_tokens_match_deploy_script_defaults() {
-        assert_eq!(
-            known_payment_token(10),
-            Some(addr("0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85"))
-        );
-        assert_eq!(
-            known_payment_token(8453),
-            Some(addr("0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"))
-        );
-        assert_eq!(
-            known_payment_token(42161),
-            Some(addr("0xaf88d065e77c8cC2239327C5EDb3A432268e5831"))
-        );
-        assert_eq!(
-            known_payment_token(84532),
-            Some(addr("0x036CbD53842c5426634e7929541eC2318f3dCF7e"))
-        );
+        let expected = [
+            (10u64, "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85"),
+            (8453, "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"),
+            (42161, "0xaf88d065e77c8cC2239327C5EDb3A432268e5831"),
+            (84532, "0x036CbD53842c5426634e7929541eC2318f3dCF7e"),
+        ];
+        let deploy_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../script/Deploy.s.sol");
+        let deploy_src = std::fs::read_to_string(&deploy_path)
+            .unwrap_or_else(|e| panic!("cannot read {}: {e}", deploy_path.display()));
+        for (chain, address) in expected {
+            assert_eq!(known_payment_token(chain), Some(addr(address)));
+            assert!(
+                deploy_src.contains(address),
+                "Deploy.s.sol is missing built-in token {address} for chain {chain}"
+            );
+        }
         assert_eq!(known_payment_token(31337), None);
         assert_eq!(known_payment_token(1), None);
+    }
+
+    #[test]
+    fn env_bool_is_case_insensitive_for_true_and_one() {
+        for truthy in [Some("true"), Some("TRUE"), Some("True"), Some("1")] {
+            assert!(parse_bool_value(truthy));
+        }
+        for falsy in [
+            None,
+            Some("false"),
+            Some("0"),
+            Some(""),
+            Some("yes"),
+            Some("2"),
+        ] {
+            assert!(!parse_bool_value(falsy));
+        }
     }
 
     #[test]
@@ -1678,7 +1709,7 @@ mod tests {
         // absent before -> restore removes simulated file
         let backup = DescriptorBackup::capture(&path).unwrap();
         std::fs::write(&path, b"simulated").unwrap();
-        backup.restore();
+        backup.restore().unwrap();
         assert!(!path.exists());
 
         // existing before -> restore brings back original content
@@ -1686,7 +1717,7 @@ mod tests {
         std::fs::write(&path, b"original").unwrap();
         let backup = DescriptorBackup::capture(&path).unwrap();
         std::fs::write(&path, b"new").unwrap();
-        backup.restore();
+        backup.restore().unwrap();
         assert_eq!(std::fs::read(&path).unwrap(), b"original");
         let _ = std::fs::remove_dir_all(&dir);
     }

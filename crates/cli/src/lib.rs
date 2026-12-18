@@ -98,6 +98,7 @@ sol! {
     interface IModelRegistry {
         function getManifest(uint256 manifestId) external view returns (Manifest memory);
         function linkedLicenses(uint256 manifestId) external view returns (uint256[]);
+        function isCoverageValid(uint256 manifestId) external view returns (bool);
         function totalManifests() external view returns (uint256);
     }
 }
@@ -117,6 +118,7 @@ pub const OFFER_STATUS: [&str; 4] = ["None", "Open", "Accepted", "Cancelled"];
 #[serde(rename_all = "camelCase")]
 pub struct Deployment {
     pub chain_id: u64,
+    #[serde(default)]
     #[allow(dead_code)]
     pub payment_token: String,
     pub work_registry: String,

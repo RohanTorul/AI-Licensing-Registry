@@ -77,6 +77,7 @@ AUDIT.md                 initial audit report (C/H/M/L findings)
 AUDIT-FOLLOWUP.md        follow-up review of the C/H/M/L fixes (R1–R17)
 AUDIT-FOLLOWUP-2.md      merge review of the R fixes (S1–S10)
 AUDIT-FOLLOWUP-3.md      final merge review of the S fixes (G1 + doc nits)
+AUDIT-FOLLOWUP-4.md      full codebase audit (F-01..F-10 + revalidated concerns)
 SECURITY.md              vulnerability reporting, audit trail, CI checks, deployment checklist
 .env.example             deploy / RPC / verification environment template
 .github/workflows/ci.yml Solidity + Rust CI (fmt, clippy, lint -D warnings, tests, deploy smoke)
@@ -223,7 +224,7 @@ Any EVM chain works with `forge script` + `--rpc-url`. The script writes a flat 
 }
 ```
 
-That file is gitignored by default; commit it (or publish it another way) when you want others to use your instance. `startBlock` is the block of the first deployment transaction (ready for indexers).
+That file is gitignored by default; commit it (or publish it another way) when you want others to use your instance. `startBlock` is an advisory estimate (`block.number + 1` captured before broadcast; confirm the actual first transaction block on-chain before using it as an indexer start point).
 
 ### Verify sources
 
@@ -253,7 +254,7 @@ No role can move funds, alter a deed/scope hash, delete history, or upgrade the 
 | `AUDITOR_ROLE` (Model) | `ADMIN_ADDRESS` | anchor or clear a coverage attestation (manifest must be active with live declarations) | declare licenses for labs; move funds |
 | `DEFAULT_ADMIN_ROLE` | `ADMIN_ADDRESS` | regrant / revoke the roles above | anything the specific roles cannot do |
 
-`VERIFIER`, `ARBITER`, `DISPUTER`, `AUDITOR` roles are the only privileged actions; a grant also stops being `Active` whenever its underlying work or collective root is disputed/voided. The contracts are non-upgradeable by design.
+`VERIFIER`, `ARBITER`, `DISPUTER`, `AUDITOR` roles are the only privileged actions. When an underlying work or collective root is disputed/voided, a grant's stored `status` remains `Active`, but it stops being live/usable: `isActive`, `isAuthorizedUser` and `isWorkCovered` return false dynamically. The contracts are non-upgradeable by design.
 
 ### Inspecting a deployment
 
@@ -336,9 +337,9 @@ Each digest is **domain-separated** with a versioned prefix (`ailr:v1:<type>:`),
 
 ## Security
 
-**This code has had four internal audit reports (see [`AUDIT.md`](AUDIT.md), [`AUDIT-FOLLOWUP.md`](AUDIT-FOLLOWUP.md), [`AUDIT-FOLLOWUP-2.md`](AUDIT-FOLLOWUP-2.md), [`AUDIT-FOLLOWUP-3.md`](AUDIT-FOLLOWUP-3.md)), but has not been independently audited. Do not deploy it with real money or real artists' rights until an external review is done.**
+**This code has had five internal audit reports — the initial audit and four follow-ups (see [`AUDIT.md`](AUDIT.md), [`AUDIT-FOLLOWUP.md`](AUDIT-FOLLOWUP.md), [`AUDIT-FOLLOWUP-2.md`](AUDIT-FOLLOWUP-2.md), [`AUDIT-FOLLOWUP-3.md`](AUDIT-FOLLOWUP-3.md), [`AUDIT-FOLLOWUP-4.md`](AUDIT-FOLLOWUP-4.md)) — but has not been independently audited. Do not deploy it with real money or real artists' rights until an external review is done. Residual observations are tracked in [`docs/codebase/CONCERNS.md`](docs/codebase/CONCERNS.md).**
 
-Hardening already applied (one branch per finding in the git history): collective grants require a registered, verifier-attested works root owned by the grantor; grant state is written before minting and all state-changing entry points share a reentrancy guard (including WorkRegistry); disputes/voids of a work or root suspend its grants; arbiters cannot reinstate unverified claims and verifiers cannot overturn disputes; work/root verification and grant activity are recorded as append-only interval histories, so `wasValidAt`/`wasVerifiedAt` answers for a past timestamp are stable across later disputes and reinstatements (a `Voided` adjudication still marks a grant as never valid by design) and pre-dispute arrears remain settleable after reinstatement; ownership and rental histories are append-only intervals so former owners/renters can settle their periods while new holders cannot settle pre-acquisition periods; the vault settles periods inside the grant window (including in arrears after expiry/revocation/dispute), requires the source verified and the grant continuously active for the whole period (revocation/supersede/dispute gaps rejected, even after reinstatement), with non-zero `units`/`reportHash` and no future periods, rejecting voided grants, and credits the amount actually received; offers/grants reject expired windows; manifest updates/unlinks clear declarations and coverage, coverage requires live declarations, and declarations are capped at 64; deploy script and CLI input/endpoint/error handling hardened.
+Hardening already applied (one branch per finding in the git history; follow-up 4 fixes include zero-address auth rejection, exclusive `validTo`/offer-expiry boundaries, self-transfer no-op, O(log n) history lookups, manifest deactivation cleanup, and CLI/wizard hardening): collective grants require a registered, verifier-attested works root owned by the grantor; grant state is written before minting and all state-changing entry points share a reentrancy guard (including WorkRegistry); disputes/voids of a work or root suspend its grants; arbiters cannot reinstate unverified claims and verifiers cannot overturn disputes; work/root verification and grant activity are recorded as append-only interval histories, so `wasValidAt`/`wasVerifiedAt` answers for a past timestamp are stable across later disputes and reinstatements (a `Voided` adjudication still marks a grant as never valid by design) and pre-dispute arrears remain settleable after reinstatement; ownership and rental histories are append-only intervals so former owners/renters can settle their periods while new holders cannot settle pre-acquisition periods; the vault settles periods inside the grant window (including in arrears after expiry/revocation/dispute), requires the source verified and the grant continuously active for the whole period (revocation/supersede/dispute gaps rejected, even after reinstatement), with non-zero `units`/`reportHash` and no future periods, rejecting voided grants, and credits the amount actually received; offers/grants reject expired windows; manifest updates/unlinks clear declarations and coverage, coverage requires live declarations, and declarations are capped at 64; deploy script and CLI input/endpoint/error handling hardened.
 
 Remaining limits, deliberately accepted for v0:
 

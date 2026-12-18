@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #!/usr/bin/env python3
 """Verify deployed contract sources on an Etherscan-compatible explorer.
 
@@ -8,12 +9,24 @@ Reads deployments/<chainId>.json, ABI-encodes each constructor's arguments with
 `cast abi-encode`, and calls `forge verify-contract` for the four contracts.
 Use --dry-run to print the commands without contacting the explorer.
 Requires `forge` and `cast` on PATH.
+
+The API key is passed to forge through the child process environment
+(ETHERSCAN_API_KEY), never printed or placed in command-line arguments.
 """
 import json
 import os
 import pathlib
 import subprocess
 import sys
+
+REQUIRED_FIELDS = [
+    "admin",
+    "workRegistry",
+    "licenseRegistry",
+    "modelRegistry",
+    "royaltyVault",
+    "paymentToken",
+]
 
 
 def main(argv):
@@ -29,7 +42,19 @@ def main(argv):
         print(f"missing deployment descriptor: {dep_path}", file=sys.stderr)
         return 1
 
-    d = json.loads(dep_path.read_text())
+    try:
+        d = json.loads(dep_path.read_text())
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"error: cannot read {dep_path}: {exc}", file=sys.stderr)
+        return 1
+    missing = [k for k in REQUIRED_FIELDS if k not in d]
+    if missing:
+        print(
+            f"error: {dep_path} is missing required field(s): {', '.join(missing)}",
+            file=sys.stderr,
+        )
+        return 1
+
     admin = d["admin"]
     work = d["workRegistry"]
     license_registry = d["licenseRegistry"]
@@ -64,11 +89,19 @@ def main(argv):
         print("error: set ETHERSCAN_API_KEY", file=sys.stderr)
         return 1
 
+    child_env = os.environ.copy()
+    if api_key:
+        child_env["ETHERSCAN_API_KEY"] = api_key
+
     for name, address, source, types, values in jobs:
         signature = "constructor(" + ",".join(types) + ")"
-        encoded = subprocess.check_output(
-            ["cast", "abi-encode", signature, *values], text=True
-        ).strip()
+        try:
+            encoded = subprocess.check_output(
+                ["cast", "abi-encode", signature, *values], text=True
+            ).strip()
+        except (OSError, subprocess.CalledProcessError) as exc:
+            print(f"error: cast abi-encode failed for {name}: {exc}", file=sys.stderr)
+            return 1
         cmd = [
             "forge",
             "verify-contract",
@@ -79,12 +112,15 @@ def main(argv):
             "--constructor-args",
             encoded,
         ]
-        if api_key:
-            cmd += ["--etherscan-api-key", api_key]
+        # Never print the API key; forge reads ETHERSCAN_API_KEY from the child env.
         print(f"[{name}] {' '.join(cmd)}")
         if dry_run:
             continue
-        rc = subprocess.run(cmd).returncode
+        try:
+            rc = subprocess.run(cmd, env=child_env).returncode
+        except OSError as exc:
+            print(f"error: could not run forge: {exc}", file=sys.stderr)
+            return 1
         if rc != 0:
             return rc
     return 0

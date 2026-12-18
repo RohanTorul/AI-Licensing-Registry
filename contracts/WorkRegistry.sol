@@ -359,15 +359,30 @@ contract WorkRegistry is ERC721, AccessControl, ReentrancyGuard {
         }
     }
 
-    /// @dev Intervals are appended in non-decreasing `start` order.
-    function _coversInstant(Types.TimeInterval[] storage intervals, uint64 ts) private view returns (bool) {
-        for (uint256 i = intervals.length; i > 0; --i) {
-            Types.TimeInterval storage iv = intervals[i - 1];
-            if (iv.start <= ts) {
-                return iv.end == 0 || ts < iv.end;
+    /// @dev Number of intervals whose start <= ts (all intervals have start <= ts
+    ///      when ts is at/after the last start). Intervals are appended in
+    ///      non-decreasing `start` order; binary search keeps history queries
+    ///      O(log n) storage reads instead of scanning the whole history.
+    function _startedCount(Types.TimeInterval[] storage intervals, uint64 ts) private view returns (uint256) {
+        uint256 lo = 0;
+        uint256 hi = intervals.length;
+        while (lo < hi) {
+            uint256 mid = lo + (hi - lo) / 2;
+            if (intervals[mid].start <= ts) {
+                lo = mid + 1;
+            } else {
+                hi = mid;
             }
         }
-        return false;
+        return lo;
+    }
+
+    /// @dev Intervals are appended in non-decreasing `start` order.
+    function _coversInstant(Types.TimeInterval[] storage intervals, uint64 ts) private view returns (bool) {
+        uint256 n = _startedCount(intervals, ts);
+        if (n == 0) return false;
+        Types.TimeInterval storage iv = intervals[n - 1];
+        return iv.end == 0 || ts < iv.end;
     }
 
     /// @dev A single verified interval must cover the whole half-open period.
@@ -377,13 +392,10 @@ contract WorkRegistry is ERC721, AccessControl, ReentrancyGuard {
         returns (bool)
     {
         if (end <= start) return false;
-        for (uint256 i = intervals.length; i > 0; --i) {
-            Types.TimeInterval storage iv = intervals[i - 1];
-            if (iv.start <= start) {
-                return iv.end == 0 || iv.end >= end;
-            }
-        }
-        return false;
+        uint256 n = _startedCount(intervals, start);
+        if (n == 0) return false;
+        Types.TimeInterval storage iv = intervals[n - 1];
+        return iv.end == 0 || iv.end >= end;
     }
 
     function _work(uint256 workId) private view returns (Types.Work storage) {

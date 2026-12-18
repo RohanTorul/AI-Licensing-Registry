@@ -14,8 +14,10 @@ Audit trail (all in this repo):
 | [`AUDIT-FOLLOWUP.md`](AUDIT-FOLLOWUP.md) | follow-up review of the C/H/M/L fixes: R1–R17 |
 | [`AUDIT-FOLLOWUP-2.md`](AUDIT-FOLLOWUP-2.md) | merge review of the R fixes: S1–S10 (merge-blocking S1–S3 + polish) |
 | [`AUDIT-FOLLOWUP-3.md`](AUDIT-FOLLOWUP-3.md) | final merge review of the S fixes: mergeable; G1 (grant dispute-gap history) + doc nits |
+| [`AUDIT-FOLLOWUP-4.md`](AUDIT-FOLLOWUP-4.md) | full codebase audit of contracts, Rust tools, tests, scripts and docs: F-01..F-10 new findings + revalidated C-01..C-23; fixes tracked in git and residuals in [`docs/codebase/CONCERNS.md`](docs/codebase/CONCERNS.md) |
 
-- Every finding (C/H/M/L, R1–R17, S1–S10, G1) was remediated on its own `audit/<id>-*` branch and merged with tests into `audit-fix-2026-12-16`; `git log --merges` shows the per-finding merges.
+- Every finding from the first three reviews (C/H/M/L, R1–R17, S1–S10, G1) was remediated on its own `audit/<id>-*` branch and merged with tests into `audit-fix-2026-12-16`; `git log --merges` shows the per-finding merges.
+- Follow-up 4 findings F-01–F-08 and most actionable C-items were fixed with regression tests; accepted/residual items (design-level payment/reporting gaps, root-squatting, token-trust assumptions, etc.) are listed in [`docs/codebase/CONCERNS.md`](docs/codebase/CONCERNS.md).
 - **The code has still not been independently audited.** Do not deploy with real money or real artists' rights before an external review.
 
 ## Checks enforced in CI
