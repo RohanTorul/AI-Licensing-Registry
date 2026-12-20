@@ -31,7 +31,7 @@ where to look when changing or deploying the system.
 | [`offchain-rust.md`](./offchain-rust.md) | Rust workspace: encoding library, shared CLI library, `registry-cli`, guided setup wizard, `registry-tui` | Rust developers, tooling users |
 | [`operations.md`](./operations.md) | Build/test commands, deployment, role handover, source verification, CI, environment variables, troubleshooting, monitoring | Deployers, DevOps, operators |
 | [`testing.md`](./testing.md) | Every Foundry and Rust test suite, fuzz/invariant coverage, test gaps, how to run subsets | Contributors, reviewers |
-| [`glossary.md`](./glossary.md) | Explanation blocks for every technical term used in the codebase | Newcomers, non-specialist stakeholders |
+| [`glossary.md`](./glossary.md) | 12-section explanation-block glossary covering every technical term used in the codebase and docs (EVM/Solidity, ERC standards, testing, Rust/RPC, legal/compliance, media pipeline, Git/publishing) | Newcomers, non-specialist stakeholders |
 | [`CONCERNS.md`](./CONCERNS.md) | Findings and observations from the documentation review (no code changes made) | Maintainers, implementers, auditors |
 
 ### Explanation blocks used in these docs
@@ -214,6 +214,9 @@ Current verified baseline (after the audit follow-up 4 fixes):
 
 ## Related existing documents
 
+- [`../../docs/README.md`](../README.md) — documentation hub, upload/publishing notes and map of every document.
+- [`../../CONTRIBUTING.md`](../../CONTRIBUTING.md) — development setup, required checks, secrets, commits and media/LFS guidance.
+- [`../../CHANGELOG.md`](../../CHANGELOG.md) — current snapshot, audit-follow-up-4 fixes and residual risks.
 - [`../FEATURES.md`](../FEATURES.md) — plain-English feature summary by stakeholder
   and P0–P3 gap/roadmap analysis.
 - [`../infographic.html`](../infographic.html) — interactive single-page protocol

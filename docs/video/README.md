@@ -139,6 +139,12 @@ Preview a single frame at time `t` (seconds): open the storyboard in a browser a
 ## Notes
 
 - `.build/` is gitignored — it holds cached TTS wavs, preview frames and intermediate audio/video.
+- **Upload/media note:** the three rendered MP4s are tracked intentionally (original 40 MB,
+  v2 master 56.5 MB, v2 compact 19.4 MB; ~116 MB total; largest file below GitHub's
+  100 MB per-file limit). `.gitattributes` marks media binary and docs for language
+  statistics. If your host requires Git LFS or release assets, convert/upload them per
+  `../CONTRIBUTING.md` — keep the originals; do not delete the previous videos.
+  The files are regular Git blobs at this commit (no LFS pointer migration has been run).
 - Facts in the script/visuals mirror the repository at generation time (including the current
   limits: internally audited only, external audit pending; 122 Foundry + 53 Rust = 175 tests and
   four internal audit passes in the video snapshot). Later `AUDIT-FOLLOWUP-4.md`, the resulting

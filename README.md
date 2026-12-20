@@ -3,6 +3,14 @@
 Open-source, self-deployable registry for licensing creative works and voices to AI models.
 **No company. No token. No protocol fee. No upgrade keys over issued licenses.**
 
+> [!WARNING]
+> **Experimental, unaudited software — do not deploy with real money, real artists'
+> rights or production traffic yet.** The contracts have had five internal audit
+> reports (initial audit + follow-ups 1–4) but **no independent external audit**.
+> Read [`SECURITY.md`](SECURITY.md), [`docs/codebase/CONCERNS.md`](docs/codebase/CONCERNS.md)
+> and the audit trail before deploying, and treat residual design/trust risks as open
+> until reviewed.
+
 Artists claim their work, get it verified, and publish terms. Anyone — typically an AI lab — can pay to accept those terms and receive a license token that proves, on a public chain, what they are allowed to use, for how long, and under which deed. Labs then publish a model manifest declaring those licenses, and a third party (a guild, an auditor, anyone the community trusts) can attest coverage for that manifest.
 
 Everything is content-hashed and public: anyone can verify terms and history without trusting any website or operator.
@@ -51,12 +59,19 @@ Reproducible walk-through: `forge test --match-test test_EndToEndDemo -vv`.
 
 ---
 
-## Watch &amp; explore
+## Documentation &amp; exploration
 
-- **Complete codebase documentation:** [`docs/codebase/README.md`](docs/codebase/README.md) — architecture, contract-by-contract API reference, Rust tooling/setup/TUI internals, operations, tests, glossary and review notes (`CONCERNS.md`).
+- **Documentation hub:** [`docs/README.md`](docs/README.md) — map of every document and upload/publishing notes.
+- **Complete codebase documentation:** [`docs/codebase/README.md`](docs/codebase/README.md) — architecture, contract-by-contract API reference, Rust tooling/setup/TUI internals, operations, tests, review notes and residuals:
+  - [`architecture.md`](docs/codebase/architecture.md) · [`contracts.md`](docs/codebase/contracts.md) · [`offchain-rust.md`](docs/codebase/offchain-rust.md) · [`operations.md`](docs/codebase/operations.md) · [`testing.md`](docs/codebase/testing.md) · [`glossary.md`](docs/codebase/glossary.md) (explains every technical term) · [`CONCERNS.md`](docs/codebase/CONCERNS.md) (current status of all findings).
+- **Stakeholder guide:** [`docs/FEATURES.md`](docs/FEATURES.md) — plain-English feature summary by role and P0–P3 gap/roadmap analysis.
 - **Interactive infographic:** [`docs/infographic.html`](docs/infographic.html) — the complete protocol on one page.
 - **Narrated overview video with live demos (~3 min 29 s, 1080p, 19.4 MB compact):** [`docs/video/ailr-registry-overview-v2-1080p-compact.mp4`](docs/video/ailr-registry-overview-v2-1080p-compact.mp4) — 14 scenes, including a guided setup run, a live local-chain license lifecycle with `registry-cli` / `registry-tui`, and coverage, royalty and governance demos; subtitles in [`docs/video/captions-v2.srt`](docs/video/captions-v2.srt); pipeline in [`docs/video/README.md`](docs/video/README.md). Full-quality v2 master ([`docs/video/ailr-registry-overview-v2-1080p.mp4`](docs/video/ailr-registry-overview-v2-1080p.mp4), 56 MB) is kept too.
 - **Original overview video (~2 min 19 s, 1080p, 40 MB, kept):** [`docs/video/ailr-registry-overview-1080p.mp4`](docs/video/ailr-registry-overview-1080p.mp4) — the earlier cut without demo scenes.
+- **Project governance:** [`CONTRIBUTING.md`](CONTRIBUTING.md) (setup, checks, style, secrets, media/LFS guidance) · [`CHANGELOG.md`](CHANGELOG.md) (current snapshot and fixes) · [`SECURITY.md`](SECURITY.md) (reporting, audit trail, deployment checklist).
+
+> [!NOTE]
+> **Repository size / media:** the three MP4s in `docs/video/` total ~116 MB (largest 56.5 MB, below GitHub's 100 MB per-file limit). If your host prefers LFS or release assets, follow [`CONTRIBUTING.md`](CONTRIBUTING.md); do not delete the originals. Build outputs, local deployments, `.env*` secrets and `docs/video/.build/` are covered by `.gitignore`; text is normalized to LF and media marked binary in `.gitattributes`.
 
 ---
 
@@ -79,6 +94,9 @@ AUDIT-FOLLOWUP-2.md      merge review of the R fixes (S1–S10)
 AUDIT-FOLLOWUP-3.md      final merge review of the S fixes (G1 + doc nits)
 AUDIT-FOLLOWUP-4.md      full codebase audit (F-01..F-10 + revalidated concerns)
 SECURITY.md              vulnerability reporting, audit trail, CI checks, deployment checklist
+CONTRIBUTING.md          setup, required checks, style, testing, secrets, commits and media/LFS guidance
+CHANGELOG.md             current snapshot, audit follow-up 4 fixes and residual risks
+LICENSE                  MIT license
 .env.example             deploy / RPC / verification environment template
 .github/workflows/ci.yml Solidity + Rust CI (fmt, clippy, lint -D warnings, tests, deploy smoke)
 script/
@@ -91,6 +109,11 @@ lib/                     forge-std + openzeppelin-contracts (git submodules)
 foundry.toml             Foundry configuration (solc 0.8.26, cancun, optimizer 200)
 Cargo.toml               Rust workspace
 deployments/             generated by Deploy.s.sol (<chainId>.json), gitignored
+docs/README.md           documentation hub (all docs, upload/publishing notes)
+docs/codebase/           complete code-level guide: architecture, contracts, Rust, ops, tests, glossary, concerns
+docs/FEATURES.md         stakeholder guide + roadmap
+docs/infographic.html    interactive protocol infographic
+docs/video/              narrated videos, posters, captions, storyboards and build pipeline
 ```
 
 ---
@@ -368,6 +391,6 @@ Remaining limits, deliberately accepted for v0:
 
 ---
 
-## License
+## License &amp; contributing
 
-[MIT](LICENSE). Fork it, deploy it, improve it.
+[MIT](LICENSE). Fork it, deploy it, improve it. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for development checks and [`CHANGELOG.md`](CHANGELOG.md) for changes.

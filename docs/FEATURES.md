@@ -1,5 +1,7 @@
 # AILR — Stakeholder Feature Guide & What's Needed
 
+> **Status:** experimental / internally audited only — see [`../SECURITY.md`](../SECURITY.md), [`../AUDIT-FOLLOWUP-4.md`](../AUDIT-FOLLOWUP-4.md) and current finding status in [`codebase/CONCERNS.md`](codebase/CONCERNS.md). Full document map: [`README.md`](README.md).
+
 **In one sentence:** AILR is a public, open-source **license record office** for AI training data and
 voice rights: artists register work, a trusted reviewer confirms it, they publish terms as fingerprints,
 AI labs buy a license certificate, model "recipe cards" declare which licenses were used, auditors

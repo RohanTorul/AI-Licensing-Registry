@@ -1,2 +1,24 @@
-# Normalise line endings to LF across platforms (forge fmt / cargo fmt / CI).
+# Normalise text files to LF across platforms (forge fmt / cargo fmt / CI).
 * text=auto eol=lf
+
+# Binary assets: do not apply line-ending conversion or text diffs.
+*.mp4 binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ttf binary
+*.woff binary
+*.woff2 binary
+
+# Documentation/media are not source code for GitHub's language statistics.
+*.md linguist-documentation
+docs/** linguist-documentation
+AUDIT*.md linguist-documentation
+DESIGN.md linguist-documentation
+docs/FEATURES.md linguist-documentation
+docs/codebase/** linguist-documentation
+docs/video/*.html linguist-documentation
+docs/video/*.js linguist-documentation
+docs/video/*.srt linguist-documentation
+docs/video/*.json linguist-documentation
+docs/video/README.md linguist-documentation

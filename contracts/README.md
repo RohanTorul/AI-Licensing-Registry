@@ -1,6 +1,7 @@
 # Contracts
 
-Four registries implementing the protocol described in [`../README.md`](../README.md). Audit findings from [`../AUDIT.md`](../AUDIT.md) and follow-ups 1–4 are remediated in git history; residual observations are in [`../docs/codebase/CONCERNS.md`](../docs/codebase/CONCERNS.md).
+Four registries implementing the protocol described in [`../README.md`](../README.md).
+**Experimental, internally audited only — not independently audited; do not use with real money or rights before external review.** Audit findings from [`../AUDIT.md`](../AUDIT.md) and follow-ups 1–4 are remediated in git history; current fixed/residual status is in [`../docs/codebase/CONCERNS.md`](../docs/codebase/CONCERNS.md); full API reference is [`../docs/codebase/contracts.md`](../docs/codebase/contracts.md).
 
 | File | Role |
 |---|---|

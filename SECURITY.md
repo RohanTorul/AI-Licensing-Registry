@@ -1,5 +1,12 @@
 # Security policy
 
+> [!WARNING]
+> **Experimental, not independently audited.** The contracts have internal audit
+> reports only (initial audit + follow-ups 1–4). Do not deploy with real money,
+> real artists' rights or production traffic until an independent external audit is
+> complete. Current fixed/residual finding status is tracked in
+> [`docs/codebase/CONCERNS.md`](docs/codebase/CONCERNS.md).
+
 ## Reporting a vulnerability
 
 Please report suspected vulnerabilities privately to the repository maintainers (do not open a public issue with exploit details). Include the affected contract/function, a reproduction (Foundry test if possible) and impact.

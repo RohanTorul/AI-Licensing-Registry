@@ -596,3 +596,446 @@ topic; many have "In AILR" notes pointing to where they matter.
 > reversal function. Revoking/voiding a license later does not return upfront
 > payments; years/paid periods are final. Off-chain contracts/implementations
 > must handle remedies if needed.
+
+---
+
+## 7. Solidity, EVM & contract mechanics
+
+> **Explanation — ABI (Application Binary Interface) / ABI encoding**
+> The ABI is the machine-readable description of a contract's functions, events,
+> errors and struct outputs: function names, argument types/order, return types
+> and event topics. Calls on-chain are encoded as calldata according to the ABI;
+> return data is ABI-encoded too. Solidity `abi.encode(a, b)` produces 32-byte
+> padded, standard ABI words (used for Merkle leaves here: `abi.encode(workId)`);
+> `abi.encodeWithSelector` prefixes a 4-byte function selector (used in tests for
+> `vm.expectRevert`). Keeping Rust `sol!` mirrors and Solidity ABI in sync is
+> checked by the ABI-drift test. `cast abi-encode "constructor(address)" <addr>`
+> creates constructor arguments for source verification.
+
+> **Explanation — function selector / interface ID / EIP-165**
+> A function selector is the first 4 bytes of `keccak256("name(argTypes)")`; it is
+> how the EVM dispatches calldata to a contract function. An ERC-165 interface ID
+> is the XOR of all function selectors in an interface; contracts advertise it via
+> `supportsInterface(bytes4)` so callers can detect standard support. AILR returns
+> ERC-721, AccessControl (via `super`), ERC-4907 and EIP-5192 interface IDs from
+> `LicenseRegistry.supportsInterface`; `WorkRegistry` supports ERC-721 and
+> AccessControl but not EIP-5192.
+
+> **Explanation — storage / memory / calldata / stack**
+> In Solidity, **storage** is the contract's persistent state on-chain (expensive,
+> survives calls); **memory** is temporary per-call mutable memory; **calldata**
+> is immutable input data attached to an external call (cheapest, read-only);
+> the **stack** holds small local values during execution. Structs can be passed
+> as `calldata` (external read-only views) or decoded to `memory` for internal
+> mutation; mappings/arrays in storage persist. AILR structs in events/return
+> values are ABI-encoded copies, not pointers to storage.
+
+> **Explanation — visibility `external` / `public` / `internal` / `private`**
+> Visibility controls who can call a function: `external` only from outside the
+> contract (part of the ABI, calldata args); `public` from outside or inside
+> (ABI, usually memory/calldata args); `internal` only inside or derived
+> contracts; `private` only inside the same contract. State variables are
+> `internal/private` by convention here; getters are explicit functions. A function
+> changing from `external` to `public` keeps the same ABI selector but allows
+> internal calls (done for `wasValidAt`/`grantOf` to share logic).
+
+> **Explanation — `view` / `pure` / state-changing / non-payable**
+> `view` functions promise not to modify state (read-only `eth_call`, no gas for
+> callers via RPC); `pure` functions neither read nor modify state (e.g.,
+> `leafFor`, `MockUSDC.decimals`). Other functions need a transaction and gas.
+> Functions without `payable` reject native currency sent as `msg.value`; AILR
+> has no `payable` functions and no `receive`/`fallback`, so every AILR contract
+> rejects plain ETH transfers.
+
+> **Explanation — modifier / `onlyRole` / `nonReentrant`**
+> A modifier wraps a function body with reusable checks/effects (`function f()
+> external onlyRole(DISPUTER_ROLE)`). `onlyRole(role)` reverts with
+> `AccessControlUnauthorizedAccount` unless `msg.sender` has the role;
+> `nonReentrant` is OpenZeppelin's `ReentrancyGuard` lock preventing nested calls
+> while a guarded function runs. Modifiers are inlined at compile time, not
+> dynamic dispatch.
+
+> **Explanation — AccessControl / role hash / `hasRole` / `grantRole` / `revokeRole` / `renounceRole`**
+> OpenZeppelin `AccessControl` stores `mapping(bytes32 role => mapping(address
+> account => bool)) hasRole`. A role id is normally `keccak256("ROLE_NAME")`;
+> `DEFAULT_ADMIN_ROLE` is `bytes32(0)` and can grant/revoke all roles on that
+> contract. In AILR the deploy script/setup grants specialized roles to admin or
+> handover addresses; `post_deploy` calls `hasRole` to verify. There is no
+> contract role that can move vault funds or change stored deed/scope hashes.
+
+> **Explanation — struct / enum / mapping / array**
+> A `struct` groups named fields (e.g., `Types.Grant`); an `enum` is a small
+> finite set of values stored as `uint8` in ABI-facing code (`WorkStatus`,
+> `GrantStatus`, `OfferStatus`); a `mapping(K => V)` is a hash table (no length/
+> iteration); an array is an ordered list with length (AILR uses append-only
+> arrays for intervals and `_linkedLicenses`, with swap-remove on unlink).
+> Mappings/arrays of structs live in storage; events carry copies.
+
+> **Explanation — contract account vs externally owned account (EOA)**
+> An EOA is an address controlled by a private key (a wallet); a contract account
+> is an address controlled by its bytecode, with no private key. Both can send
+> transactions/calls and receive/hold tokens; only contracts have code/`eth_getCode`
+> non-empty. Contracts can also be beneficiaries/operators/renters; a contract
+> beneficiary must implement a way to call `withdraw`/`withdrawTo`.
+
+> **Explanation — deployed bytecode / initcode / EIP-170**
+> Creation transactions carry initcode (constructor + runtime code); the
+> resulting deployed **runtime bytecode** is stored permanently at the address.
+> EIP-170 caps runtime bytecode at 24,576 bytes per contract on Ethereum (and
+> many EVM chains); Foundry `forge build --sizes -D warnings` checks this and
+> CI treats the size gate as enforced. `LicenseRegistry` is 22,702 B at the
+> current commit (1,874 B margin); new functionality needs monitoring/splitting.
+
+> **Explanation — `abi.encode` vs `bytes.concat` / checked arithmetic**
+> `abi.encode` ABI-pads values to 32-byte words; `bytes.concat` simply joins raw
+> byte chunks (used in `leafFor(workId) = keccak256(bytes.concat(keccak256(abi.encode(workId))))`).
+> Solidity 0.8+ checks arithmetic for overflow/underflow by default and reverts;
+> AILR uses `uint64` timestamps after the explicit `Time.nowTs()` cast helper.
+> Unchecked blocks could wrap silently, so avoid them unless justified.
+
+> **Explanation — EIP-712**
+> A standard for hashing and signing typed structured data (domain separator +
+> type hash + struct fields) so wallets can display readable signing requests.
+> AILR does **not** yet use EIP-712; claims/grants are direct transactions from
+> the claimant/grantor. Gasless relayer support is on the roadmap (`EIP-712
+> signed claims/grants`), and contract state/hashing would need to match.
+
+> **Explanation — ERC-1155 / ERC-2981 (not implemented)**
+> ERC-1155 is a multi-token standard where one contract manages many fungible and
+> non-fungible token classes (considered in `DESIGN.md` for collective grants
+> held by many licensees, not implemented). ERC-2981 is an optional royalty-info
+> interface for NFT marketplaces (resale royalties); AILR does **not** implement
+> it, so transferable licenses pay the original artist no resale royalty.
+
+> **Explanation — CREATE2 / salt (not used)**
+> CREATE2 deploys a contract to a deterministic address using `keccak256(0xff ++
+> deployer ++ salt ++ keccak256(initcode))`. A "salt" is an arbitrary value mixed
+> in to choose among multiple deterministic addresses. AILR does not use CREATE2;
+> Merkle leaves are deterministic over work ids with no owner salt, which is why
+> root registration has the squatting caveat in `CONCERNS.md`.
+
+> **Explanation — `tx.origin` vs `msg.sender` (phishing note)**
+> `tx.origin` is the original EOA that signed the transaction; `msg.sender` is the
+> immediate caller (which can be a contract). Using `tx.origin` for authorization
+> is dangerous (phishing contracts can induce calls). AILR never uses `tx.origin`
+> for auth; all authorization is based on `msg.sender` and roles/ownership.
+
+---
+
+## 8. Testing & quality-assurance terms
+
+> **Explanation — unit / integration / end-to-end tests**
+> Unit tests isolate one function/contract with mocked or in-process state.
+> Integration tests combine multiple contracts/modules to test interaction.
+> End-to-end tests walk a real user flow across everything (deploy → claim →
+> verify → offer → purchase → manifest → coverage → payment → withdraw).
+> Foundry's `test/` suite includes all three in-process; `Demo.t.sol` is the
+> printed end-to-end demo.
+
+> **Explanation — Foundry test contract / `setUp` / assertions**
+> A Foundry test is a Solidity contract inheriting `forge-std/Test`; `setUp()`
+> runs before each test to deploy/seed fresh state; `test*` functions assert with
+> `assertTrue`, `assertFalse`, `assertEq`, etc. `RegistryTestBase` in
+> `test/Base.t.sol` is the shared abstract fixture (not a test contract itself).
+> A test failing reverts; Foundry reports pass/fail per test function and suite.
+
+> **Explanation — fuzz testing**
+> Instead of fixed inputs, Foundry generates random values for function
+> parameters and runs the test for each (256 runs configured in `foundry.toml`),
+> shrinking counterexamples automatically. AILR fuzz tests check properties such
+> as soulbound grants always being locked/untransferable, `wasValidAt` matching
+> the validity window, and vault payments crediting the exact received amount.
+> Foundry treats test functions with parameters as fuzz tests (e.g.
+> `testFuzz_...`, `testfuzz_...`).
+
+> **Explanation — invariant / stateful testing / handler**
+> Invariant tests run random sequences of actions (calls to a "handler"
+> contract) and after each sequence verify properties that must always hold.
+> `LicenseHandler` in `test/Invariants.t.sol` wraps calls in `try/catch` and
+> randomly grants/offers/rents/disputes/voids/pays/skips time; invariants check
+> at most one live exclusive per work, active grants require licensable sources,
+> vault solvency for the handler, manifest declaration cap and that valid
+> coverage implies a live active manifest. Configured: 64 runs, depth 32.
+
+> **Explanation — proof of concept (PoC) / regression test**
+> A PoC is a minimal focused test or script demonstrating a suspected defect
+> before fixing it. A regression test is a permanent test added after a fix so
+> the same bug cannot return. Each audit finding in this repo was reproduced
+> with a PoC; the permanent regression tests (examples in
+> `test/AuditFollowup4.t.sol`) guard the fixed behavior. The original throw-away
+> PoCs from the audit are described in `AUDIT-FOLLOWUP-4.md`.
+
+> **Explanation — golden vector / differential / ABI-drift test**
+> A golden vector pins an expected output for fixed input (e.g., known Keccak
+> hashes, Merkle leaf/root/proof constants) so algorithm/encoding changes are
+> noticed. Differential testing checks two implementations agree (here Rust tree
+> paths/hashes vs Solidity `leafFor`/OpenZeppelin `MerkleProof` and golden JS
+> vectors). ABI-drift testing compares compiled Solidity ABI struct field names/
+> types with Rust `sol!` struct type strings.
+
+> **Explanation — Foundry cheatcodes (`vm.prank`, `vm.warp`, `vm.expectRevert`, `vm.expectEmit`, `vm.recordLogs`)**
+> Cheatcodes are special `vm.*` calls available only in tests that manipulate
+> the test EVM: `vm.prank(addr)` sets the next call's `msg.sender`;
+> `vm.warp(ts)` sets `block.timestamp`; `vm.expectRevert(selector)` asserts the
+> next call reverts with an error; `vm.expectEmit(...)` asserts event emission;
+> `vm.recordLogs()`/`vm.getRecordedLogs()` inspect emitted logs; `vm.deal` funds
+> native balances (not used in current tests); `vm.createSelectFork` would test
+> against live state (not used).
+
+> **Explanation — `TestBackend` / rendered buffer**
+> ratatui's `TestBackend` renders a UI into an in-memory grid of cells instead of a
+> real terminal. UI tests call `Terminal::draw`, read each cell's symbol across
+> rows, and assert text fragments appear (tabs, status, help overlay, error).
+> This tests layout/rendering without needing a TTY and catches accidental blank
+> screens or missing labels.
+
+> **Explanation — coverage / gas report / size gate**
+> Coverage (`forge coverage --report summary`) measures which source lines/
+> branches tests execute; high numbers don't guarantee correctness but reveal
+> untested paths. Gas reports (`forge test --gas-report`) show per-function gas
+> consumption; AILR currently documents them but CI does not gate a gas budget.
+> The size gate (`forge build --sizes -D warnings`) fails if runtime bytecode
+> exceeds EIP-170 or other size warnings; it runs in CI.
+
+> **Explanation — lint / format / clippy / warnings-as-errors / CI**
+> A linter checks code for suspicious patterns beyond compilation: `forge lint`
+> for Solidity rules, `clippy` for Rust; formatters (`forge fmt`, `cargo fmt`)
+> enforce deterministic style. `-D warnings` turns compiler/tool warnings into
+> errors so CI fails on them. CI (Continuous Integration, GitHub Actions in
+> `.github/workflows/ci.yml`) runs these checks plus builds/tests on every push
+> or pull request; local commands mirror them in `SECURITY.md`.
+
+---
+
+## 9. Off-chain, RPC & API terms
+
+> **Explanation — on-chain vs off-chain**
+> On-chain means persisted/executed in blockchain state and visible to all nodes
+> (contracts, events, hashes, token ownership). Off-chain means stored/computed
+> outside the chain (deed text, metadata files, manifests, usage reports, signing
+> keys, indexers, front-ends). AILR deliberately puts only commitments/hashes,
+> statuses and events on-chain; full texts and rate cards stay off-chain.
+
+> **Explanation — JSON-RPC / `eth_call` / `eth_chainId` / `eth_getCode` / `eth_getBalance` / `eth_getLogs`**
+> JSON-RPC is the HTTP request/response protocol nodes expose. `eth_call`
+> executes a read-only contract call without a transaction; `eth_chainId` returns
+> the chain's ID; `eth_getCode` returns contract bytecode (empty for EOAs/no
+> code); `eth_getBalance` returns native balance in wei; `eth_getLogs` queries
+> events by address/topics/block range. AILR CLI/TUI call the first four via
+> Rust Alloy; indexers typically use `eth_getLogs`.
+
+> **Explanation — provider / endpoint / RPC URL**
+> A provider is the client library object that sends JSON-RPC requests to an RPC
+> URL (endpoint). AILR's Rust tools use `ProviderBuilder::new().connect_http(url)`;
+> the deploy script/`forge` use `--rpc-url`. Before reporting, AILR checks the
+> endpoint's chain ID and contract code to catch wrong-chain/RPC misconfiguration.
+
+> **Explanation — read-only / mutating operation**
+> A read-only operation (`view`/`pure`, `eth_call`, CLI inspection, TUI) changes
+> no chain state, needs no private key/gas and can run against public RPCs. A
+> mutating operation sends a transaction (claim, verify, create/accept offer,
+> rent, transfer, revoke, dispute, pay, withdraw, deploy) and needs a signer and
+> gas. `registry-cli` inspection/hash commands and `registry-tui` are read-only;
+> `registry-cli setup` is the only mutating helper (delegates to `forge script`).
+
+> **Explanation — deterministic / pure state model / `window.seek`**
+> Deterministic means the same input produces the same output every time.
+> AILR's Rust TUI models state transitions as pure functions of key/response
+> inputs; the video storyboard animations are pure functions of time via
+> `window.seek(t)` (no random layout, timeouts or requestAnimationFrame), which
+> lets Playwright capture exact frames reproducibly. Non-determinism in
+> tests or media would make replays/hashing unreliable.
+
+> **Explanation — `cast` / `forge` CLI subcommands (cheat sheet)**
+> `forge build` compiles contracts; `forge test` runs tests; `forge script`
+> simulates/broadcasts deployment scripts; `forge verify-contract` submits source
+> to explorers; `forge lint`/`fmt` check style; `cast call`/`send` are read/
+> write RPC calls; `cast abi-encode` encodes constructor args; `cast chain-id`
+> reads chain ID. AILR wraps `forge script` in `registry-cli setup` and invokes
+> `cast abi-encode` in `verify_sources.py`.
+
+---
+
+## 10. Money, legal, compliance & trust terms
+
+> **Explanation — fiat vs crypto / stablecoin**
+> Fiat is government-issued currency (USD/EUR) held in bank/payment accounts;
+> crypto is blockchain-native value. A stablecoin is an ERC-20 token designed to
+> track fiat value (USDC is the main example here). AILR settles only in ERC-20
+> tokens; there is no fiat on/off-ramp, bank integration, card processor or
+> custodian in this repo. Fiat payout requires an external payment processor/
+> treasury layer.
+
+> **Explanation — on-ramp / off-ramp**
+> An on-ramp converts fiat to crypto (e.g., buying USDC); an off-ramp converts
+> crypto to fiat/bank payout. AILR records on-chain entitlements and ERC-20
+> transfers; design docs suggest a payment processor can off-ramp the same usage
+> events to fiat, but that layer is not implemented here. Most artists may need
+> such an off-ramp (and KYC/compliance) to receive usable money.
+
+> **Explanation — KYC / KYB / AML / tax**
+> Know Your Customer / Know Your Business are identity/verification checks;
+> Anti-Money Laundering rules require monitoring/reporting; tax rules may require
+> invoicing, withholding or reporting. AILR contracts do not perform any of
+> these; they are pseudonymous address-based. Any fiat/legal implementation layer
+> must handle identity, sanctions, tax and recordkeeping with counsel.
+
+> **Explanation — invoice / billing / metered usage / arrears**
+> An invoice is a bill for a period/amount; meter/billing measures usage and
+> calculates charges. AILR's `payLicense` is a self-reported settlement record
+> (payer supplies amount/units/reportHash after the period ends — "in arrears"),
+> not an automatic meter or invoice generator. Rates live off-chain; contracts
+> validate period ownership/active/source status, not price correctness.
+
+> **Explanation — indemnity / insurance / warranty**
+> Indemnity is a promise to cover another party's losses/liability; insurance
+> pools risk; a warranty is a contractual assurance. Third-party attestations
+> (coverage opinions) can support underwriting, but AILR contracts provide only
+> evidence/records, not legal indemnity, insurance or warranty. Any commercial
+> liability layer is off-chain/contractual.
+
+> **Explanation — C2PA / content provenance / ODRL**
+> C2PA (Coalition for Content Provenance and Authenticity) is a technical
+> standard for cryptographically signed provenance metadata attached to media
+> (Content Credentials). ODRL (Open Digital Rights Language) is a JSON/XML
+> vocabulary for expressing rights/permissions/duties. AILR uses hashes of
+> ODRL-style scope JSON and mentions C2PA-style model artifact manifests; it does
+> not implement C2PA signing/verification or ODRL policy evaluation on-chain.
+
+> **Explanation — multisig / DAO / guild**
+> A multisig (multi-signature wallet, e.g., Safe) requires several keys to
+> approve a transaction, reducing single-key risk; a DAO is a token/collective-
+> governed organization; a guild is a collective/association of creators. AILR
+> roles should be given to independent multisigs/guilds/DAOs or renounced;
+> `DEFAULT_ADMIN_ROLE` can reassign roles, and `RENOUNCE_ADMIN` leaves no admin.
+
+> **Explanation — pseudonymous address / public chain privacy**
+> Blockchain addresses are pseudonymous: transactions are public and linkable,
+> not anonymous. AILR stores addresses, hashes, timestamps and events publicly;
+> legal identities, confidential rates, deed text and usage reports should stay
+> off-chain/encrypted. On-chain data is permanent and world-readable.
+
+> **Explanation — right of publicity / deepfake statutes / EU AI Act (GPAI)**
+> Right of publicity (image/personality rights) and state deepfake/voice-cloning
+> statutes give people control over commercial use of their likeness/voice; they
+> vary by jurisdiction and are not the same as copyright. The EU AI Act is a
+> regulation with transparency/obligations for general-purpose AI (GPAI) models
+> and certain AI systems; it is not legal advice and compliance depends on role,
+> jurisdiction and implementing guidance. AILR's registry can provide evidence
+> (who licensed what to whom), but does not itself satisfy any legal regime — get
+> counsel for your use case.
+
+---
+
+## 11. Media & video pipeline terms
+
+> **Explanation — TTS / Kokoro-82M / ONNX / voice model**
+> Text-to-speech (TTS) synthesizes spoken audio from text. A voice model is a
+> trained neural model producing speech from phonemes/text; Kokoro-82M is an
+> ~82-million-parameter open TTS model run locally through ONNX Runtime (ONNX is
+> an open neural-network interchange format/runtime). The AILR narration used
+> Kokoro's `af_heart` voice locally (no cloud TTS); the model files live in the
+> user's cache and the reproducible generator is `docs/video/build_audio.py`.
+
+> **Explanation — WAV / PCM / loudness LUFS / true peak dBTP / loudnorm**
+> WAV is uncompressed digital audio, typically PCM (Pulse-Code Modulation) samples. Loudness for
+> broadcast/web is measured in LUFS (Loudness Units relative to Full Scale;
+> integrated loudness `-16 LUFS` is a web/streaming target), and true peak in
+> dBTP (decibels relative to full scale, `-1.5 dBTP` leaves headroom to avoid
+> clipping). `ffmpeg loudnorm` normalizes integrated loudness and true peak.
+
+> **Explanation — H.264 / x264 / CRF / bitrate / yuv420p / AAC / faststart**
+> H.264 (AVC) is a widely supported video codec; x264 is the encoder library.
+> CRF (Constant Rate Factor) targets constant perceived quality (lower number =
+> higher quality/bigger file); bitrate targets an average data rate (`kbps`/
+> `Mbps`), used for the compact 2-pass encode. `yuv420p` is chroma-subsampled
+> pixel format needed for broad player compatibility. AAC is the audio codec;
+> `+faststart` moves the MP4 index (moov atom) to the start so HTTP playback
+> begins sooner. AILR videos: H.264 High, yuv420p, 30 fps, 1920×1080, AAC 48 kHz
+> stereo.
+
+> **Explanation — ffmpeg / ffprobe / 2-pass encoding**
+> `ffmpeg` is the command-line media converter/muxer; `ffprobe` inspects stream
+> metadata (codecs, duration, dimensions, bitrates). Two-pass encoding analyzes
+> the video on pass 1 and distributes bits optimally on pass 2 to hit a target
+> size/bitrate (used for the `<20 MB` compact v2 cut). `ffmpeg -f null -` decodes
+> the whole file to verify integrity.
+
+> **Explanation — Playwright / Chromium / CDP / page capture**
+> Playwright is browser automation software; it drives headless Chromium, and
+> the Chrome DevTools Protocol (CDP) `Page.captureScreenshot` captures lossless
+> PNG frames of the storyboard after calling `window.seek(t)`. The frame PNGs
+> are piped straight into ffmpeg, so no raw frames are stored on disk.
+
+> **Explanation — storyboard / timeline.js / captions SRT / poster**
+> A storyboard is the animated HTML/CSS/JS stage (`storyboard.html` /
+> `storyboard-v2.html`); `timeline*.js` exports generated timing data
+> (`window.TIMELINE`) for scenes/parts; SRT is the SubRip subtitle text format
+> (captions are also burned into the video); a poster is the still cover image
+> (PNG/JPG). AILR keeps original and v2 storyboards/captions/timelines and both
+> video cuts plus compact v2; build intermediates live in ignored `.build/`.
+
+> **Explanation — VMAF / master vs compact / media licensing**
+> VMAF (Video Multimethod Assessment Fusion) is a perceptual video-quality score
+> versus a reference (1–100 scale; compact v2 scored 95.2 against the v2 master).
+> The master is the high-bitrate rendition; the compact is a smaller re-encode
+> preserving resolution/content for easier sharing. Bundled fonts (Inter, Space
+> Grotesk, JetBrains Mono) are SIL OFL; the Kokoro model has its own upstream
+> license; narration/design/soundtrack are original to this repository (MIT).
+
+---
+
+## 12. Repository, publishing & open-source terms
+
+> **Explanation — Git / repository / commit / branch / main / remote**
+> Git is the version-control system; a repository stores commits (snapshots of
+> the tree with metadata/messages). A branch is a movable pointer to a commit;
+> AILR's current release branch is `main`, and `audit-fix-2026-12-16` is an older
+> merged audit branch. A remote is the hosted copy (`origin`); pushing sends
+> commits to it. Cloning copies the repo; CI on a remote runs on pushed branches.
+
+> **Explanation — `.gitignore` / `.gitattributes` / Git LFS**
+> `.gitignore` tells Git which untracked paths never to stage (build outputs,
+> local deployments, `.env*`, media `.build/`, caches, OS/editor files). It does
+> **not** untrack already committed files. `.gitattributes` sets per-pattern
+> behavior: LF normalization, binary markers (MP4/images/fonts), and Linguist
+> documentation classification. Git LFS (Large File Storage) stores large binary
+> blobs outside normal Git objects and commits tiny pointer files; if a host
+> requires it, migrate videos with `git lfs migrate` (see `CONTRIBUTING.md`) or
+> attach them as release assets.
+
+> **Explanation — submodule / `lib/` dependency pinning**
+> A git submodule is a separate Git repository recorded at a specific commit
+> inside another repo (here `lib/forge-std` and `lib/openzeppelin-contracts`).
+> `clone --recursive`/`git submodule update --init --recursive` materializes them
+> at the pinned commits; `foundry.toml` remappings point imports at those paths.
+> `Cargo.lock` similarly pins Rust crate versions.
+
+> **Explanation — SPDX / MIT license / open source**
+> SPDX license identifiers (e.g., `SPDX-License-Identifier: MIT` in each source
+> file / script) declare license per file; the root `LICENSE` is MIT, allowing
+> use, modification and redistribution with attribution and no warranty. Open
+> source means source is public and licensed; it does not imply security audit,
+> production readiness or fitness for a particular legal purpose.
+
+> **Explanation — semantic versioning / changelog / contributing guide**
+> Semantic versioning is `MAJOR.MINOR.PATCH` (`0.1.0` here indicates pre-1.0);
+> a changelog lists added/changed/fixed items per snapshot; a contributing guide
+> documents setup, required checks, style, security and media rules. These help
+> contributors and users know status and how to participate; AILR has
+> `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md` and `docs/README.md` as the
+> entry points.
+
+> **Explanation — README / docs-as-code / Markdown**
+> A README is the front-page document Git hosts render; docs-as-code keeps
+> architecture, API, operations, tests and glossary in version-controlled
+> Markdown/HTML next to code so they review in the same PRs. AILR uses Markdown
+> (`*.md`) plus a self-contained HTML infographic; relative links are verified
+> and `docs/README.md` is the documentation hub.
+
+> **Explanation — placeholder / upload checklist**
+> `<your-repo-url>` is a placeholder to replace with your real repository URL
+> when publishing/cloning. Upload checklist: remove secrets, confirm ignored
+> artifacts (`out/`, `target/`, `deployments/`, `.env`, `docs/video/.build/`),
+> check line endings/binary attributes, verify links and CI on `main`, keep the
+> unaudited warning prominent, and decide media/LFS policy before pushing.

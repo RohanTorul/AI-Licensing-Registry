@@ -1,5 +1,13 @@
 # Full Codebase Audit — Follow-up 4
 
+> **Post-audit status note:** This file is preserved as the audit snapshot taken
+> before the fixes. Actionable findings F-01–F-08 and most C-items were then fixed
+> in commit `ea92726` with regression tests (`test/AuditFollowup4.t.sol`); the
+> current fixed/partial/residual status of every item is tracked in
+> [`docs/codebase/CONCERNS.md`](docs/codebase/CONCERNS.md), and baseline gates are
+> now 131 Foundry + 55 Rust tests. Residual design/trust risks (C-01/C-02, F-07,
+> C-12, C-15, C-22, C-23, etc.) remain open; this is not an independent audit.
+
 **Scope:** every source file in the repository — Solidity contracts (`contracts/`), Foundry tests
 (`test/`), deployment tooling (`script/`), the Rust workspace (`crates/encoding`, `crates/cli`,
 including `setup.rs` and the TUI), CI/foundry/Cargo configuration, and the documentation set

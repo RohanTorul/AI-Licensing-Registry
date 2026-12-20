@@ -1,20 +1,57 @@
+# ---------------------------------------------------------------------------
+# Build outputs and tools
+# ---------------------------------------------------------------------------
 # Foundry
 out/
 cache/
 broadcast/
+lcov.info
+coverage/
 
 # Rust
 target/
 
-# Local deployment descriptors (remove from .gitignore to publish a deployment)
+# Local deployment descriptors (gitignored by default; publish/commit a
+# descriptor deliberately when you want others to use an instance)
 deployments/
 
-# Secrets
-.env
-
-# coverage
-lcov.info
-coverage/
-
-# Video build intermediates (docs/video)
+# Video pipeline intermediates and generated previews
 docs/video/.build/
+
+# ---------------------------------------------------------------------------
+# Secrets and local configuration
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# Never commit local RPC/explorer credentials or shell history.
+.env.local
+
+# ---------------------------------------------------------------------------
+# Python / scripts
+# ---------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+# (docs/video build cache is already covered by docs/video/.build/)
+
+# ---------------------------------------------------------------------------
+# Editors / OS cruft / logs
+# ---------------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.swp
+*.swo
+*.tmp
+*.log
+
+# Node tooling if added later
+node_modules/
+npm-debug.log*

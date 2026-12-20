@@ -1,6 +1,6 @@
 # Design: On-Chain License Registry for Licensed AI Training & Voice Replication
 
-**Status:** draft v0 · audit remediation tracked in [`AUDIT.md`](AUDIT.md) (C1–C6, H1–H7, M1–M13, L1–L13) · **Scope:** original technical design memo + the optional compliance layer built on it
+**Status:** draft v0 · historical design memo · internal audit remediation tracked in [`AUDIT.md`](AUDIT.md) and follow-ups 1–4 (current residuals in [`docs/codebase/CONCERNS.md`](docs/codebase/CONCERNS.md)); **not independently audited** · **Scope:** original technical design memo + the optional compliance layer built on it
 
 > **Repo note (authoritative):** the code in this repository ships as a standalone,
 > self-deployable, fee-free open-source registry with no company attached. See
