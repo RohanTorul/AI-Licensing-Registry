@@ -929,13 +929,15 @@ topic; many have "In AILR" notes pointing to where they matter.
 
 ## 11. Media & video pipeline terms
 
-> **Explanation — TTS / Kokoro-82M / ONNX / voice model**
+> **Explanation — TTS / Kokoro-82M / Qwen3-TTS 1.7B / ONNX / voice model**
 > Text-to-speech (TTS) synthesizes spoken audio from text. A voice model is a
 > trained neural model producing speech from phonemes/text; Kokoro-82M is an
 > ~82-million-parameter open TTS model run locally through ONNX Runtime (ONNX is
-> an open neural-network interchange format/runtime). The AILR narration used
-> Kokoro's `af_heart` voice locally (no cloud TTS); the model files live in the
-> user's cache and the reproducible generator is `docs/video/build_audio.py`.
+> an open neural-network interchange format/runtime). The AILR v1/v2 narration
+> used Kokoro's `af_heart` voice locally (`docs/video/build_audio.py`); the v3
+> showcase uses **Qwen3-TTS 1.7B** (`Qwen3-TTS-12Hz-1.7B-CustomVoice`, speaker
+> `Aiden`, local PyTorch CUDA inference via `docs/video/build_audio_qwen.py`, no
+> cloud TTS). Model files stay in local caches/model directories, not the repo.
 
 > **Explanation — WAV / PCM / loudness LUFS / true peak dBTP / loudnorm**
 > WAV is uncompressed digital audio, typically PCM (Pulse-Code Modulation) samples. Loudness for

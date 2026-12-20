@@ -1,0 +1,402 @@
+{
+  "engine": "qwen3-tts",
+  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
+  "speaker": "Aiden",
+  "language": "English",
+  "instruct": "Clear, engaging American technology narrator. Confident, warm, moderate pace, crisp pronunciation.",
+  "fps": 30,
+  "scenes": [
+    {
+      "id": "title",
+      "chapter": "00 / OPEN AI LICENSING REGISTRY",
+      "lead": 0.75,
+      "tail": 0.95,
+      "parts": [
+        {
+          "show": "A public registry for licensing works and voices to AI models.",
+          "say": "A public registry for licensing works and voices to A I models."
+        },
+        {
+          "show": "Open source. Self-deployable. Guided setup.",
+          "say": "Open source. Self deployable. Guided setup."
+        },
+        {
+          "show": "No token. No protocol fee. No upgrade keys.",
+          "say": "No token. No protocol fee. No upgrade keys."
+        }
+      ]
+    },
+    {
+      "id": "thesis",
+      "chapter": "01 / THE THESIS",
+      "lead": 0.45,
+      "tail": 0.55,
+      "parts": [
+        {
+          "show": "AI licensing needs proof, not screenshots.",
+          "say": "A I licensing needs proof, not screenshots."
+        },
+        {
+          "show": "AILR is the public evidence layer.",
+          "say": "A I L R is the public evidence layer."
+        },
+        {
+          "show": "Hashes commit to the deed and scope.",
+          "say": "Hashes commit to the deed and scope."
+        },
+        {
+          "show": "Payments settle; disputes and history stay auditable.",
+          "say": "Payments settle, while disputes and history stay auditable."
+        }
+      ]
+    },
+    {
+      "id": "flow",
+      "chapter": "02 / END-TO-END FLOW",
+      "lead": 0.45,
+      "tail": 0.5,
+      "parts": [
+        {
+          "show": "Claim a work: publish content hash and metadata.",
+          "say": "Start with a public claim: content hash and metadata."
+        },
+        {
+          "show": "A verifier attests authorship on-chain.",
+          "say": "A verifier attests authorship on chain."
+        },
+        {
+          "show": "Verified work becomes licensable on published terms.",
+          "say": "Verified work becomes licensable on published terms."
+        },
+        {
+          "show": "A lab accepts an offer, pays in ERC-20, gets a license NFT.",
+          "say": "A lab accepts an offer, pays in E R C 20, and gets a license N F T."
+        },
+        {
+          "show": "The lab declares the license; an auditor anchors coverage.",
+          "say": "The lab declares the license, and an auditor anchors coverage."
+        },
+        {
+          "show": "Metered usage pays the beneficiary; rentals and transfers stay traceable.",
+          "say": "Metered usage pays the beneficiary, and rentals stay traceable."
+        },
+        {
+          "show": "Disputes, revocations and voids are events; history is never deleted.",
+          "say": "Dispute, revoke and void are events. History is never deleted."
+        }
+      ]
+    },
+    {
+      "id": "claim",
+      "chapter": "03 / CLAIM & VERIFY",
+      "lead": 0.45,
+      "tail": 0.55,
+      "parts": [
+        {
+          "show": "Claim work with content hash and metadata; the NFT is soulbound.",
+          "say": "Claim work with content hash and metadata. The N F T is soulbound."
+        },
+        {
+          "show": "Only a verifier can attest it; unverified work is not licensable.",
+          "say": "Only a verifier can attest it. Unverified work is not licensable."
+        },
+        {
+          "show": "Disputed while unverified? Void it and file a fresh claim.",
+          "say": "If disputed while unverified, it can only be voided. File a fresh claim."
+        },
+        {
+          "show": "Verified work is licensable; history keeps each period.",
+          "say": "Verified work is licensable, and history keeps each verified period."
+        }
+      ]
+    },
+    {
+      "id": "offer",
+      "chapter": "04 / OFFERS & LICENSE TOKENS",
+      "lead": 0.45,
+      "tail": 0.55,
+      "parts": [
+        {
+          "show": "The artist publishes an offer: price, token, terms and payee.",
+          "say": "The artist publishes an offer: price, token, terms and payee."
+        },
+        {
+          "show": "The lab approves the ERC-20 and accepts; payment goes directly to the beneficiary.",
+          "say": "The lab approves the E R C 20 and accepts; payment goes straight to the beneficiary."
+        },
+        {
+          "show": "Fee-on-transfer tokens and expired offers revert; the license mints atomically.",
+          "say": "Fee on transfer tokens and expired offers revert; the license mints in the same transaction."
+        },
+        {
+          "show": "Exclusive offers are non-transferable and conflict with any live exclusive.",
+          "say": "Exclusive offers must be non transferable, and conflict with any live exclusive."
+        }
+      ]
+    },
+    {
+      "id": "rights",
+      "chapter": "05 / RIGHTS ARE TOKEN BEHAVIOUR",
+      "lead": 0.45,
+      "tail": 0.55,
+      "parts": [
+        {
+          "show": "A license NFT carries deed hash, scope hash, window and status.",
+          "say": "A license N F T carries deed hash, scope hash, window and status."
+        },
+        {
+          "show": "Soulbound grants cannot transfer; transferable ones move only while active.",
+          "say": "Soulbound grants cannot transfer; transferable ones move only while active."
+        },
+        {
+          "show": "ERC-4907 rents use rights and records each rental period.",
+          "say": "E R C 4907 rents use rights and records every rental period."
+        },
+        {
+          "show": "Exclusive grants cannot be rented; Merkle-root grants bundle works.",
+          "say": "Exclusive grants cannot be rented; Merkle root grants bundle many works."
+        }
+      ]
+    },
+    {
+      "id": "lifecycle",
+      "chapter": "06 / LIFECYCLE & DISPUTES",
+      "lead": 0.45,
+      "tail": 0.55,
+      "parts": [
+        {
+          "show": "Every transition is append-only: revoke, supersede, dispute, void.",
+          "say": "Every transition is append only: revoke, supersede, dispute and void."
+        },
+        {
+          "show": "Revoked grants keep token and history; voided grants never count as valid.",
+          "say": "Revoked grants keep their history; voided grants never count as valid."
+        },
+        {
+          "show": "A work or root dispute suspends grants; the arbiter can void or reinstate.",
+          "say": "A work or root dispute suspends grants; the arbiter can void or reinstate."
+        },
+        {
+          "show": "Events are public; views answer historical questions.",
+          "say": "Events are public, while views answer lightweight historical questions."
+        }
+      ]
+    },
+    {
+      "id": "hashing",
+      "chapter": "07 / COMMITMENTS, NOT PROSE",
+      "lead": 0.45,
+      "tail": 0.55,
+      "parts": [
+        {
+          "show": "The deed stays off-chain; only its keccak256 digest is stored.",
+          "say": "The deed stays off chain; only its KECCAK 256 digest is stored."
+        },
+        {
+          "show": "Scope uses canonical JSON: sorted keys, no whitespace, decimals as strings.",
+          "say": "Scope uses canonical JSON: sorted keys, no whitespace, decimals as strings."
+        },
+        {
+          "show": "Versioned prefixes separate deed, scope, manifest and report hashes.",
+          "say": "Versioned prefixes separate deed, scope, manifest and report hashes."
+        },
+        {
+          "show": "Merkle leaves double-hash work ids; sorted pairs make proofs compact.",
+          "say": "Merkle leaves double hash work I Ds; sorted pairs make proofs compact."
+        }
+      ]
+    },
+    {
+      "id": "metering",
+      "chapter": "08 / METERING & SETTLEMENT",
+      "lead": 0.45,
+      "tail": 0.55,
+      "parts": [
+        {
+          "show": "Operators declare licenses; auditors anchor coverage.",
+          "say": "Operators declare licenses on a manifest, and auditors anchor coverage."
+        },
+        {
+          "show": "No one is forced to pay. The payer submits amount, units, period and report hash.",
+          "say": "No one is forced to pay; the payer submits amount, units, period and report hash."
+        },
+        {
+          "show": "The vault checks window, activity, source and payer, then credits the beneficiary.",
+          "say": "The vault checks window, activity, source and payer, then credits the beneficiary."
+        },
+        {
+          "show": "Withdraw pays out; payments are final and there is no admin rescue.",
+          "say": "Withdraw pays out; payments are final, with no admin rescue."
+        }
+      ]
+    },
+    {
+      "id": "trust",
+      "chapter": "09 / TRUST & TOOLING",
+      "lead": 0.45,
+      "tail": 0.6,
+      "parts": [
+        {
+          "show": "Roles gate curation: verifier, disputer, arbiter, auditor, admin.",
+          "say": "Roles gate curation: verifier, disputer, arbiter, auditor and admin."
+        },
+        {
+          "show": "No role can move funds, alter hashes, delete history or upgrade.",
+          "say": "No role can move funds, alter hashes, delete history or upgrade contracts."
+        },
+        {
+          "show": "Vault has no admin; roles use independent keys. Inspect with read-only CLI/TUI.",
+          "say": "The vault has no admin. Roles belong to independent keys, and read only C L I and T U I inspect the deployment."
+        }
+      ]
+    },
+    {
+      "id": "setup_build",
+      "chapter": "SETUP 01 / BUILD & PREREQUISITES",
+      "lead": 0.5,
+      "tail": 0.55,
+      "parts": [
+        {
+          "show": "Clone the repo; install Foundry and Rust; check forge, cast, anvil, cargo.",
+          "say": "Clone the repository, install Foundry and Rust, and check Forge, Cast, Anvil and Cargo."
+        },
+        {
+          "show": "forge build and cargo build --release compile contracts, CLI and TUI.",
+          "say": "Forge build and cargo build release compile the contracts, C L I and T U I."
+        },
+        {
+          "show": "Baseline: 131 Foundry tests, 55 Rust tests, lint, format and size gates.",
+          "say": "Baseline: one hundred thirty one Foundry tests, fifty five Rust tests, plus lint, format and size gates."
+        },
+        {
+          "show": "Start Anvil on 8545, chain id 31337, then run registry-cli setup.",
+          "say": "Start Anvil on port 8545, chain I D thirty one thousand three hundred thirty seven; then run registry C L I setup."
+        }
+      ]
+    },
+    {
+      "id": "demo_setup",
+      "chapter": "SETUP 02 / GUIDED DEPLOYMENT",
+      "lead": 0.5,
+      "tail": 0.65,
+      "parts": [
+        {
+          "show": "Step 1: choose network and RPC; verify chain ID.",
+          "say": "Step one: choose network and R P C; the wizard verifies the chain I D."
+        },
+        {
+          "show": "Step 2: deployer key hidden or env; address and balance shown.",
+          "say": "Step two: deployer key hidden or from env; address and balance shown."
+        },
+        {
+          "show": "Step 3: choose admin, hand over four roles, optionally renounce.",
+          "say": "Step three: choose admin, hand over verifier, arbiter, disputer and auditor, optionally renounce."
+        },
+        {
+          "show": "Step 4: pick USDC, custom ERC-20, or local MockUSDC.",
+          "say": "Step four: pick U S D C, a custom E R C 20, or local Mock U S D C."
+        },
+        {
+          "show": "Steps 5–6: review, simulate, confirm, verify code and 8 roles.",
+          "say": "Steps five and six: review, simulate without sending, confirm, verify code and eight roles."
+        }
+      ]
+    },
+    {
+      "id": "setup_verify",
+      "chapter": "SETUP 03 / VERIFY & HANDOVER",
+      "lead": 0.5,
+      "tail": 0.65,
+      "parts": [
+        {
+          "show": "Post-deploy checks verify code on all four contracts from the descriptor.",
+          "say": "Post deploy checks verify code on all four contracts from the descriptor."
+        },
+        {
+          "show": "8 hasRole checks: admin renounced; verifier, arbiter, disputer, auditor set.",
+          "say": "Eight has role checks: admin renounced, and verifier, arbiter, disputer and auditor set."
+        },
+        {
+          "show": "Descriptor saved locally; publish or commit it, then inspect with registry-cli and registry-tui.",
+          "say": "The descriptor is saved locally. Publish or commit it, then inspect with the read only registry C L I and registry T U I."
+        }
+      ]
+    },
+    {
+      "id": "demo_lifecycle",
+      "chapter": "DEMO 01 / LICENSE LIFECYCLE",
+      "lead": 0.5,
+      "tail": 0.65,
+      "parts": [
+        {
+          "show": "Live on Anvil: artist claims work 1; verifier attests; CLI shows Verified.",
+          "say": "Live on Anvil: artist claims work one, verifier attests it, and registry C L I reports Verified."
+        },
+        {
+          "show": "Artist offers 750 mUSDC; lab accepts; grant 1 mints to lab.",
+          "say": "Artist offers seven hundred fifty Mock U S D C; lab accepts, and grant one mints to the lab."
+        },
+        {
+          "show": "Renter uses grant 1; exclusive grant 2 rejects ExclusiveNotRentable.",
+          "say": "Renter uses grant one; exclusive grant two refuses with Exclusive Not Rentable."
+        },
+        {
+          "show": "Grant 3 transfers, then is revoked; record stays Revoked.",
+          "say": "Transferable grant three transfers, then is revoked; status stays Revoked."
+        },
+        {
+          "show": "Read-only CLI and TUI inspect Works, Grants, Offers and Manifests.",
+          "say": "Read only C L I and T U I inspect works, grants, offers and manifests."
+        }
+      ]
+    },
+    {
+      "id": "demo_governance",
+      "chapter": "DEMO 02 / COVERAGE, ROYALTIES & GOVERNANCE",
+      "lead": 0.5,
+      "tail": 0.65,
+      "parts": [
+        {
+          "show": "Manifest 1 declares license 1; auditor anchors coverage; isCoverageValid true.",
+          "say": "Manifest one declares license one; auditor anchors coverage; is coverage valid is true."
+        },
+        {
+          "show": "Usage settles: 100 mUSDC for 250,000 units; artist withdraws to 850.",
+          "say": "Usage settles: one hundred Mock U S D C for two hundred fifty thousand units; artist withdraws to eight hundred fifty."
+        },
+        {
+          "show": "Disputer suspends grant 2; arbiter reinstates, then voids; history remains.",
+          "say": "Disputer suspends grant two; arbiter reinstates, then voids it; history remains."
+        },
+        {
+          "show": "131 Foundry, 55 Rust tests, five internal audits; external audit pending.",
+          "say": "One hundred thirty one Foundry tests, fifty five Rust tests, five internal audits; external audit pending."
+        }
+      ]
+    },
+    {
+      "id": "audit",
+      "chapter": "10 / AUDIT TRAIL & CLOSE",
+      "lead": 0.5,
+      "tail": 2.4,
+      "parts": [
+        {
+          "show": "Five internal audit reports: actionable fixes landed; residual risks documented; 186 tests.",
+          "say": "Five internal audit reports: actionable findings were fixed, while residual risks are documented. One hundred eighty six automated tests back the code."
+        },
+        {
+          "show": "Not independently audited: do not deploy with real money or rights yet.",
+          "say": "Not independently audited: do not deploy with real money or rights before external review."
+        },
+        {
+          "show": "Open source, self-deployable: no token, no protocol fee, no upgrade keys.",
+          "say": "Open source, self deployable: no token, no protocol fee, no upgrade keys."
+        },
+        {
+          "show": "Fork it, deploy it, improve it — read the docs and residual risks.",
+          "say": "Fork it, deploy it, improve it; read the docs and residual risks."
+        }
+      ]
+    }
+  ]
+}

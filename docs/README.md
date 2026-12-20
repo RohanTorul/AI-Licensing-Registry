@@ -43,7 +43,7 @@ document in the repository and explains how they fit together.
 |---|---|
 | [`FEATURES.md`](FEATURES.md) | Stakeholder plain-English dictionary, feature summary by role, P0–P3 roadmap of needed features |
 | [`infographic.html`](infographic.html) | Self-contained interactive protocol infographic (open in a browser) |
-| [`video/README.md`](video/README.md) | Narrated overview videos (original 2:19 cut, v2 3:29 master, 19.4 MB compact v2 with live demos), captions, storyboards, fonts and reproducible audio/video pipeline |
+| [`video/README.md`](video/README.md) | Narrated videos: **v3 showcase** (`ailr-registry-showcase-1080p.mp4`, ~6:17, Qwen3-TTS 1.7B, detailed setup/use demo), still-kept v2 3:29 master + 19.4 MB compact, and original 2:19 cut; captions, storyboards, fonts and reproducible audio/video pipelines (Kokoro + Qwen3-TTS) |
 
 ## Security, audits and project governance
 

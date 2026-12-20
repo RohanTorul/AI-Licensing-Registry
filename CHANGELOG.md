@@ -4,6 +4,33 @@ All notable changes to the Open AI Licensing Registry (AILR) are recorded here.
 The format follows the spirit of Keep a Changelog; this project uses a `0.1.0`
 working version and has not yet had an externally audited production release.
 
+## [Unreleased] — 2026-12-20
+
+### Added
+
+- **Qwen3-TTS 1.7B showcase video** (`docs/video/ailr-registry-showcase-1080p.mp4`):
+  16-scene, ~6:17, 1920×1080 / 30 fps motion-graphics showcase
+  narrated locally with `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice` (speaker `Aiden`,
+  English, style instruction) via `docs/video/build_audio_qwen.py`, 66 narration
+  parts, original synthesised soundtrack, captions (`captions-v3.srt`), poster
+  (`poster-v3.jpg`), storyboard (`storyboard-v3.html`) and timeline (`timeline-v3.js`).
+- Detailed start-to-finish setup scenes: build/prerequisites (clone, compile,
+  131 Foundry + 55 Rust tests, Anvil), guided `registry-cli setup` six steps, and
+  post-deploy verification of four contract bytecodes + eight `hasRole` checks
+  from a fresh local Anvil chain 31337 run (handover + renounced admin).
+- Live use demos refreshed against current code: claim/verify, 750 mUSDC offer,
+  ERC-4907 rental, `ExclusiveNotRentable()`, transfer/revoke, manifest coverage
+  (`coverageValid=true`), 100 mUSDC metered usage → 850 mUSDC withdrawn,
+  dispute/reinstate/void, CLI/TUI inspection and five-report audit status.
+- All previous videos preserved: original 2:19 cut, v2 3:29 master and compact
+  v2 cuts remain in `docs/video/`; v1/v2 Kokoro pipeline untouched.
+
+### Changed
+
+- `docs/video/README.md` documents v3 deliverables, the local Qwen3-TTS 1.7B
+  environment (Python 3.12 / torch cu128 / qwen-tts 0.1.1 / model download) and
+  build commands; README links the new showcase.
+
 ## [0.1.0] — current snapshot (2026-12-18)
 
 ### Added

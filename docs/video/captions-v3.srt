@@ -1,0 +1,271 @@
+1
+00:00:00,750 --> 00:00:04,662
+A public registry for licensing works and voices to AI models.
+
+2
+00:00:04,812 --> 00:00:08,038
+Open source. Self-deployable. Guided setup.
+
+3
+00:00:08,188 --> 00:00:12,623
+No token. No protocol fee. No upgrade keys.
+
+4
+00:00:14,050 --> 00:00:17,275
+AI licensing needs proof, not screenshots.
+
+5
+00:00:17,425 --> 00:00:20,457
+AILR is the public evidence layer.
+
+6
+00:00:20,607 --> 00:00:22,456
+Hashes commit to the deed and scope.
+
+7
+00:00:22,606 --> 00:00:26,368
+Payments settle; disputes and history stay auditable.
+
+8
+00:00:27,383 --> 00:00:30,940
+Claim a work: publish content hash and metadata.
+
+9
+00:00:31,090 --> 00:00:33,599
+A verifier attests authorship on-chain.
+
+10
+00:00:33,749 --> 00:00:37,138
+Verified work becomes licensable on published terms.
+
+11
+00:00:37,288 --> 00:00:42,726
+A lab accepts an offer, pays in ERC-20, gets a license NFT.
+
+12
+00:00:42,876 --> 00:00:46,400
+The lab declares the license; an auditor anchors coverage.
+
+13
+00:00:46,550 --> 00:00:50,798
+Metered usage pays the beneficiary; rentals and transfers stay traceable.
+
+14
+00:00:50,948 --> 00:00:55,459
+Disputes, revocations and voids are events; history is never deleted.
+
+15
+00:00:56,417 --> 00:01:01,004
+Claim work with content hash and metadata; the NFT is soulbound.
+
+16
+00:01:01,154 --> 00:01:05,418
+Only a verifier can attest it; unverified work is not licensable.
+
+17
+00:01:05,568 --> 00:01:09,833
+Disputed while unverified? Void it and file a fresh claim.
+
+18
+00:01:09,983 --> 00:01:14,479
+Verified work is licensable; history keeps each period.
+
+19
+00:01:15,483 --> 00:01:20,080
+The artist publishes an offer: price, token, terms and payee.
+
+20
+00:01:20,230 --> 00:01:24,969
+The lab approves the ERC-20 and accepts; payment goes directly to the
+beneficiary.
+
+21
+00:01:25,119 --> 00:01:30,507
+Fee-on-transfer tokens and expired offers revert; the license mints
+atomically.
+
+22
+00:01:30,657 --> 00:01:35,794
+Exclusive offers are non-transferable and conflict with any live exclusive.
+
+23
+00:01:36,817 --> 00:01:42,609
+A license NFT carries deed hash, scope hash, window and status.
+
+24
+00:01:42,759 --> 00:01:47,598
+Soulbound grants cannot transfer; transferable ones move only while active.
+
+25
+00:01:47,748 --> 00:01:52,725
+ERC-4907 rents use rights and records each rental period.
+
+26
+00:01:52,875 --> 00:01:57,543
+Exclusive grants cannot be rented; Merkle-root grants bundle works.
+
+27
+00:01:58,550 --> 00:02:04,082
+Every transition is append-only: revoke, supersede, dispute, void.
+
+28
+00:02:04,232 --> 00:02:08,587
+Revoked grants keep token and history; voided grants never count as valid.
+
+29
+00:02:08,737 --> 00:02:13,486
+A work or root dispute suspends grants; the arbiter can void or reinstate.
+
+30
+00:02:13,636 --> 00:02:18,435
+Events are public; views answer historical questions.
+
+31
+00:02:19,450 --> 00:02:24,493
+The deed stays off-chain; only its keccak256 digest is stored.
+
+32
+00:02:24,643 --> 00:02:29,721
+Scope uses canonical JSON: sorted keys, no whitespace, decimals as strings.
+
+33
+00:02:29,871 --> 00:02:35,107
+Versioned prefixes separate deed, scope, manifest and report hashes.
+
+34
+00:02:35,257 --> 00:02:39,927
+Merkle leaves double-hash work ids; sorted pairs make proofs compact.
+
+35
+00:02:40,950 --> 00:02:44,953
+Operators declare licenses; auditors anchor coverage.
+
+36
+00:02:45,103 --> 00:02:50,808
+No one is forced to pay. The payer submits amount, units, period and report
+hash.
+
+37
+00:02:50,958 --> 00:02:55,926
+The vault checks window, activity, source and payer, then credits the
+beneficiary.
+
+38
+00:02:56,076 --> 00:02:59,684
+Withdraw pays out; payments are final and there is no admin rescue.
+
+39
+00:03:00,717 --> 00:03:05,703
+Roles gate curation: verifier, disputer, arbiter, auditor, admin.
+
+40
+00:03:05,853 --> 00:03:11,562
+No role can move funds, alter hashes, delete history or upgrade.
+
+41
+00:03:11,712 --> 00:03:19,907
+Vault has no admin; roles use independent keys. Inspect with read-only
+CLI/TUI.
+
+42
+00:03:21,033 --> 00:03:27,528
+Clone the repo; install Foundry and Rust; check forge, cast, anvil, cargo.
+
+43
+00:03:27,678 --> 00:03:34,258
+forge build and cargo build --release compile contracts, CLI and TUI.
+
+44
+00:03:34,408 --> 00:03:41,955
+Baseline: 131 Foundry tests, 55 Rust tests, lint, format and size gates.
+
+45
+00:03:42,105 --> 00:03:50,512
+Start Anvil on 8545, chain id 31337, then run registry-cli setup.
+
+46
+00:03:51,567 --> 00:03:57,045
+Step 1: choose network and RPC; verify chain ID.
+
+47
+00:03:57,195 --> 00:04:02,674
+Step 2: deployer key hidden or env; address and balance shown.
+
+48
+00:04:02,824 --> 00:04:10,143
+Step 3: choose admin, hand over four roles, optionally renounce.
+
+49
+00:04:10,293 --> 00:04:16,171
+Step 4: pick USDC, custom ERC-20, or local MockUSDC.
+
+50
+00:04:16,321 --> 00:04:23,551
+Steps 5–6: review, simulate, confirm, verify code and 8 roles.
+
+51
+00:04:24,733 --> 00:04:29,140
+Post-deploy checks verify code on all four contracts from the descriptor.
+
+52
+00:04:29,290 --> 00:04:35,218
+8 hasRole checks: admin renounced; verifier, arbiter, disputer, auditor set.
+
+53
+00:04:35,368 --> 00:04:45,243
+Descriptor saved locally; publish or commit it, then inspect with
+registry-cli and registry-tui.
+
+54
+00:04:46,400 --> 00:04:54,107
+Live on Anvil: artist claims work 1; verifier attests; CLI shows Verified.
+
+55
+00:04:54,257 --> 00:05:01,212
+Artist offers 750 mUSDC; lab accepts; grant 1 mints to lab.
+
+56
+00:05:01,362 --> 00:05:06,583
+Renter uses grant 1; exclusive grant 2 rejects ExclusiveNotRentable.
+
+57
+00:05:06,733 --> 00:05:11,063
+Grant 3 transfers, then is revoked; record stays Revoked.
+
+58
+00:05:11,213 --> 00:05:18,120
+Read-only CLI and TUI inspect Works, Grants, Offers and Manifests.
+
+59
+00:05:19,300 --> 00:05:25,413
+Manifest 1 declares license 1; auditor anchors coverage; isCoverageValid
+true.
+
+60
+00:05:25,563 --> 00:05:33,830
+Usage settles: 100 mUSDC for 250,000 units; artist withdraws to 850.
+
+61
+00:05:33,980 --> 00:05:40,099
+Disputer suspends grant 2; arbiter reinstates, then voids; history remains.
+
+62
+00:05:40,249 --> 00:05:46,764
+131 Foundry, 55 Rust tests, five internal audits; external audit pending.
+
+63
+00:05:47,933 --> 00:05:58,580
+Five internal audit reports: actionable fixes landed; residual risks
+documented; 186 tests.
+
+64
+00:05:58,730 --> 00:06:04,516
+Not independently audited: do not deploy with real money or rights yet.
+
+65
+00:06:04,666 --> 00:06:10,429
+Open source, self-deployable: no token, no protocol fee, no upgrade keys.
+
+66
+00:06:10,579 --> 00:06:15,098
+Fork it, deploy it, improve it — read the docs and residual risks.
