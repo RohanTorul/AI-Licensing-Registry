@@ -27,6 +27,8 @@ working version and has not yet had an externally audited production release.
 
 ### Changed
 
+- **Renamed the repository/folder to `AI-Licensing-Registry`** (setup walkthrough
+  and setup scene now use `cd AI-Licensing-Registry`).
 - **Renamed the project to AI Licensing Registry (AILR)** across documentation,
   CLI/TUI output and tests, package descriptions, license attribution, the
   infographic, narration/timeline metadata, storyboards, posters and all four
