@@ -1,4 +1,4 @@
-//! Shared read-only client for the Open AI Licensing Registry.
+//! Shared read-only client for the AI Licensing Registry.
 //!
 //! The crate exposes:
 //! - the hand-written `sol!` ABI mirrors and deployment descriptor loader used by

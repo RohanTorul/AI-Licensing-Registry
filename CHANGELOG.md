@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to the Open AI Licensing Registry (AILR) are recorded here.
+All notable changes to the AI Licensing Registry (AILR) are recorded here.
 The format follows the spirit of Keep a Changelog; this project uses a `0.1.0`
 working version and has not yet had an externally audited production release.
 
@@ -27,6 +27,10 @@ working version and has not yet had an externally audited production release.
 
 ### Changed
 
+- **Renamed the project to AI Licensing Registry (AILR)** across documentation,
+  CLI/TUI output and tests, package descriptions, license attribution, the
+  infographic, narration/timeline metadata, storyboards, posters and all four
+  rendered videos (sizes/timings unchanged; video audio tracks reused).
 - `docs/video/README.md` documents v3 deliverables, the local Qwen3-TTS 1.7B
   environment (Python 3.12 / torch cu128 / qwen-tts 0.1.1 / model download) and
   build commands; README links the new showcase.
@@ -139,6 +143,6 @@ verifier/auditor attestations. See `docs/codebase/CONCERNS.md` and `SECURITY.md`
 
 - Line endings normalized to LF (`.gitattributes`), binary media kept out of text
   diffs and marked as documentation for language statistics.
-- Large videos are tracked under `docs/video/` (~116 MB total, max 56.5 MB <
-  100 MB host limit); Git LFS/release-asset conversion is documented in
-  `CONTRIBUTING.md` and `docs/video/README.md` if a host requires it.
+- Large videos are tracked under `docs/video/` (~208 MB total across four cuts,
+  max 92.6 MB < 100 MB host limit); Git LFS/release-asset conversion is documented
+  in `CONTRIBUTING.md` and `docs/video/README.md` if a host requires it.

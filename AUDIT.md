@@ -1,4 +1,4 @@
-# Critical Audit — Open AI Licensing Registry
+# Critical Audit — AI Licensing Registry
 
 **Scope audited:** 5 Solidity contracts, deploy script, 6 test files (47 tests), Rust `encoding` + `cli` crates, docs, config.
 **Method:** full read of every source file, `forge build` / `forge test` / `forge lint`, `cargo test` / `cargo clippy`, plus 19 purpose-written PoC tests confirming the bugs below (all reproduced, then removed so the tree is clean). Baseline: 47/47 forge tests pass, 11/11 cargo tests pass, clippy clean — **but the passing suite misses almost every bug below.** Notable: 22 forge-lint warnings (incl. `reentrancy-events`, `unsafe-typecast`, `calls-loop`, `require-revert-in-loop`).

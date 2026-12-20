@@ -3,7 +3,7 @@ name = "ailr-encoding"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Off-chain hashing and Merkle conventions for the Open AI Licensing Registry"
+description = "Off-chain hashing and Merkle conventions for the AI Licensing Registry"
 
 [dependencies]
 alloy-primitives = "1"

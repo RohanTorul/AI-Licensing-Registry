@@ -31,7 +31,7 @@ contract DemoTest is RegistryTestBase {
 
     function _stepDeploy() internal view {
         console2.log("============================================================");
-        console2.log("OPEN AI LICENSING REGISTRY - end-to-end demo");
+        console2.log("AI LICENSING REGISTRY - end-to-end demo");
         console2.log("============================================================");
         console2.log("");
         console2.log("[deploy]");

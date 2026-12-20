@@ -1,6 +1,6 @@
 # Contributing to AILR
 
-Thanks for helping improve the Open AI Licensing Registry (AILR). This project
+Thanks for helping improve the AI Licensing Registry (AILR). This project
 is an **experimental, self-deployable registry** for licensing creative works and
 voices to AI models. Read [`SECURITY.md`](SECURITY.md) and
 [`docs/codebase/CONCERNS.md`](docs/codebase/CONCERNS.md) before deploying or

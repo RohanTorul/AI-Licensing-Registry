@@ -1,6 +1,6 @@
 # AILR Documentation Hub
 
-Start here for the Open AI Licensing Registry (AILR). This page collects every
+Start here for the AI Licensing Registry (AILR). This page collects every
 document in the repository and explains how they fit together.
 
 > [!WARNING]
@@ -69,7 +69,7 @@ document in the repository and explains how they fit together.
 - **Line endings / binary assets:** `.gitattributes` normalizes text to LF, marks
   MP4/images/fonts as binary, and marks docs/media for GitHub language stats.
 - **Large media:** `docs/video/*.mp4` are intentionally tracked (original 40 MB,
-  v2 master 56.5 MB, compact 19.4 MB; all under 100 MB per-file limits). If a
+  v2 master 56.4 MB, compact 19.4 MB, v3 showcase 92.6 MB; all under 100 MB per-file limits). If a
   host requires LFS or release assets, follow `CONTRIBUTING.md` (`git lfs
   migrate` or upload videos as release assets) — do not delete the originals.
 - **Branch:** `main` is the release branch; `audit-fix-2026-12-16` is an older

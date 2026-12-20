@@ -1,4 +1,4 @@
-# Open AI Licensing Registry
+# AI Licensing Registry
 
 Open-source, self-deployable registry for licensing creative works and voices to AI models.
 **No company. No token. No protocol fee. No upgrade keys over issued licenses.**
@@ -72,7 +72,7 @@ Reproducible walk-through: `forge test --match-test test_EndToEndDemo -vv`.
 - **Project governance:** [`CONTRIBUTING.md`](CONTRIBUTING.md) (setup, checks, style, secrets, media/LFS guidance) · [`CHANGELOG.md`](CHANGELOG.md) (current snapshot and fixes) · [`SECURITY.md`](SECURITY.md) (reporting, audit trail, deployment checklist).
 
 > [!NOTE]
-> **Repository size / media:** the three MP4s in `docs/video/` total ~116 MB (largest 56.5 MB, below GitHub's 100 MB per-file limit). If your host prefers LFS or release assets, follow [`CONTRIBUTING.md`](CONTRIBUTING.md); do not delete the originals. Build outputs, local deployments, `.env*` secrets and `docs/video/.build/` are covered by `.gitignore`; text is normalized to LF and media marked binary in `.gitattributes`.
+> **Repository size / media:** the four MP4s in `docs/video/` total ~208 MB (largest 92.6 MB, below GitHub's 100 MB per-file limit). If your host prefers LFS or release assets, follow [`CONTRIBUTING.md`](CONTRIBUTING.md); do not delete the originals. Build outputs, local deployments, `.env*` secrets and `docs/video/.build/` are covered by `.gitignore`; text is normalized to LF and media marked binary in `.gitattributes`.
 
 ---
 

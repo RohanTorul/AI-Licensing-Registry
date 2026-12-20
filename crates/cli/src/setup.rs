@@ -1,4 +1,4 @@
-//! Guided deployment wizard for the Open AI Licensing Registry (`registry-cli setup`).
+//! Guided deployment wizard for the AI Licensing Registry (`registry-cli setup`).
 //!
 //! Interactive mode walks a deployer through network selection, key handling, role
 //! and payment-token configuration, a deployment simulation, an explicit broadcast
@@ -152,7 +152,7 @@ pub async fn run(args: SetupArgs, cli_rpc_url: Option<String>) -> Result<()> {
         .trim()
         .to_string();
 
-    println!("AILR - Open AI Licensing Registry deployment setup");
+    println!("AILR - AI Licensing Registry deployment setup");
     println!("  project root : {}", display_path(&root));
     println!("  Foundry      : {forge_line}");
 

@@ -54,7 +54,7 @@ pub fn draw(frame: &mut Frame, app: &App) {
 }
 
 fn draw_header(frame: &mut Frame, app: &App, area: Rect) {
-    let block = Block::bordered().title(" AILR · Open AI Licensing Registry ");
+    let block = Block::bordered().title(" AILR · AI Licensing Registry ");
     let inner = block.inner(area);
     frame.render_widget(block, area);
     if inner.height == 0 {
@@ -436,7 +436,7 @@ mod tests {
     fn renders_header_tabs_list_and_detail() {
         let app = sample_app();
         let screen = render(&app, 100, 30);
-        assert!(screen.contains("Open AI Licensing Registry"));
+        assert!(screen.contains("AI Licensing Registry"));
         assert!(screen.contains("online"));
         assert!(screen.contains("chain 31337"));
         assert!(screen.contains("1 Works (3)"));

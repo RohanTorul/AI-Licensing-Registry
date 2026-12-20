@@ -3,7 +3,7 @@
 Engine: Qwen3-TTS (`Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice`) · speaker `Aiden` · language `English` · duration 377.50s
 Instruct: Clear, engaging American technology narrator. Confident, warm, moderate pace, crisp pronunciation.
 
-## 00 / OPEN AI LICENSING REGISTRY  (0.0s → 13.6s, 13.6s)
+## 00 / AI LICENSING REGISTRY  (0.0s → 13.6s, 13.6s)
 - **0.75–4.66** A public registry for licensing works and voices to AI models.
 - **4.81–8.04** Open source. Self-deployable. Guided setup.
 - **8.19–12.62** No token. No protocol fee. No upgrade keys.

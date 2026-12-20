@@ -1,4 +1,4 @@
-//! `registry-tui` — read-only terminal UI for inspecting a deployed Open AI
+//! `registry-tui` — read-only terminal UI for inspecting a deployed AI
 //! Licensing Registry.
 //!
 //! Usage:
@@ -29,7 +29,7 @@ mod worker;
 #[command(
     name = "registry-tui",
     version,
-    about = "Read-only terminal UI for inspecting an Open AI Licensing Registry deployment"
+    about = "Read-only terminal UI for inspecting an AI Licensing Registry deployment"
 )]
 struct Args {
     /// Chain id of deployments/<chainId>.json (defaults to 31337; or set CHAIN_ID)

@@ -1,6 +1,6 @@
 # AILR overview video (motion-graphics source + outputs)
 
-A narrated, 1920×1080 / 30 fps motion-graphics overview of the Open AI Licensing Registry,
+A narrated, 1920×1080 / 30 fps motion-graphics overview of the AI Licensing Registry,
 generated from a deterministic HTML/CSS/JS storyboard. The video is read-only in spirit:
 it describes the protocol, it does not mutate anything.
 
@@ -24,7 +24,7 @@ it describes the protocol, it does not mutate anything.
 | File | Description |
 |---|---|
 | `ailr-registry-overview-v2-1080p-compact.mp4` | **Recommended compact v2:** same full 14 scenes / demos, H.264 High, yuv420p, 30 fps, 1920×1080, ~3 min 29 s, 19.4 MB (18.5 MiB), 620 kbps video + AAC 112 kbps stereo, VMAF 95.2 vs master |
-| `ailr-registry-overview-v2-1080p.mp4` | Full-quality v2 master (kept): H.264 High, yuv420p, 30 fps, 1920×1080, ~3 min 29 s, AAC 48 kHz stereo, 14 scenes, ~54 MB |
+| `ailr-registry-overview-v2-1080p.mp4` | Full-quality v2 master (kept): H.264 High, yuv420p, 30 fps, 1920×1080, ~3 min 29 s, AAC 48 kHz stereo, 14 scenes, 56.4 MB |
 | `poster-v2.jpg` | Cover frame for the v2 cuts |
 | `captions-v2.srt` | Sidecar English subtitles for v2 (captions are also burned in the video) |
 | `narration-v2.md` | Full v2 narration script with scene / line timings |
@@ -238,7 +238,7 @@ Preview a single frame at time `t` (seconds): open the storyboard in a browser a
 
 - `.build/` is gitignored — it holds cached TTS wavs, preview frames and intermediate audio/video.
 - **Upload/media note:** four rendered MP4s are tracked intentionally: the original cut
-  (40 MB), v2 master (56.5 MB), v2 compact (19.4 MB) and the new **v3 showcase** (92.6 MB).
+  (40 MB), v2 master (56.4 MB), v2 compact (19.4 MB) and the new **v3 showcase** (92.6 MB).
   Keep every file below the host's per-file limit (largest file <100 MB); `.gitattributes`
   marks media binary and docs for language statistics. If your host requires Git LFS or
   release assets, convert/upload them per `../CONTRIBUTING.md` — keep all originals; do
@@ -249,7 +249,9 @@ Preview a single frame at time `t` (seconds): open the storyboard in a browser a
   fresh Anvil chain 31337 deployment via `registry-cli setup` (handover + renounce admin) and
   the `cast`/`registry-cli` seed flow; the terminal/TUI panels are deterministic visual
   representations of those real outputs. The original and v2 videos remain unchanged
-  snapshots (122 Foundry + 53 Rust = 175 tests, four audit passes, Kokoro-82M narration).
+  snapshots apart from the project-name rebrand (122 Foundry + 53 Rust = 175 tests,
+  four audit passes, Kokoro-82M narration). All four cuts were re-rendered with the
+  **AI Licensing Registry (AILR)** name; audio tracks and timings are unchanged.
 - Third-party assets: fonts (SIL OFL from the Google Fonts repository); Kokoro-82M voice model
   for v1/v2 (see the kokoro-onnx release for its upstream license);
   **Qwen3-TTS 12 Hz 1.7B CustomVoice** model and `qwen-tts` package for v3 narration

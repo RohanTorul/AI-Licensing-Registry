@@ -4,7 +4,7 @@ window.TIMELINE = {
  "scenes": [
   {
    "id": "title",
-   "chapter": "00 / OPEN AI LICENSING REGISTRY",
+   "chapter": "00 / AI LICENSING REGISTRY",
    "start": 0.0,
    "duration": 13.6,
    "end": 13.6,

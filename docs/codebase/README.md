@@ -1,6 +1,6 @@
 # AILR Codebase Documentation
 
-This directory is a complete, code-level guide to the Open AI Licensing Registry
+This directory is a complete, code-level guide to the AI Licensing Registry
 (AILR) repository. It explains what each contract, script and Rust module does,
 how the pieces fit together, what the security and trust assumptions are, and
 where to look when changing or deploying the system.

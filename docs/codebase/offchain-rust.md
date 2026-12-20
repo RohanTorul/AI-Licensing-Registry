@@ -615,7 +615,7 @@ Behavior:
 - If terminal width < 48 or height < 10: shows `Terminal too small — resize to
   at least 48x10.` and returns.
 - Vertical layout: header length 4, body min 0, footer length 2.
-- Header: bordered title ` AILR · Open AI Licensing Registry `; line 1 has
+- Header: bordered title ` AILR · AI Licensing Registry `; line 1 has
   connection badge (`● connecting` yellow / `● online` green bold / `● failed:
   ...` red trunc 32), `chain <id>`, `RPC <truncated 48>`; line 2 tabs each with
   ` 1 Works (n) ` etc. (no count until totals load), active tab reversed+bold,

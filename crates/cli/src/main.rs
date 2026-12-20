@@ -1,4 +1,4 @@
-//! Read-only inspector and hashing helpers for the Open AI Licensing Registry.
+//! Read-only inspector and hashing helpers for the AI Licensing Registry.
 //!
 //!   registry-cli --rpc-url $RPC_URL grant 8453 1
 //!   registry-cli --rpc-url $RPC_URL manifest 8453 1
@@ -28,7 +28,7 @@ mod setup;
 #[command(
     name = "registry-cli",
     version,
-    about = "Read-only inspector and hashing helpers for the Open AI Licensing Registry"
+    about = "Read-only inspector and hashing helpers for the AI Licensing Registry"
 )]
 struct Cli {
     /// RPC endpoint (or set RPC_URL). Defaults to http://127.0.0.1:8545 on chain 31337.

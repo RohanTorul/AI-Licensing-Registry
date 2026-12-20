@@ -3,7 +3,7 @@ name = "ailr-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Read-only CLI and TUI inspector plus hashing helpers for the Open AI Licensing Registry"
+description = "Read-only CLI and TUI inspector plus hashing helpers for the AI Licensing Registry"
 default-run = "registry-cli"
 
 [[bin]]

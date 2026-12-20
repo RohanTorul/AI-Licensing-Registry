@@ -2,7 +2,7 @@
 
 Voice: `af_heart` · lang `en-us` · speed 1.18 · duration 208.60s
 
-## 00 / OPEN AI LICENSING REGISTRY  (0.0s → 10.6s, 10.6s)
+## 00 / AI LICENSING REGISTRY  (0.0s → 10.6s, 10.6s)
 - **0.75–4.48** A public registry for licensing works and voices to AI models.
 - **4.63–6.47** Open source. Self-deployable.
 - **6.62–9.62** No token. No protocol fee. No upgrade keys.
